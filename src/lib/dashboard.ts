@@ -7,7 +7,6 @@ export type Dashboard = {
   mocks: number;
   activity: { day: string; n: number }[];
   open: { id: string; mode: "practice" | "timed"; current_index: number; total: number; started_at: string; exam_title: string }[];
-  done: { id: string; submitted_at: string | null; score_percent: number | null; correct_count: number | null; total: number; exam_title: string; pass_percent: number }[];
 };
 
 /** Everything the dashboard shows, in one database call. `cache` shares the result between the page's sections. */

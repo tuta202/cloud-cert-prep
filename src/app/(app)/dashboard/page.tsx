@@ -137,7 +137,7 @@ type Row = {
 
 async function Sessions() {
   await connection();
-  const { open, done } = await getDashboard();
+  const { open } = await getDashboard();
 
   const rows: Row[] = [
     ...open.map((a): Row => ({
@@ -147,27 +147,15 @@ async function Sessions() {
       date: a.started_at,
       result: <span className="text-meta text-fg-muted tabular-nums">{Math.round(((a.current_index + 1) / Math.max(1, a.total)) * 100)}% done</span>,
     })),
-    ...done.map((a): Row => {
-      const score = Number(a.score_percent ?? 0);
-      return {
-        id: a.id, href: `/attempts/${a.id}/result`, action: "Results", kind: "timed",
-        title: a.exam_title,
-        sub: `Mock exam · ${a.correct_count}/${a.total} correct`,
-        date: a.submitted_at ?? "",
-        result: (
-          <span className={cn("text-meta font-semibold tabular-nums", score >= a.pass_percent ? "text-success-fg" : "text-danger-fg")}>{score}%</span>
-        ),
-      };
-    }),
-  ].sort((x, y) => (x.date < y.date ? 1 : -1));
+  ];
 
   return (
     <Card className="p-5">
-      <h2 className="text-section font-semibold tracking-tight">Recent sessions</h2>
+      <h2 className="text-section font-semibold tracking-tight">In progress</h2>
       {rows.length === 0 ? (
         <div className="mt-4 rounded-xl bg-surface-2 p-8 text-center">
-          <p className="text-card font-semibold">No sessions yet</p>
-          <p className="mt-1 text-meta text-fg-muted">Start practicing or take a mock exam and it will show up here.</p>
+          <p className="text-card font-semibold">Nothing in progress</p>
+          <p className="mt-1 text-meta text-fg-muted">Start practicing or take a mock exam and it will show up here until you finish it.</p>
         </div>
       ) : (
         <>

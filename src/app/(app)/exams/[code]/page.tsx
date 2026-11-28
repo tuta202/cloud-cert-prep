@@ -112,7 +112,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
                 variant="secondary"
                 className="w-full"
                 title="Replace your session in progress?"
-                description={`You are on question ${open.current_index + 1} of ${open.total}. Starting a new session ends it and saves its summary under Recent sessions. Your answers, notes and bookmarks are kept.`}
+                description={`You are on question ${open.current_index + 1} of ${open.total}. Starting a new session ends it and saves its summary under Past sessions. Your answers, notes and bookmarks are kept.`}
                 confirmLabel="Start new session"
               >
                 Start new session
@@ -154,7 +154,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
 
       {history.length > 0 && (
         <section className="space-y-3">
-          <SectionTitle>Recent sessions</SectionTitle>
+          <SectionTitle>Past sessions</SectionTitle>
           <Card className="divide-y divide-border">
             {history.map((h) => {
               const timed = h.mode !== "practice";
