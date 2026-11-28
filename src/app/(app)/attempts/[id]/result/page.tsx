@@ -77,7 +77,7 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
           </div>
           <dl className="grid grid-cols-3 gap-3 sm:min-w-80">
             {tiles.map((t) => (
-              <div key={t.label} className="rounded-lg border border-border-subtle bg-surface-2 px-3 py-2.5 text-center">
+              <div key={t.label} className="rounded-2xl bg-surface-2 px-3 py-3 text-center">
                 <dt className="text-label text-fg-muted">{t.label}</dt>
                 <dd className={`text-xl font-semibold tabular-nums ${t.tone}`}>{t.value}</dd>
               </div>

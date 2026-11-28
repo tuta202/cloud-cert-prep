@@ -8,7 +8,7 @@ const base =
   "transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-brand text-white hover:bg-brand-hover active:bg-brand-hover",
+  primary: "bg-brand text-on-brand hover:bg-brand-hover active:bg-brand-hover",
   secondary: "border border-border bg-surface text-fg hover:bg-surface-2 active:bg-surface-2",
   ghost: "text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-2",
   danger: "bg-danger text-white hover:opacity-90 active:opacity-90",

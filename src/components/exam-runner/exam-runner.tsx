@@ -359,7 +359,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   return (
     <div className="pb-24 xl:pb-0">
       <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:gap-8">
-        <div className="mx-auto w-full max-w-3xl space-y-4">
+        <div className="w-full max-w-3xl space-y-4 xl:max-w-none">
           <div className="flex flex-wrap items-center justify-between gap-2 text-meta">
             <Link
               href={reviewing ? `/attempts/${attemptId}/result` : `/exams/${examCode}`}
@@ -378,7 +378,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
           </div>
 
           {live && (
-            <div className="sticky top-14 z-10 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface/95 px-4 py-2.5 backdrop-blur">
+            <div className="sticky top-16 z-10 flex items-center justify-between gap-3 rounded-2xl lg:top-4 border border-border bg-surface/95 px-4 py-2.5 backdrop-blur">
               <div className="flex items-center gap-2.5">
                 <IconClock
                   className={`size-5 ${remaining !== null && remaining <= 60 ? "text-danger-fg" : remaining !== null && remaining <= 600 ? "text-warning-fg" : "text-fg-muted"}`}
@@ -397,7 +397,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
             </div>
           )}
 
-          <article className="rounded-xl border border-border bg-surface p-4 sm:p-7">
+          <article className="rounded-2xl border border-border bg-surface p-4 sm:p-7">
             <header className="mb-5 flex items-start justify-between gap-3 border-b border-border-subtle pb-4">
               <div className="space-y-1.5">
                 <p className="text-meta font-medium text-fg-muted tabular-nums">
@@ -436,7 +436,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
               </div>
             ) : (
               <>
-                <Markdown className="prose-base leading-7 text-fg">{q.question_text}</Markdown>
+                <Markdown className="prose-lg leading-8 text-fg">{q.question_text}</Markdown>
                 <div role={required === 1 ? "radiogroup" : "group"} aria-label="Answer options" className="mt-6 space-y-2.5">
                   {q.options.map((opt, i) => {
                     const l = letter(i);
@@ -447,7 +447,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                         ? "border-success bg-success-subtle ring-1 ring-success"
                         : on
                           ? "border-danger bg-danger-subtle ring-1 ring-danger"
-                          : "border-border opacity-60"
+                          : "border-border opacity-70"
                       : on
                         ? "border-brand bg-brand-subtle ring-1 ring-brand"
                         : "border-border hover:border-fg-subtle hover:bg-surface-2";
@@ -461,12 +461,12 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                         className={`flex min-h-12 w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors duration-150 sm:p-3.5 ${style}`}
                       >
                         <span
-                          className={`mt-0.5 flex size-6 shrink-0 items-center justify-center border text-label font-semibold ${required > 1 ? "rounded-md" : "rounded-full"} ${on ? "border-brand bg-brand text-white" : "border-border text-fg-muted"}`}
+                          className={`mt-0.5 flex size-6 shrink-0 items-center justify-center border text-label font-semibold ${required > 1 ? "rounded-md" : "rounded-full"} ${on ? "border-brand bg-brand text-on-brand" : "border-border text-fg-muted"}`}
                         >
                           {l}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <Markdown className="prose-p:my-0 prose-p:leading-6">{opt}</Markdown>
+                          <Markdown className="prose-p:my-0 prose-p:leading-7">{opt}</Markdown>
                         </span>
                         {locked && isRight && <IconCheck className="mt-0.5 size-5 shrink-0 text-success-fg" />}
                         {locked && on && !isRight && <IconX className="mt-0.5 size-5 shrink-0 text-danger-fg" />}
@@ -489,7 +489,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                       ? `Not answered. Correct answer: ${result.correct_answers.join(", ")}`
                       : `Incorrect. Correct answer: ${result.correct_answers.join(", ")}`}
                 </p>
-                {result.explanation && <Markdown className="prose-sm">{result.explanation}</Markdown>}
+                {result.explanation && <Markdown className="prose-base">{result.explanation}</Markdown>}
               </section>
             )}
           </article>

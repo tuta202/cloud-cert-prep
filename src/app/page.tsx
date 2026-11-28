@@ -20,7 +20,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
     <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm space-y-6">
         <div className="space-y-4 text-center">
-          <span className="mx-auto flex size-10 items-center justify-center rounded-xl bg-brand text-card font-bold text-white" aria-hidden>
+          <span className="mx-auto flex size-10 items-center justify-center rounded-xl bg-brand text-card font-bold text-on-brand" aria-hidden>
             C
           </span>
           <div className="space-y-1.5">

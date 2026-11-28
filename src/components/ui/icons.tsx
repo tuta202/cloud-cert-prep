@@ -26,3 +26,9 @@ export const IconGrid = (p: P) => svg(<><rect x="4" y="4" width="6" height="6" r
 export const IconClock = (p: P) => svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>, p);
 export const IconArrowRight = (p: P) => svg(<path d="M5 12h14M13 6l6 6-6 6" />, p);
 export const IconArrowLeft = (p: P) => svg(<path d="M19 12H5M11 6l-6 6 6 6" />, p);
+export const IconSearch = (p: P) => svg(<><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>, p);
+export const IconArrowUpRight = (p: P) => svg(<path d="M7 17L17 7M8 7h9v9" />, p);
+export const IconCap = (p: P) => svg(<><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5" /></>, p);
+export const IconPlay = (p: P) => svg(<path d="M8 5l11 7-11 7z" />, p);
+export const IconTarget = (p: P) => svg(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>, p);
+export const IconCloud = (p: P) => svg(<path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9.5a4.2 4.2 0 0 1-.5 8.5z" />, p);

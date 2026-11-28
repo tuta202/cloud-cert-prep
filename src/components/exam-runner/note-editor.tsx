@@ -74,7 +74,7 @@ export function NoteEditor({ questionId, onHasNote }: { questionId: string; onHa
   );
 
   return (
-    <section className="rounded-xl border border-border bg-surface p-4 sm:p-5">
+    <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
       <div className="mb-2 flex items-center justify-between gap-2">
         <label htmlFor="note" className="flex items-center gap-2 text-meta font-semibold">
           <IconNote className="size-4 text-fg-muted" />

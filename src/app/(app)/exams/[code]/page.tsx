@@ -13,6 +13,7 @@ import { Field, Select } from "@/components/ui/input";
 import { IconArrowRight } from "@/components/ui/icons";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatTile } from "@/components/ui/stat-tile";
 import { startPractice } from "./actions";
 
 async function ExamDetail({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ error?: string }> }) {
@@ -71,10 +72,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
-          <Card key={s.label} className="p-4">
-            <dt className="text-meta text-fg-muted">{s.label}</dt>
-            <dd className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${s.tone}`}>{s.value}</dd>
-          </Card>
+          <StatTile key={s.label} label={s.label} value={s.value} tone={s.tone} />
         ))}
       </dl>
 
@@ -147,8 +145,8 @@ function ExamSkeleton() {
   return (
     <div className="space-y-8" aria-busy="true" aria-label="Loading">
       <div className="space-y-2"><Skeleton className="h-8 w-72" /><Skeleton className="h-5 w-96 max-w-full" /></div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[74px] rounded-xl" />)}</div>
-      <div className="grid gap-4 lg:grid-cols-2"><Skeleton className="h-72 rounded-xl" /><Skeleton className="h-72 rounded-xl" /></div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[92px] rounded-2xl" />)}</div>
+      <div className="grid gap-4 lg:grid-cols-2"><Skeleton className="h-72 rounded-2xl" /><Skeleton className="h-72 rounded-2xl" /></div>
     </div>
   );
 }

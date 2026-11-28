@@ -5,89 +5,122 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { ToastProvider } from "@/components/ui/toast";
-import { IconBook, IconChevronRight, IconDashboard, IconMenu, IconNote, IconSignOut, IconClose } from "@/components/ui/icons";
+import { IconCap, IconChevronRight, IconClose, IconDashboard, IconMenu, IconNote, IconSearch, IconSignOut } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 
 export type ShellExam = { code: string; title: string; provider: "aws" | "gcp" | "azure" };
-type Props = { exams: ShellExam[]; user: { name: string; email: string }; children: React.ReactNode };
+type User = { name: string; email: string };
+type Props = { exams: ShellExam[]; user: User; children: React.ReactNode };
 
-const PROVIDER: Record<ShellExam["provider"], string> = { aws: "AWS", gcp: "GCP", azure: "Azure" };
+/** "SAA-C03" -> "SAA", "GCP-PCA" -> "PCA": a short label for the icon rail. */
+const shortCode = (code: string) => code.replace(/^(AWS|GCP|AZ)-/i, "").split("-")[0].slice(0, 4);
 
-function Brand() {
-  return (
-    <Link href="/dashboard" className="flex items-center gap-2.5 rounded-md">
-      <span className="flex size-7 items-center justify-center rounded-lg bg-brand text-label font-bold text-white" aria-hidden>C</span>
-      <span className="text-card font-semibold tracking-tight">CloudCert Prep</span>
-    </Link>
-  );
-}
+type Variant = "rail" | "drawer";
 
-function NavLink({ href, active, icon, children, onNavigate }: { href: string; active: boolean; icon: React.ReactNode; children: React.ReactNode; onNavigate?: () => void }) {
+function NavItem({
+  href, label, active, icon, variant, onNavigate,
+}: { href: string; label: string; active: boolean; icon: React.ReactNode; variant: Variant; onNavigate?: () => void }) {
+  if (variant === "drawer") {
+    return (
+      <Link
+        href={href}
+        onClick={onNavigate}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "flex min-h-11 items-center gap-3 rounded-xl px-3 text-body font-medium transition-colors duration-150",
+          active ? "bg-sidebar-active text-white" : "text-sidebar-fg hover:bg-sidebar-hover hover:text-white",
+        )}
+      >
+        <span className="flex size-6 shrink-0 items-center justify-center">{icon}</span>
+        <span className="truncate">{label}</span>
+      </Link>
+    );
+  }
   return (
     <Link
       href={href}
-      onClick={onNavigate}
+      aria-label={label}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-meta font-medium transition-colors duration-150",
-        active ? "bg-brand-subtle text-brand-fg" : "text-fg-muted hover:bg-surface-2 hover:text-fg",
+        "group relative flex size-11 items-center justify-center rounded-xl transition-colors duration-150",
+        active ? "bg-sidebar-active text-white" : "text-sidebar-muted hover:bg-sidebar-hover hover:text-white",
       )}
     >
-      <span className={cn("shrink-0", active ? "text-brand-fg" : "text-fg-subtle group-hover:text-fg-muted")}>{icon}</span>
-      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {icon}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg bg-sidebar px-2.5 py-1.5 text-label font-medium text-white opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+      >
+        {label}
+      </span>
     </Link>
   );
 }
 
-function SidebarContent({ exams, user, onNavigate }: { exams: ShellExam[]; user: Props["user"]; onNavigate?: () => void }) {
+function NavList({ exams, variant, onNavigate }: { exams: ShellExam[]; variant: Variant; onNavigate?: () => void }) {
   const pathname = usePathname();
-  const initials = (user.name || user.email).trim().slice(0, 1).toUpperCase();
-
+  const drawer = variant === "drawer";
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-14 shrink-0 items-center px-4"><Brand /></div>
+    <nav aria-label="Main" className={cn("flex flex-col", drawer ? "gap-1" : "items-center gap-2")}>
+      <NavItem href="/dashboard" label="Dashboard" active={pathname === "/dashboard"} icon={<IconDashboard className="size-5" />} variant={variant} onNavigate={onNavigate} />
+      <NavItem href="/notes" label="My notes" active={pathname.startsWith("/notes")} icon={<IconNote className="size-5" />} variant={variant} onNavigate={onNavigate} />
 
-      <nav aria-label="Main" className="min-h-0 flex-1 space-y-6 overflow-y-auto px-3 py-2">
-        <div className="space-y-0.5">
-          <NavLink href="/dashboard" active={pathname === "/dashboard"} icon={<IconDashboard />} onNavigate={onNavigate}>Dashboard</NavLink>
-          <NavLink href="/notes" active={pathname.startsWith("/notes")} icon={<IconNote />} onNavigate={onNavigate}>My notes</NavLink>
-        </div>
+      {exams.length > 0 && (
+        <>
+          {drawer ? (
+            <p className="mt-4 px-3 pb-1 text-label font-medium uppercase tracking-wide text-sidebar-muted">Exams</p>
+          ) : (
+            <span className="my-1 h-px w-6 bg-white/10" aria-hidden />
+          )}
+          {exams.map((e) => (
+            <NavItem
+              key={e.code}
+              href={`/exams/${e.code}`}
+              label={drawer ? `${e.code} · ${e.title}` : `${e.code} · ${e.title}`}
+              active={pathname === `/exams/${e.code}`}
+              variant={variant}
+              onNavigate={onNavigate}
+              icon={<span className={cn("font-semibold tracking-tight", drawer ? "text-meta" : "text-label")}>{shortCode(e.code)}</span>}
+            />
+          ))}
+        </>
+      )}
+    </nav>
+  );
+}
 
-        {exams.length > 0 && (
-          <div className="space-y-1">
-            <p className="px-2.5 text-label font-medium uppercase tracking-wide text-fg-muted">Exams</p>
-            <div className="space-y-0.5">
-              {exams.map((e) => (
-                <NavLink key={e.code} href={`/exams/${e.code}`} active={pathname === `/exams/${e.code}`} icon={<IconBook />} onNavigate={onNavigate}>
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate">{e.code}</span>
-                    <span className="text-label font-normal text-fg-subtle">{PROVIDER[e.provider]}</span>
-                  </span>
-                </NavLink>
-              ))}
-            </div>
-          </div>
+function SignOut({ variant }: { variant: Variant }) {
+  const drawer = variant === "drawer";
+  return (
+    <form action="/auth/signout" method="post" className={drawer ? "w-full" : undefined}>
+      <button
+        aria-label="Sign out"
+        className={cn(
+          "group relative flex items-center rounded-xl text-sidebar-muted transition-colors duration-150 hover:bg-sidebar-hover hover:text-white",
+          drawer ? "min-h-11 w-full gap-3 px-3 text-body font-medium" : "size-11 justify-center",
         )}
-      </nav>
+      >
+        <IconSignOut className="size-5" />
+        {drawer ? (
+          "Sign out"
+        ) : (
+          <span
+            role="tooltip"
+            className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg bg-sidebar px-2.5 py-1.5 text-label font-medium text-white opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+          >
+            Sign out
+          </span>
+        )}
+      </button>
+    </form>
+  );
+}
 
-      <div className="shrink-0 border-t border-border p-3">
-        <div className="flex items-center gap-3 rounded-lg p-1.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-meta font-semibold text-fg-muted" aria-hidden>{initials}</span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-meta font-medium text-fg">{user.name}</p>
-            {user.name !== user.email && <p className="truncate text-label text-fg-muted">{user.email}</p>}
-          </div>
-          <form action="/auth/signout" method="post">
-            <button
-              aria-label="Sign out" title="Sign out"
-              className="flex size-8 items-center justify-center rounded-lg text-fg-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg"
-            >
-              <IconSignOut />
-            </button>
-          </form>
-        </div>
-      </div>
-    </div>
+function Logo({ className }: { className?: string }) {
+  return (
+    <Link href="/dashboard" aria-label="CloudCert Prep home" className={cn("flex size-11 items-center justify-center rounded-full bg-white text-sidebar", className)}>
+      <IconCap className="size-5" />
+    </Link>
   );
 }
 
@@ -99,11 +132,10 @@ function Breadcrumbs() {
   if (seg[0] === "exams" && seg[1]) crumbs.push({ label: decodeURIComponent(seg[1]) });
   else if (seg[0] === "notes") crumbs.push({ label: "My notes" });
   else if (seg[0] === "attempts") crumbs.push({ label: seg[2] === "result" ? "Results" : "Exam session" });
-  else crumbs.length = 0;
+  else return null;
 
-  if (crumbs.length === 0) return <span className="text-meta font-medium text-fg">Dashboard</span>;
   return (
-    <nav aria-label="Breadcrumb">
+    <nav aria-label="Breadcrumb" className="mb-4">
       <ol className="flex items-center gap-1.5 text-meta">
         {crumbs.map((c, i) => (
           <li key={c.label} className="flex items-center gap-1.5">
@@ -126,31 +158,71 @@ export function AppShell({ exams, user, children }: Props) {
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const drawer = drawerPath === pathname;
   const setDrawer = (open: boolean) => setDrawerPath(open ? pathname : null);
+  const initial = (user.name || user.email).trim().slice(0, 1).toUpperCase();
 
   return (
     <ToastProvider>
-      <div className="min-h-dvh">
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-border bg-surface lg:block">
-          <SidebarContent exams={exams} user={user} />
-        </aside>
+      <div className="min-h-dvh bg-canvas lg:p-5">
+        <div className="mx-auto flex min-h-dvh w-full max-w-[1520px] bg-surface lg:min-h-[calc(100dvh-2.5rem)] lg:rounded-[28px] lg:p-3">
+          {/* Floating icon rail (desktop) */}
+          <aside className="sticky top-8 hidden h-[calc(100dvh-4rem)] w-[72px] shrink-0 self-start lg:block">
+            <div className="flex h-full flex-col items-center rounded-2xl bg-sidebar py-4">
+              <Logo />
+              <div className="mt-6 flex-1">
+                <NavList exams={exams} variant="rail" />
+              </div>
+              <SignOut variant="rail" />
+            </div>
+          </aside>
 
-        <Dialog open={drawer} onClose={() => setDrawer(false)} label="Navigation" variant="left">
-          <div className="relative h-full">
-            <button onClick={() => setDrawer(false)} aria-label="Close navigation" className="absolute right-2 top-3 z-10 flex size-8 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-2">
-              <IconClose />
-            </button>
-            <SidebarContent exams={exams} user={user} onNavigate={() => setDrawer(false)} />
+          {/* Mobile drawer */}
+          <Dialog open={drawer} onClose={() => setDrawer(false)} label="Navigation" variant="left">
+            <div className="flex h-full min-h-dvh flex-col bg-sidebar p-4 text-sidebar-fg">
+              <div className="mb-6 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Logo className="size-10" />
+                  <span className="text-card font-semibold text-white">CloudCert Prep</span>
+                </div>
+                <button onClick={() => setDrawer(false)} aria-label="Close navigation" className="flex size-9 items-center justify-center rounded-lg text-sidebar-muted hover:bg-sidebar-hover hover:text-white">
+                  <IconClose />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto">
+                <NavList exams={exams} variant="drawer" onNavigate={() => setDrawer(false)} />
+              </div>
+              <div className="mt-4 border-t border-white/10 pt-3">
+                <p className="truncate px-3 pb-2 text-label text-sidebar-muted">{user.email || user.name}</p>
+                <SignOut variant="drawer" />
+              </div>
+            </div>
+          </Dialog>
+
+          <div className="min-w-0 flex-1 lg:pl-6 lg:pr-3">
+            <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border-subtle bg-surface/90 px-4 backdrop-blur sm:px-6 lg:static lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
+              <button onClick={() => setDrawer(true)} aria-label="Open navigation" className="-ml-1.5 flex size-10 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg lg:hidden">
+                <IconMenu />
+              </button>
+              <form action="/notes" role="search" className="relative min-w-0 flex-1 sm:max-w-sm">
+                <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
+                <input
+                  name="q"
+                  type="search"
+                  placeholder="Search my notes"
+                  aria-label="Search my notes"
+                  className="h-10 w-full rounded-xl bg-surface-2 pl-10 pr-3 text-meta text-fg placeholder:text-fg-muted transition-colors duration-150 hover:bg-border-subtle focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-0"
+                />
+              </form>
+              <div className="ml-auto flex items-center gap-2.5">
+                <span className="hidden max-w-48 truncate text-meta font-medium text-fg-muted sm:block">{user.name}</span>
+                <span className="flex size-10 items-center justify-center rounded-full bg-surface-2 text-meta font-semibold text-fg" aria-hidden>{initial}</span>
+              </div>
+            </header>
+
+            <main className="px-4 pb-8 pt-4 sm:px-6 lg:px-0 lg:pt-2">
+              <Breadcrumbs />
+              {children}
+            </main>
           </div>
-        </Dialog>
-
-        <div className="lg:pl-60">
-          <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-surface/90 px-4 backdrop-blur sm:px-6 lg:px-8">
-            <button onClick={() => setDrawer(true)} aria-label="Open navigation" className="-ml-1.5 flex size-9 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg lg:hidden">
-              <IconMenu />
-            </button>
-            <Breadcrumbs />
-          </header>
-          <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
         </div>
       </div>
     </ToastProvider>

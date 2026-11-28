@@ -45,7 +45,7 @@ export function QuestionGrid({ questionIds, index, page, answers, bookmarks, not
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-border bg-surface p-4">
+    <div className="space-y-4 rounded-2xl border border-border bg-surface p-4">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-card font-semibold">Questions</h2>
@@ -87,7 +87,7 @@ export function QuestionGrid({ questionIds, index, page, answers, bookmarks, not
           const state = a?.isCorrect === true ? "correct" : a?.isCorrect === false ? "wrong" : a && a.selected.length > 0 ? "answered" : "none";
           const tone =
             i === index
-              ? "border-brand bg-brand text-white"
+              ? "border-brand bg-brand text-on-brand"
               : state === "correct"
                 ? "border-success bg-success-subtle text-success-fg"
                 : state === "wrong"

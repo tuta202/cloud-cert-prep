@@ -2,23 +2,43 @@
 @plugin "@tailwindcss/typography";
 
 /* ───────────── Design tokens ─────────────
-   Every colour in the UI comes from these variables. Dark values apply with the OS setting. */
+   Soft grey canvas, a white app frame, ink (near-black) primary actions, a dark navy sidebar
+   and pastel tints for cards. Every colour in the UI comes from these variables. */
 :root {
-  --canvas: #fafafa;
+  --canvas: #e9ecf1;
   --surface: #ffffff;
-  --surface-2: #f5f5f5;
+  --surface-2: #f4f5f8; /* soft tiles, inputs, table rows */
 
-  --fg: #18181b;
-  --fg-muted: #71717a;
-  --fg-subtle: #a1a1aa; /* placeholders and decoration only: too light for body text */
+  --fg: #0f172a;
+  --fg-muted: #475569; /* 7:1 on white */
+  --fg-subtle: #64748b; /* placeholders and decoration */
 
-  --border: #e4e4e7;
-  --border-subtle: #f0f0f0;
+  --border: #e5e7eb;
+  --border-subtle: #eef0f3;
 
-  --brand: #4f46e5;
-  --brand-hover: #4338ca;
-  --brand-subtle: #eef2ff;
-  --brand-fg: #4f46e5; /* brand colour used as text */
+  /* primary = ink */
+  --brand: #0f172a;
+  --brand-hover: #1e293b;
+  --brand-subtle: #eef1f6;
+  --brand-fg: #0f172a;
+  --on-brand: #ffffff;
+
+  /* accent (focus ring, selection) */
+  --accent: #3b82f6;
+
+  /* dark navy sidebar, same in light and dark mode */
+  --sidebar: #111827;
+  --sidebar-fg: #cbd5e1;
+  --sidebar-muted: #9aa8bd;
+  --sidebar-hover: #1f2937;
+  --sidebar-active: #2563eb;
+
+  /* pastel card tints */
+  --tint-yellow: #fbf0c8;
+  --tint-green: #dcf3d2;
+  --tint-blue: #d9e7fb;
+  --tint-pink: #fbe0e8;
+  --tint-purple: #e6defb;
 
   /* fill / text / soft background per semantic colour (text variants meet 4.5:1 on white) */
   --success: #16a34a;
@@ -34,27 +54,39 @@
   --info-fg: #2563eb;
   --info-subtle: #eff6ff;
 
-  --overlay: rgb(24 24 27 / 0.45);
+  --overlay: rgb(15 23 42 / 0.45);
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #09090b;
-    --surface: #111113;
-    --surface-2: #18181b;
+    --canvas: #070a12;
+    --surface: #0f1420;
+    --surface-2: #171d2b;
 
-    --fg: #fafafa;
-    --fg-muted: #a1a1aa;
-    --fg-subtle: #71717a;
+    --fg: #f1f5f9;
+    --fg-muted: #b4bfd0;
+    --fg-subtle: #8b98ad;
 
-    --border: #27272a;
-    --border-subtle: #1f1f23;
+    --border: #232b3b;
+    --border-subtle: #1a2130;
 
-    --brand: #6366f1;
-    --brand-hover: #818cf8;
-    --brand-subtle: #1e1b4b;
-    --brand-fg: #a5b4fc;
+    --brand: #f1f5f9;
+    --brand-hover: #ffffff;
+    --brand-subtle: #1b2233;
+    --brand-fg: #f1f5f9;
+    --on-brand: #0f172a;
+
+    --accent: #60a5fa;
+
+    --sidebar: #0a0e18;
+    --sidebar-hover: #161c2b;
+
+    --tint-yellow: #3a3216;
+    --tint-green: #1c3320;
+    --tint-blue: #1a2b46;
+    --tint-pink: #3d1f2b;
+    --tint-purple: #2b2446;
 
     --success: #22c55e;
     --success-fg: #4ade80;
@@ -87,6 +119,18 @@
   --color-brand-hover: var(--brand-hover);
   --color-brand-subtle: var(--brand-subtle);
   --color-brand-fg: var(--brand-fg);
+  --color-on-brand: var(--on-brand);
+  --color-accent: var(--accent);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-fg: var(--sidebar-fg);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-tint-yellow: var(--tint-yellow);
+  --color-tint-green: var(--tint-green);
+  --color-tint-blue: var(--tint-blue);
+  --color-tint-pink: var(--tint-pink);
+  --color-tint-purple: var(--tint-purple);
   --color-success: var(--success);
   --color-success-fg: var(--success-fg);
   --color-success-subtle: var(--success-subtle);
@@ -101,22 +145,22 @@
   --color-info-subtle: var(--info-subtle);
   --color-overlay: var(--overlay);
 
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  /* type scale: page 30 / section 18 / card 15 / body 15 / meta 13 / label 12 */
-  --text-page: 1.875rem;
-  --text-page--line-height: 2.25rem;
-  --text-section: 1.125rem;
+  /* type scale: page 32 / section 20 / card 16 / body 16 / meta 14 / label 13 */
+  --text-page: 2rem;
+  --text-page--line-height: 2.5rem;
+  --text-section: 1.25rem;
   --text-section--line-height: 1.75rem;
-  --text-card: 0.9375rem;
-  --text-card--line-height: 1.375rem;
-  --text-body: 0.9375rem;
-  --text-body--line-height: 1.5rem;
-  --text-meta: 0.8125rem;
-  --text-meta--line-height: 1.25rem;
-  --text-label: 0.75rem;
-  --text-label--line-height: 1rem;
+  --text-card: 1rem;
+  --text-card--line-height: 1.5rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.625rem;
+  --text-meta: 0.875rem;
+  --text-meta--line-height: 1.375rem;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.125rem;
 
   --animate-fade-in: fade-in 150ms ease-out;
   --animate-slide-up: slide-up 200ms ease-out;
@@ -142,13 +186,15 @@
   body {
     background: var(--canvas);
     color: var(--fg);
-    font-size: 0.9375rem;
-    line-height: 1.5rem;
+    font-size: 1rem;
+    line-height: 1.625rem;
+    font-weight: 450;
+    letter-spacing: -0.005em;
     -webkit-font-smoothing: antialiased;
   }
   ::selection { background: var(--brand-subtle); color: var(--fg); }
   :focus-visible {
-    outline: 2px solid var(--brand);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
     border-radius: 6px;
   }
@@ -161,7 +207,7 @@
   --tw-prose-body: var(--fg);
   --tw-prose-headings: var(--fg);
   --tw-prose-lead: var(--fg-muted);
-  --tw-prose-links: var(--brand-fg);
+  --tw-prose-links: var(--fg);
   --tw-prose-bold: var(--fg);
   --tw-prose-counters: var(--fg-muted);
   --tw-prose-bullets: var(--fg-subtle);
