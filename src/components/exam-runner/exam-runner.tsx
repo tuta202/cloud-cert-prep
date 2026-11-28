@@ -77,7 +77,8 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const required = q?.answer_count ?? 1;
   const answeredCount = Object.values(answers).filter((a) => a.isCorrect !== null || (live && a.selected.length > 0)).length;
   const correctCount = Object.values(answers).filter((a) => a.isCorrect === true).length;
-  const flaggedCount = Object.values(answers).filter((a) => a.flagged).length;
+  // Bookmarks are the same list in every mode (and in the "Bookmarked" practice pool), also during a timed exam.
+  const flaggedCount = bookmarks.size;
   const page = gridPage ?? Math.floor(index / GRID_PAGE_SIZE);
 
   // Initial load: this attempt's answers plus its bookmarks and notes, in a single call.
@@ -185,10 +186,6 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     });
   }
 
-  function toggleFlag() {
-    persist(answers[qid]?.selected ?? [], !(answers[qid]?.flagged ?? false));
-  }
-
   async function submit() {
     if (submitting_.current) return;
     submitting_.current = true;
@@ -240,16 +237,34 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     });
   }
 
-  async function check() {
-    if (!q || locked || checking || selected.length !== required) return;
+  /** Grade `picked` on the server and show the solution. An empty pick is the "I don't know" case: it counts as wrong. */
+  async function grade(picked: string[]) {
+    if (!q || locked || checking) return;
     setChecking(true);
     setError(null);
-    const { data, error } = await supabase.rpc("check_answer", { p_attempt_id: attemptId, p_question_id: qid, p_selected: selected });
+    const { data, error } = await supabase.rpc("check_answer", { p_attempt_id: attemptId, p_question_id: qid, p_selected: picked });
     setChecking(false);
     const r = data?.[0];
     if (error || !r) return setError(error?.message ?? "Could not check answer");
     setResults((prev) => ({ ...prev, [qid]: { isCorrect: r.is_correct, correct_answers: r.correct_answers, explanation: r.explanation } }));
-    setAnswers((prev) => ({ ...prev, [qid]: { selected, isCorrect: r.is_correct, flagged: false } }));
+    setAnswers((prev) => ({ ...prev, [qid]: { selected: picked, isCorrect: r.is_correct, flagged: false } }));
+  }
+
+  async function check() {
+    if (selected.length !== required) return;
+    await grade(selected);
+  }
+
+  async function showAnswer() {
+    setDrafts((prev) => ({ ...prev, [qid]: [] })); // what was ticked is not the answer given
+    await grade([]);
+  }
+
+  // Practice only: end the session and open its summary. Ask first when questions are still unchecked.
+  const practicing = !live && !reviewing;
+  function finishRequest() {
+    if (total - answeredCount > 0) setConfirmOpen(true);
+    else void submit();
   }
 
   function retry() {
@@ -306,8 +321,10 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       else if (k === "arrowleft") go(index - 1);
       else if (k === "enter") {
         e.preventDefault();
-        if (locked) go(index + 1);
-        else void check();
+        if (locked) {
+          if (practicing && index >= total - 1) finishRequest();
+          else go(index + 1);
+        } else void check();
       } else if (k.length === 1 && k >= "a" && k <= "f") toggle(k.charCodeAt(0) - 97);
       else if (k.length === 1 && k >= "1" && k <= "6") toggle(Number(k) - 1);
     };
@@ -340,16 +357,23 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
           {checking ? "Checking…" : "Check answer"}
         </Button>
       )}
-      <Button
-        variant={locked || live ? "primary" : "secondary"}
-        size="lg"
-        onClick={() => go(index + 1)}
-        disabled={index >= total - 1}
-        className={live || reviewing ? "min-w-0 flex-1 sm:flex-none" : "shrink-0 px-4 sm:px-5"}
-      >
-        Next
-        <IconArrowRight className="size-4" />
-      </Button>
+      {practicing && index >= total - 1 ? (
+        <Button size="lg" onClick={finishRequest} disabled={submitting} className="shrink-0 px-4 sm:px-5">
+          {submitting ? "Finishing…" : "Finish"}
+          <IconCheck className="size-4" />
+        </Button>
+      ) : (
+        <Button
+          variant={locked || live ? "primary" : "secondary"}
+          size="lg"
+          onClick={() => go(index + 1)}
+          disabled={index >= total - 1}
+          className={live || reviewing ? "min-w-0 flex-1 sm:flex-none" : "shrink-0 px-4 sm:px-5"}
+        >
+          Next
+          <IconArrowRight className="size-4" />
+        </Button>
+      )}
       <Button variant="secondary" size="lg" onClick={() => setGridOpen(true)} aria-label="Open question list" className="w-11 shrink-0 px-0 xl:hidden">
         <IconGrid />
       </Button>
@@ -383,7 +407,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     <div className="pb-24 xl:pb-0">
       <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:gap-8">
         <div className="w-full max-w-3xl space-y-4 xl:max-w-none">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-meta">
+          <div className="flex items-center justify-between gap-3 text-meta">
             {reviewing ? (
               <Link href={`/attempts/${attemptId}/result`} className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg">
                 <IconArrowLeft className="size-4" />
@@ -396,12 +420,19 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                 <Link href={`/exams/${examCode}`} className="truncate font-medium text-fg transition-colors hover:underline">{examTitle}</Link>
               </nav>
             )}
-            <span className="text-fg-muted tabular-nums">
-              {live
-                ? `${answeredCount}/${total} answered${flaggedCount ? ` · ${flaggedCount} bookmarked` : ""}`
-                : reviewing
-                  ? "Review mode"
-                  : `${answeredCount} checked · ${correctCount} correct`}
+            <span className="flex shrink-0 items-center gap-3">
+              <span className="text-fg-muted tabular-nums">
+                {live
+                  ? `${answeredCount}/${total} answered${flaggedCount ? ` · ${flaggedCount} bookmarked` : ""}`
+                  : reviewing
+                    ? "Review mode"
+                    : `${answeredCount} checked · ${correctCount} correct`}
+              </span>
+              {practicing && (
+                <Button variant="secondary" size="sm" onClick={finishRequest} disabled={submitting}>
+                  Finish session
+                </Button>
+              )}
             </span>
           </div>
 
@@ -434,25 +465,14 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                 </p>
                 {required > 1 && <Badge tone="warning">Select {required} answers</Badge>}
               </div>
-              {live ? (
-                <button
-                  onClick={toggleFlag}
-                  aria-pressed={saved?.flagged ?? false}
-                  className={`${toggleBtn} ${saved?.flagged ? toggleOn : toggleOff}`}
-                >
-                  <IconBookmark filled={saved?.flagged} className="size-4" />
-                  {saved?.flagged ? "Bookmarked" : "Bookmark"}
-                </button>
-              ) : (
-                <button
-                  onClick={toggleBookmark}
-                  aria-pressed={bookmarks.has(qid)}
-                  className={`${toggleBtn} ${bookmarks.has(qid) ? toggleOn : toggleOff}`}
-                >
-                  <IconBookmark filled={bookmarks.has(qid)} className="size-4" />
-                  {bookmarks.has(qid) ? "Bookmarked" : "Bookmark"}
-                </button>
-              )}
+              <button
+                onClick={toggleBookmark}
+                aria-pressed={bookmarks.has(qid)}
+                className={`${toggleBtn} ${bookmarks.has(qid) ? toggleOn : toggleOff}`}
+              >
+                <IconBookmark filled={bookmarks.has(qid)} className="size-4" />
+                {bookmarks.has(qid) ? "Bookmarked" : "Bookmark"}
+              </button>
             </header>
 
             {!q ? (
@@ -504,6 +524,16 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                     );
                   })}
                 </div>
+                {practicing && !locked && (
+                  <button
+                    type="button"
+                    onClick={showAnswer}
+                    disabled={!q || checking}
+                    className="mt-4 text-meta font-medium text-fg-muted underline-offset-4 transition-colors hover:text-fg hover:underline disabled:opacity-50"
+                  >
+                    I don&apos;t know · show the answer
+                  </button>
+                )}
               </>
             )}
 
@@ -533,16 +563,19 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
         </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:left-60 xl:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:left-24 xl:hidden">
         {actionBar}
       </div>
 
-      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} label="Submit exam">
+      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} label={practicing ? "Finish session" : "Submit exam"}>
         <div className="space-y-4 p-5">
-          <h2 className="text-section font-semibold">Submit exam?</h2>
+          <h2 className="text-section font-semibold">{practicing ? "Finish session?" : "Submit exam?"}</h2>
           <p className="text-meta text-fg-muted">
-            {total - answeredCount > 0 ? `${total - answeredCount} unanswered question(s) will be marked wrong. ` : "All questions are answered. "}
-            {flaggedCount > 0 && `${flaggedCount} bookmarked. `}You cannot change answers after submitting.
+            {practicing
+              ? `${total - answeredCount} question(s) are not checked yet and will show as skipped. You can practice them again from the summary.`
+              : (total - answeredCount > 0 ? `${total - answeredCount} unanswered question(s) will be marked wrong. ` : "All questions are answered. ") +
+                (flaggedCount > 0 ? `${flaggedCount} bookmarked. ` : "") +
+                "You cannot change answers after submitting."}
           </p>
           <div className="flex gap-2 pt-1">
             <Button variant="secondary" size="lg" onClick={() => setConfirmOpen(false)} className="flex-1">
@@ -556,7 +589,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
               }}
               className="flex-1"
             >
-              Submit
+              {practicing ? "Finish" : "Submit"}
             </Button>
           </div>
         </div>

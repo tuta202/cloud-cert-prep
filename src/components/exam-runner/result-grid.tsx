@@ -7,10 +7,12 @@ import { IconArrowRight } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 
 export type ResultItem = { index: number; status: "correct" | "wrong" | "unanswered"; flagged: boolean };
-const FILTERS = ["all", "wrong", "unanswered", "correct", "bookmarked"] as const;
+type Filter = "all" | "wrong" | "unanswered" | "correct" | "bookmarked";
+const ALL_FILTERS: Filter[] = ["all", "wrong", "unanswered", "correct", "bookmarked"];
 
-export function ResultGrid({ attemptId, items }: { attemptId: string; items: ResultItem[] }) {
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+/** `filters` lets a practice summary drop "bookmarked", which only exists for timed exams. */
+export function ResultGrid({ attemptId, items, filters = ALL_FILTERS }: { attemptId: string; items: ResultItem[]; filters?: Filter[] }) {
+  const [filter, setFilter] = useState<Filter>("all");
   const shown = items.filter((i) => filter === "all" || (filter === "bookmarked" ? i.flagged : i.status === filter));
   const first = shown[0]?.index;
 
@@ -18,7 +20,7 @@ export function ResultGrid({ attemptId, items }: { attemptId: string; items: Res
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Filter questions" className="flex flex-wrap gap-1.5">
-          {FILTERS.map((f) => (
+          {filters.map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}

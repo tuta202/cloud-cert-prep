@@ -39,6 +39,8 @@ async function main() {
   const src = SourceFile.parse(JSON.parse(readFileSync(file, "utf8")));
   const { rows, issues } = buildRows(src);
   const code = src.exam.code;
+  // Learners only see questions that passed validation, so that is the number the app shows.
+  const usableCount = rows.filter((r) => !r.needs_review).length;
 
   console.log(`${code} (${provider}) — ${rows.length} questions in ${file}`);
   console.log(`${issues.length} flagged needs_review:`);
@@ -65,14 +67,14 @@ async function main() {
       const { data, error } = await db
         .from("exams")
         .insert({
-          code, provider, title: src.exam.title, question_count: rows.length,
+          code, provider, title: src.exam.title, question_count: usableCount,
           ...(d && { default_duration_min: d.duration, default_question_total: d.total, pass_percent: d.pass }),
         })
         .select("id").single();
       if (error) throw error;
       examId = data.id;
     } else {
-      const { error } = await db.from("exams").update({ title: src.exam.title, question_count: rows.length }).eq("id", examId);
+      const { error } = await db.from("exams").update({ title: src.exam.title, question_count: usableCount }).eq("id", examId);
       if (error) throw error;
     }
   }

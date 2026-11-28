@@ -8,8 +8,10 @@ import { TimedSetup } from "@/components/exam-runner/timed-setup";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
-import { Field } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
+import { FlashMessage } from "@/components/ui/flash-message";
+import { AbandonButton } from "@/components/exam-runner/abandon-button";
+import { PracticePool } from "@/components/exam-runner/practice-pool";
 import { IconArrowRight } from "@/components/ui/icons";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,14 +20,37 @@ import { startPractice } from "./actions";
 
 type Overview = {
   available: number;
+  max_number: number;
   answered: number;
   correct: number;
   bookmarked: number;
   noted: number;
-  practice: { id: string; current_index: number; total: number; source: string } | null;
-  timed: { id: string } | null;
-  history: { id: string; submitted_at: string | null; correct_count: number | null; score_percent: number | null; total: number }[];
+  practice: { id: string; current_index: number; total: number; source: string; from: number | null; to: number | null } | null;
+  timed: { id: string; total: number } | null;
+  history: {
+    id: string;
+    mode: "practice" | "timed" | "exam";
+    status: "submitted" | "expired";
+    submitted_at: string | null;
+    correct_count: number | null;
+    score_percent: number | null;
+    total: number;
+    answered: number;
+  }[];
 };
+
+const POOL_NAMES: Record<string, string> = { unanswered: "not answered yet", wrong: "wrong last time", bookmarked: "bookmarked", noted: "with notes" };
+
+/** Banner texts for the `?error=` codes the actions redirect with. Only these exact codes are accepted. */
+const ERRORS: Record<string, string> = {
+  empty: "No questions match that selection. Try another pool or a different range.",
+  running: "You already have a timed exam in progress for this exam. Resume it, or abandon it first.",
+  signin: "Your session has ended. Please sign in again.",
+  generic: "Something went wrong. Please try again.",
+};
+
+/** Accuracy needs a few answers behind it, otherwise one lucky question reads as 100%. */
+const MIN_FOR_ACCURACY = 5;
 
 async function ExamDetail({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ error?: string }> }) {
   await connection(); // per-user, request-time data follows
@@ -34,40 +59,46 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
   const exam = (await getExams()).find((e) => e.code === decodeURIComponent(code));
   if (!exam) notFound();
 
-  // One call for the counts, pools, open sessions and recent timed exams.
+  // One call for the counts, pools, open sessions and recent sessions.
   const supabase = await createClient();
   const { data: ov, error: ovError } = await supabase.rpc("get_exam_overview", { p_exam_id: exam.id });
   if (ovError || !ov) throw new Error(`Could not load this exam: ${ovError?.message ?? "no data"}`);
   const overview = ov as Overview;
   const { available, answered, correct, bookmarked, noted, practice: open, timed: openTimed, history } = overview;
 
-  const progress = { answered, correct, wrong: answered - correct };
+  const wrong = answered - correct;
   const unanswered = Math.max(0, available - answered);
-  const accuracy = answered ? Math.round((correct / answered) * 100) : null;
   const poolOptions = [
     { value: "all", label: "All questions", n: available },
     { value: "unanswered", label: "Not answered yet", n: unanswered },
-    { value: "wrong", label: "Answered wrong last time", n: progress.wrong },
+    { value: "wrong", label: "Wrong last time", n: wrong },
     { value: "bookmarked", label: "Bookmarked", n: bookmarked },
     { value: "noted", label: "With my notes", n: noted },
   ];
-  const openSource = open?.source ?? "all";
+  // What the open session covers, e.g. "wrong last time, questions 100–150" (nothing when it is simply everything).
+  const openScope = [
+    open && open.source !== "all" ? (POOL_NAMES[open.source] ?? open.source) : null,
+    open && open.from != null && open.to != null ? `questions ${open.from}–${open.to}` : null,
+  ].filter(Boolean).join(", ");
 
   const stats = [
-    { label: "Attempted", value: `${progress.answered}/${available}`, tone: "" },
-    { label: "Accuracy", value: accuracy === null ? "–" : `${accuracy}%`, tone: "" },
-    { label: "Wrong last time", value: String(progress.wrong), tone: progress.wrong ? "text-danger-fg" : "" },
-    { label: "Not answered", value: String(unanswered), tone: "" },
+    { label: "Answered", value: `${answered}/${available}`, tone: "" },
+    {
+      label: answered < MIN_FOR_ACCURACY ? `Accuracy (after ${MIN_FOR_ACCURACY} answers)` : "Accuracy",
+      value: answered < MIN_FOR_ACCURACY ? "–" : `${Math.round((correct / answered) * 100)}%`,
+      tone: "",
+    },
+    { label: "Wrong last time", value: String(wrong), tone: wrong ? "text-danger-fg" : "" },
+    { label: "Bookmarked", value: String(bookmarked), tone: "" },
   ];
 
   return (
     <div className="space-y-8">
       <PageHeader
         title={exam.title}
-        description={`${exam.code} · ${exam.question_count} questions · pass mark ${exam.pass_percent}%`}
-        actions={<Badge tone="brand">{exam.provider.toUpperCase()}</Badge>}
+        description={`${exam.code} · ${available} questions · timed exams pass at ${exam.pass_percent}%`}
       />
-      {error && <p role="alert" className="rounded-lg bg-danger-subtle p-3 text-meta text-danger-fg">{error}</p>}
+      {error && <FlashMessage message={ERRORS[error] ?? ERRORS.generic} />}
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
@@ -78,57 +109,82 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="flex flex-col p-5 sm:p-6">
           <CardTitle className="text-section">Practice</CardTitle>
-          <p className="mt-1 text-meta text-fg-muted">No timer. Check each answer, read the explanation and keep personal notes.</p>
+          <p className="mt-1 text-meta text-fg-muted">No timer. Check each answer, read the explanation and keep personal notes. You get a summary at the end.</p>
           {open && (
             <Link href={`/attempts/${open.id}`} className={buttonClass({ className: "mt-5 w-full" })}>
-              Continue · question {open.current_index + 1} of {open.total}{openSource !== "all" ? ` (${openSource})` : ""}
+              Continue · question {open.current_index + 1} of {open.total}{openScope ? ` (${openScope})` : ""}
             </Link>
           )}
           <form action={startPractice} className="mt-5 space-y-3">
             <input type="hidden" name="examId" value={exam.id} />
             <input type="hidden" name="code" value={exam.code} />
-            <Field group label={open ? "Or start a new session with" : "Practice with"}>
-              <Select
-                name="source"
-                defaultValue="all"
-                aria-label="Question pool"
-                options={poolOptions.map((o) => ({ value: o.value, label: o.label, meta: String(o.n), disabled: o.n === 0 }))}
-              />
-            </Field>
-            <button className={buttonClass({ variant: open ? "secondary" : "primary", className: "w-full" })}>
-              {open ? "Start new session" : "Start practice"}
-            </button>
-            {open && <p className="text-label text-fg-muted">A new session replaces the one in progress. Your per-question history is kept.</p>}
+            <PracticePool label={open ? "Or start a new session with" : "Practice with"} options={poolOptions} max={overview.max_number || available} />
+            {open ? (
+              <ConfirmSubmit
+                variant="secondary"
+                className="w-full"
+                title="Replace your session in progress?"
+                description={`You are on question ${open.current_index + 1} of ${open.total}. Starting a new session ends it and saves its summary under Recent sessions. Your answers, notes and bookmarks are kept.`}
+                confirmLabel="Start new session"
+              >
+                Start new session
+              </ConfirmSubmit>
+            ) : (
+              <button className={buttonClass({ className: "w-full" })}>Start practice</button>
+            )}
           </form>
         </Card>
 
         <Card className="p-5 sm:p-6">
           <CardTitle className="text-section">Timed mock exam</CardTitle>
           <p className="mt-1 text-meta text-fg-muted">Pick a preset or set your own length and time. Answers are revealed after you submit.</p>
-          {openTimed && (
-            <Link href={`/attempts/${openTimed.id}`} className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning-subtle px-4 py-3 text-meta font-medium text-warning-fg transition-colors hover:border-warning">
-              Resume exam in progress
-              <IconArrowRight className="size-4" />
-            </Link>
+          {openTimed ? (
+            <div className="mt-5 space-y-3 rounded-lg border border-warning/40 bg-warning-subtle p-4">
+              <p className="text-meta font-medium text-warning-fg">
+                You have an exam in progress ({openTimed.total} question{openTimed.total === 1 ? "" : "s"}). Its clock is still running.
+              </p>
+              <div className="flex items-center justify-between gap-3">
+                <Link href={`/attempts/${openTimed.id}`} className={buttonClass({ size: "sm" })}>
+                  Resume exam
+                  <IconArrowRight className="size-4" />
+                </Link>
+                <AbandonButton attemptId={openTimed.id} code={exam.code} />
+              </div>
+              <p className="text-label text-fg-muted">Finish or abandon it to start another timed exam.</p>
+            </div>
+          ) : (
+            <TimedSetup
+              examId={exam.id}
+              code={exam.code}
+              defaultTotal={exam.default_question_total}
+              defaultMinutes={exam.default_duration_min}
+              pools={{ all: available, unanswered, wrong, bookmarked, noted }}
+            />
           )}
-          <TimedSetup examId={exam.id} code={exam.code} defaultTotal={exam.default_question_total} defaultMinutes={exam.default_duration_min} available={exam.question_count} />
         </Card>
       </div>
 
       {history.length > 0 && (
         <section className="space-y-3">
-          <SectionTitle>Recent timed exams</SectionTitle>
+          <SectionTitle>Recent sessions</SectionTitle>
           <Card className="divide-y divide-border">
             {history.map((h) => {
-              const score = Number(h.score_percent);
+              const timed = h.mode !== "practice";
+              const score = Number(h.score_percent ?? 0);
+              const passed = score >= exam.pass_percent;
               return (
                 <Link key={h.id} href={`/attempts/${h.id}/result`} className="flex items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-2 first:rounded-t-xl last:rounded-b-xl">
-                  <span className="text-meta">
-                    {h.submitted_at ? new Date(h.submitted_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : ""}
-                    <span className="text-fg-muted"> · {h.correct_count}/{h.total} correct</span>
+                  <span className="min-w-0 text-meta">
+                    <span className="font-medium">{timed ? "Timed exam" : "Practice"}</span>
+                    <span className="text-fg-muted">
+                      {" · "}
+                      {h.submitted_at ? new Date(h.submitted_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : ""}
+                      {" · "}
+                      {timed ? `${h.correct_count ?? 0}/${h.total} correct${h.status === "expired" ? " · time ran out" : ""}` : `${h.answered} of ${h.total} answered · ${h.correct_count ?? 0} correct`}
+                    </span>
                   </span>
-                  <span className="flex items-center gap-3">
-                    <Badge tone={score >= exam.pass_percent ? "success" : "danger"}>{score >= exam.pass_percent ? "Passed" : "Not passed"}</Badge>
+                  <span className="flex shrink-0 items-center gap-3">
+                    {timed && <Badge tone={passed ? "success" : "danger"}>{passed ? "Passed" : "Not passed"}</Badge>}
                     <span className="w-12 text-right text-card font-semibold tabular-nums">{score}%</span>
                   </span>
                 </Link>
