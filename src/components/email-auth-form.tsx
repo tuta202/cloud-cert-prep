@@ -13,12 +13,19 @@ export function EmailAuthForm() {
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const mismatch = mode === "signup" && confirm.length > 0 && confirm !== password;
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (mode === "signup" && password !== confirm) {
+      setError("Passwords do not match.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -55,6 +62,7 @@ export function EmailAuthForm() {
     setNotice("Check your inbox and click the confirmation link, then sign in.");
     setMode("signin");
     setPassword("");
+    setConfirm("");
     setBusy(false);
   }
 
@@ -75,6 +83,26 @@ export function EmailAuthForm() {
         />
       </Field>
 
+      {mode === "signup" && (
+        <Field label="Confirm password" hint={mismatch ? undefined : "Re-enter your password."}>
+          <Input
+            type="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            aria-invalid={mismatch}
+            aria-describedby={mismatch ? "confirm-error" : undefined}
+          />
+          {mismatch && (
+            <span id="confirm-error" className="block text-label text-danger-fg">
+              Passwords do not match.
+            </span>
+          )}
+        </Field>
+      )}
+
       {error && (
         <p role="alert" className="rounded-lg bg-danger-subtle px-3 py-2 text-meta text-danger-fg">
           {error}
@@ -94,6 +122,7 @@ export function EmailAuthForm() {
         type="button"
         onClick={() => {
           setMode(mode === "signin" ? "signup" : "signin");
+          setConfirm("");
           setError(null);
           setNotice(null);
         }}
