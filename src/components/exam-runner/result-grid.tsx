@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { buttonClass } from "@/components/ui/button";
+import { IconArrowRight } from "@/components/ui/icons";
+import { cn } from "@/lib/cn";
 
 export type ResultItem = { index: number; status: "correct" | "wrong" | "unanswered"; flagged: boolean };
 const FILTERS = ["all", "wrong", "unanswered", "correct", "flagged"] as const;
@@ -12,32 +15,50 @@ export function ResultGrid({ attemptId, items }: { attemptId: string; items: Res
   const first = shown[0]?.index;
 
   return (
-    <section className="space-y-3">
+    <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        {FILTERS.map((f) => (
-          <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f}
-            className={`min-h-9 rounded-full border px-3 text-sm font-medium capitalize ${filter === f ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 dark:border-slate-700"}`}>
-            {f}
-          </button>
-        ))}
+        <div role="group" aria-label="Filter questions" className="flex flex-wrap gap-1.5">
+          {FILTERS.map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              aria-pressed={filter === f}
+              className={cn(
+                "h-8 rounded-lg border px-3 text-meta font-medium capitalize transition-colors duration-150",
+                filter === f ? "border-brand bg-brand-subtle text-brand-fg" : "border-border bg-surface text-fg-muted hover:bg-surface-2 hover:text-fg",
+              )}
+            >
+              {f}
+            </button>
+          ))}
+        </div>
         {first !== undefined && (
-          <Link href={`/attempts/${attemptId}?q=${first + 1}`} className="ml-auto min-h-9 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white dark:bg-slate-100 dark:text-slate-900">
-            Review {shown.length} →
+          <Link href={`/attempts/${attemptId}?q=${first + 1}`} className={buttonClass({ size: "sm", className: "ml-auto" })}>
+            Review {shown.length} question{shown.length === 1 ? "" : "s"}
+            <IconArrowRight className="size-4" />
           </Link>
         )}
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(3rem,1fr))] gap-2">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2">
         {shown.map((i) => (
-          <Link key={i.index} href={`/attempts/${attemptId}?q=${i.index + 1}`}
+          <Link
+            key={i.index}
+            href={`/attempts/${attemptId}?q=${i.index + 1}`}
             aria-label={`Question ${i.index + 1}, ${i.status}${i.flagged ? ", flagged" : ""}`}
-            className={`flex h-11 items-center justify-center rounded-lg border text-sm font-semibold ${
-              i.status === "correct" ? "border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-              : i.status === "wrong" ? "border-red-400 bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300"
-              : "border-slate-300 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"} ${i.flagged ? "ring-2 ring-amber-400" : ""}`}>
+            className={cn(
+              "flex h-10 items-center justify-center rounded-lg border text-meta font-medium tabular-nums transition-colors duration-150",
+              i.status === "correct"
+                ? "border-success bg-success-subtle text-success-fg"
+                : i.status === "wrong"
+                  ? "border-danger bg-danger-subtle text-danger-fg"
+                  : "border-border bg-surface text-fg-muted hover:bg-surface-2",
+              i.flagged && "ring-2 ring-warning ring-offset-1 ring-offset-surface",
+            )}
+          >
             {i.index + 1}
           </Link>
         ))}
-        {shown.length === 0 && <p className="col-span-full text-sm text-slate-500">Nothing here.</p>}
+        {shown.length === 0 && <p className="col-span-full text-meta text-fg-muted">No questions match this filter.</p>}
       </div>
     </section>
   );

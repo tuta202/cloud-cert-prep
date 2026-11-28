@@ -6,6 +6,13 @@ import { createClient } from "@/lib/supabase/server";
 import { getPoolCounts, getProgress } from "@/lib/stats";
 import type { Exam } from "@/types/db";
 import { TimedSetup } from "@/components/exam-runner/timed-setup";
+import { Badge } from "@/components/ui/badge";
+import { buttonClass } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Field, Select } from "@/components/ui/input";
+import { IconArrowRight } from "@/components/ui/icons";
+import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
 import { startPractice } from "./actions";
 
 async function ExamDetail({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ error?: string }> }) {
@@ -46,95 +53,109 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
     .eq("exam_id", exam.id).eq("mode", "timed").neq("status", "in_progress")
     .order("submitted_at", { ascending: false }).limit(5);
 
-  return (
-    <div className="space-y-6">
-      <Link href="/dashboard" className="text-sm text-blue-600 hover:underline">← All exams</Link>
-      <div>
-        <h1 className="text-2xl font-bold">{exam.title}</h1>
-        <p className="text-slate-500">{exam.code} · {exam.question_count} questions</p>
-      </div>
-      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
+  const stats = [
+    { label: "Attempted", value: `${progress.answered}/${pools.available}`, tone: "" },
+    { label: "Accuracy", value: accuracy === null ? "–" : `${accuracy}%`, tone: "" },
+    { label: "Wrong last time", value: String(progress.wrong), tone: progress.wrong ? "text-danger-fg" : "" },
+    { label: "Not answered", value: String(unanswered), tone: "" },
+  ];
 
-      <dl className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
-        {[
-          ["Attempted", `${progress.answered}/${pools.available}`, ""],
-          ["Accuracy", accuracy === null ? "–" : `${accuracy}%`, ""],
-          ["Wrong last time", String(progress.wrong), "text-red-600"],
-          ["Not answered", String(unanswered), "text-slate-600 dark:text-slate-300"],
-        ].map(([label, value, cls]) => (
-          <div key={label} className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-            <dt className="text-xs text-slate-500">{label}</dt>
-            <dd className={`text-xl font-bold ${cls}`}>{value}</dd>
-          </div>
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        title={exam.title}
+        description={`${exam.code} · ${exam.question_count} questions · pass mark ${exam.pass_percent}%`}
+        actions={<Badge tone="brand">{exam.provider.toUpperCase()}</Badge>}
+      />
+      {error && <p role="alert" className="rounded-lg bg-danger-subtle p-3 text-meta text-danger-fg">{error}</p>}
+
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map((s) => (
+          <Card key={s.label} className="p-4">
+            <dt className="text-meta text-fg-muted">{s.label}</dt>
+            <dd className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${s.tone}`}>{s.value}</dd>
+          </Card>
         ))}
       </dl>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-lg font-semibold">Practice</h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            No timer. Check each answer, read the explanation, and keep personal notes.
-          </p>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="flex flex-col p-5 sm:p-6">
+          <CardTitle className="text-section">Practice</CardTitle>
+          <p className="mt-1 text-meta text-fg-muted">No timer. Check each answer, read the explanation and keep personal notes.</p>
           {open && (
-            <Link href={`/attempts/${open.id}`} className="mt-4 flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-5 font-semibold text-white hover:bg-blue-700">
-              Continue · question {open.current_index + 1}/{(open.question_ids as string[]).length}{openSource !== "all" ? ` (${openSource})` : ""}
+            <Link href={`/attempts/${open.id}`} className={buttonClass({ className: "mt-5 w-full" })}>
+              Continue · question {open.current_index + 1} of {(open.question_ids as string[]).length}{openSource !== "all" ? ` (${openSource})` : ""}
             </Link>
           )}
-          <form action={startPractice} className="mt-4 space-y-3">
+          <form action={startPractice} className="mt-5 space-y-3">
             <input type="hidden" name="examId" value={exam.id} />
             <input type="hidden" name="code" value={exam.code} />
-            <label className="block space-y-1 text-sm font-medium">{open ? "Or start a new session with" : "Practice with"}
-              <select name="source" defaultValue="all" className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-base dark:border-slate-700 dark:bg-slate-950">
+            <Field label={open ? "Or start a new session with" : "Practice with"}>
+              <Select name="source" defaultValue="all">
                 {poolOptions.map((o) => (
                   <option key={o.value} value={o.value} disabled={o.n === 0}>{o.label} ({o.n})</option>
                 ))}
-              </select>
-            </label>
-            <button className={`min-h-11 w-full rounded-xl px-5 font-semibold ${open ? "border border-slate-300 dark:border-slate-700" : "bg-blue-600 text-white hover:bg-blue-700"}`}>
+              </Select>
+            </Field>
+            <button className={buttonClass({ variant: open ? "secondary" : "primary", className: "w-full" })}>
               {open ? "Start new session" : "Start practice"}
             </button>
-            {open && <p className="text-xs text-slate-500">A new session replaces the one in progress. Your per-question history is kept.</p>}
+            {open && <p className="text-label text-fg-muted">A new session replaces the one in progress. Your per-question history is kept.</p>}
           </form>
-        </section>
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-lg font-semibold">Timed mock exam</h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Pass mark {exam.pass_percent}%. Pick a preset or set your own length and time.
-          </p>
+        </Card>
+
+        <Card className="p-5 sm:p-6">
+          <CardTitle className="text-section">Timed mock exam</CardTitle>
+          <p className="mt-1 text-meta text-fg-muted">Pick a preset or set your own length and time. Answers are revealed after you submit.</p>
           {openTimed && (
-            <Link href={`/attempts/${openTimed.id}`} className="mt-3 flex min-h-11 items-center justify-center rounded-xl border-2 border-amber-400 bg-amber-50 px-4 font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-              Resume exam in progress →
+            <Link href={`/attempts/${openTimed.id}`} className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning-subtle px-4 py-3 text-meta font-medium text-warning-fg transition-colors hover:border-warning">
+              Resume exam in progress
+              <IconArrowRight className="size-4" />
             </Link>
           )}
           <TimedSetup examId={exam.id} code={exam.code} defaultTotal={exam.default_question_total} defaultMinutes={exam.default_duration_min} available={exam.question_count} />
-        </section>
+        </Card>
       </div>
 
       {history && history.length > 0 && (
-        <section>
-          <h2 className="mb-2 text-lg font-semibold">Recent timed exams</h2>
-          <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-            {history.map((h) => (
-              <li key={h.id}>
-                <Link href={`/attempts/${h.id}/result`} className="flex items-center justify-between gap-3 p-4 hover:bg-slate-50 dark:hover:bg-slate-800">
-                  <span className="text-sm">
+        <section className="space-y-3">
+          <SectionTitle>Recent timed exams</SectionTitle>
+          <Card className="divide-y divide-border">
+            {history.map((h) => {
+              const score = Number(h.score_percent);
+              return (
+                <Link key={h.id} href={`/attempts/${h.id}/result`} className="flex items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-2 first:rounded-t-xl last:rounded-b-xl">
+                  <span className="text-meta">
                     {h.submitted_at ? new Date(h.submitted_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : ""}
-                    <span className="text-slate-500"> · {h.correct_count}/{(h.question_ids as string[]).length}</span>
+                    <span className="text-fg-muted"> · {h.correct_count}/{(h.question_ids as string[]).length} correct</span>
                   </span>
-                  <span className={`font-bold ${Number(h.score_percent) >= exam.pass_percent ? "text-emerald-600" : "text-red-600"}`}>{Number(h.score_percent)}%</span>
+                  <span className="flex items-center gap-3">
+                    <Badge tone={score >= exam.pass_percent ? "success" : "danger"}>{score >= exam.pass_percent ? "Passed" : "Not passed"}</Badge>
+                    <span className="w-12 text-right text-card font-semibold tabular-nums">{score}%</span>
+                  </span>
                 </Link>
-              </li>
-            ))}
-          </ul>
+              );
+            })}
+          </Card>
         </section>
       )}
     </div>
   );
 }
 
+function ExamSkeleton() {
+  return (
+    <div className="space-y-8" aria-busy="true" aria-label="Loading">
+      <div className="space-y-2"><Skeleton className="h-8 w-72" /><Skeleton className="h-5 w-96 max-w-full" /></div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[74px] rounded-xl" />)}</div>
+      <div className="grid gap-4 lg:grid-cols-2"><Skeleton className="h-72 rounded-xl" /><Skeleton className="h-72 rounded-xl" /></div>
+    </div>
+  );
+}
+
 export default function ExamPage(props: { params: Promise<{ code: string }>; searchParams: Promise<{ error?: string }> }) {
   return (
-    <Suspense fallback={<p className="text-slate-500">Loading…</p>}>
+    <Suspense fallback={<ExamSkeleton />}>
       <ExamDetail {...props} />
     </Suspense>
   );

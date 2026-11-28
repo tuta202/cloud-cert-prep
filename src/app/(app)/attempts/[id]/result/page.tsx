@@ -4,6 +4,11 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ResultGrid, type ResultItem } from "@/components/exam-runner/result-grid";
+import { Badge } from "@/components/ui/badge";
+import { buttonClass } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
 
 function fmt(sec: number) {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
@@ -43,29 +48,55 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
   const passed = score >= exam.pass_percent;
   const taken = a.submitted_at ? Math.round((Date.parse(a.submitted_at) - Date.parse(a.started_at)) / 1000) : 0;
 
+  const tiles = [
+    { label: "Correct", value: correct, tone: "text-success-fg" },
+    { label: "Wrong", value: wrong, tone: "text-danger-fg" },
+    { label: "Unanswered", value: unanswered, tone: "text-fg" },
+  ];
+
   return (
-    <div className="space-y-6">
-      <Link href={`/exams/${exam.code}`} className="text-sm text-blue-600 hover:underline">← {exam.title}</Link>
-      <section className={`rounded-2xl border p-6 text-center ${passed ? "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950" : "border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950"}`}>
-        <p className="text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-          {a.status === "expired" ? "Time expired · " : ""}{passed ? "Passed" : "Not passed"} (pass mark {exam.pass_percent}%)
-        </p>
-        <p className="mt-1 text-5xl font-bold">{score}%</p>
-        <p className="mt-2 text-slate-600 dark:text-slate-300">{correct} of {total} correct · {fmt(taken)}</p>
+    <div className="space-y-8">
+      <PageHeader
+        title="Exam results"
+        description={`${exam.title} · ${a.status === "expired" ? "time expired" : "submitted"}`}
+        actions={
+          <Link href={`/exams/${exam.code}`} className={buttonClass({ variant: "secondary" })}>
+            Back to exam
+          </Link>
+        }
+      />
+
+      <Card className="p-6 sm:p-8">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-2">
+            <Badge tone={passed ? "success" : "danger"}>{passed ? "Passed" : "Not passed"}</Badge>
+            <p className="text-5xl font-semibold tracking-tight tabular-nums">{score}%</p>
+            <p className="text-meta text-fg-muted">
+              {correct} of {total} correct · {fmt(taken)} · pass mark {exam.pass_percent}%
+            </p>
+          </div>
+          <dl className="grid grid-cols-3 gap-3 sm:min-w-80">
+            {tiles.map((t) => (
+              <div key={t.label} className="rounded-lg border border-border-subtle bg-surface-2 px-3 py-2.5 text-center">
+                <dt className="text-label text-fg-muted">{t.label}</dt>
+                <dd className={`text-xl font-semibold tabular-nums ${t.tone}`}>{t.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </Card>
+
+      <section className="space-y-3">
+        <SectionTitle>Review questions</SectionTitle>
+        <ResultGrid attemptId={id} items={items} />
       </section>
-      <dl className="grid grid-cols-3 gap-3 text-center">
-        <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800"><dt className="text-xs text-slate-500">Correct</dt><dd className="text-xl font-bold text-emerald-600">{correct}</dd></div>
-        <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800"><dt className="text-xs text-slate-500">Wrong</dt><dd className="text-xl font-bold text-red-600">{wrong}</dd></div>
-        <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800"><dt className="text-xs text-slate-500">Unanswered</dt><dd className="text-xl font-bold text-slate-600">{unanswered}</dd></div>
-      </dl>
-      <ResultGrid attemptId={id} items={items} />
     </div>
   );
 }
 
 export default function ResultPage(props: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<p className="text-slate-500">Loading…</p>}>
+    <Suspense fallback={<div className="space-y-6" aria-busy="true"><Skeleton className="h-9 w-64" /><Skeleton className="h-40 rounded-xl" /></div>}>
       <Result {...props} />
     </Suspense>
   );

@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ExamRunner } from "@/components/exam-runner/exam-runner";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ q?: string }> };
 
@@ -46,7 +47,7 @@ async function Attempt({ params, searchParams }: Params) {
 
 export default function AttemptPage(props: Params) {
   return (
-    <Suspense fallback={<p className="text-slate-500">Loading…</p>}>
+    <Suspense fallback={<div className="mx-auto max-w-3xl space-y-4" aria-busy="true"><Skeleton className="h-5 w-48" /><Skeleton className="h-96 rounded-xl" /></div>}>
       <Attempt {...props} />
     </Suspense>
   );

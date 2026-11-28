@@ -5,6 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Markdown } from "@/components/markdown";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconClock, IconFlag, IconGrid, IconX } from "@/components/ui/icons";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { QUESTION_COLUMNS, letter, type AnswerState, type Question, type Reveal } from "@/types/db";
 import { GRID_PAGE_SIZE, QuestionGrid } from "./question-grid";
 import { NoteEditor } from "./note-editor";
@@ -23,20 +29,30 @@ async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ dat
 }
 
 type Props = {
-  attemptId: string; examCode: string; examTitle: string; questionIds: string[]; initialIndex: number;
-  mode: "practice" | "timed" | "exam"; status: "in_progress" | "submitted" | "expired";
-  deadlineAt: string | null; serverNow: string;
+  attemptId: string;
+  examCode: string;
+  examTitle: string;
+  questionIds: string[];
+  initialIndex: number;
+  mode: "practice" | "timed" | "exam";
+  status: "in_progress" | "submitted" | "expired";
+  deadlineAt: string | null;
+  serverNow: string;
 };
 
 function clock(sec: number) {
-  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-  const mm = String(m).padStart(2, "0"), ss = String(s).padStart(2, "0");
+  const h = Math.floor(sec / 3600),
+    m = Math.floor((sec % 3600) / 60),
+    s = sec % 60;
+  const mm = String(m).padStart(2, "0"),
+    ss = String(s).padStart(2, "0");
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
 export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initialIndex, mode, status, deadlineAt, serverNow }: Props) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
+  const { toast } = useToast();
   const reviewing = status !== "in_progress";
   const live = mode !== "practice" && !reviewing; // taking a timed exam right now
   const total = questionIds.length;
@@ -52,6 +68,9 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const [results, setResults] = useState<Record<string, Result>>({});
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (error) toast(error, "danger");
+  }, [error, toast]);
   const [remaining, setRemaining] = useState<number | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -77,7 +96,8 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       try {
         const [ans, bm, nt] = await Promise.all([
           fetchAll<{ question_id: string; selected: string[]; is_correct: boolean | null; flagged: boolean }>((f, t) =>
-            supabase.from("attempt_answers").select("question_id, selected, is_correct, flagged").eq("attempt_id", attemptId).range(f, t)),
+            supabase.from("attempt_answers").select("question_id, selected, is_correct, flagged").eq("attempt_id", attemptId).range(f, t),
+          ),
           fetchAll<{ question_id: string }>((f, t) => supabase.from("question_bookmarks").select("question_id").range(f, t)),
           fetchAll<{ question_id: string }>((f, t) => supabase.from("question_notes").select("question_id").range(f, t)),
         ]);
@@ -89,17 +109,23 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
         if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load progress");
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [supabase, attemptId]);
 
   // Load the current question plus a window around it.
   useEffect(() => {
     const ids = questionIds.slice(Math.max(0, index - 1), index + 5).filter((id) => !questions[id]);
     if (ids.length === 0) return;
-    supabase.from("questions").select(QUESTION_COLUMNS).in("id", ids).then(({ data, error }) => {
-      if (error) return setError(error.message);
-      setQuestions((prev) => ({ ...prev, ...Object.fromEntries((data as Question[]).map((x) => [x.id, x])) }));
-    });
+    supabase
+      .from("questions")
+      .select(QUESTION_COLUMNS)
+      .in("id", ids)
+      .then(({ data, error }) => {
+        if (error) return setError(error.message);
+        setQuestions((prev) => ({ ...prev, ...Object.fromEntries((data as Question[]).map((x) => [x.id, x])) }));
+      });
   }, [supabase, questionIds, index, questions]);
 
   // Re-show the solution for questions that were already checked.
@@ -114,16 +140,21 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   // Remember where the user stopped.
   useEffect(() => {
     if (reviewing) return;
-    const t = setTimeout(() => { void supabase.from("attempts").update({ current_index: index }).eq("id", attemptId); }, 500);
+    const t = setTimeout(() => {
+      void supabase.from("attempts").update({ current_index: index }).eq("id", attemptId);
+    }, 500);
     return () => clearTimeout(t);
   }, [supabase, attemptId, index, reviewing]);
 
-  const go = useCallback((i: number) => {
-    setIndex(Math.min(Math.max(i, 0), total - 1));
-    setGridPage(null);
-    setGridOpen(false);
-    window.scrollTo({ top: 0 });
-  }, [total]);
+  const go = useCallback(
+    (i: number) => {
+      setIndex(Math.min(Math.max(i, 0), total - 1));
+      setGridPage(null);
+      setGridOpen(false);
+      window.scrollTo({ top: 0 });
+    },
+    [total],
+  );
 
   /** Save the live-exam answer immediately; saves are chained so they cannot arrive out of order. */
   function persist(selectedNow: string[], flagged: boolean) {
@@ -131,7 +162,10 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     setAnswers((prev) => ({ ...prev, [id]: { selected: selectedNow, isCorrect: null, flagged } }));
     saveChain.current = saveChain.current.then(async () => {
       const { error } = await supabase.rpc("save_answer", {
-        p_attempt_id: attemptId, p_question_id: id, p_selected: selectedNow, p_flagged: flagged,
+        p_attempt_id: attemptId,
+        p_question_id: id,
+        p_selected: selectedNow,
+        p_flagged: flagged,
       });
       if (error) setError(`Could not save your answer: ${error.message}`);
     });
@@ -156,7 +190,9 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     router.push(`/attempts/${attemptId}/result`);
   }
   const submitRef = useRef(submit);
-  useEffect(() => { submitRef.current = submit; });
+  useEffect(() => {
+    submitRef.current = submit;
+  });
 
   // Countdown from the server deadline, corrected for clock skew between server and browser.
   useEffect(() => {
@@ -203,24 +239,43 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   }
 
   function retry() {
-    setResults((prev) => { const n = { ...prev }; delete n[qid]; return n; });
+    setResults((prev) => {
+      const n = { ...prev };
+      delete n[qid];
+      return n;
+    });
     setDrafts((prev) => ({ ...prev, [qid]: [] }));
   }
 
   async function toggleBookmark() {
     const on = bookmarks.has(qid);
-    setBookmarks((prev) => { const n = new Set(prev); if (on) n.delete(qid); else n.add(qid); return n; });
+    setBookmarks((prev) => {
+      const n = new Set(prev);
+      if (on) n.delete(qid);
+      else n.add(qid);
+      return n;
+    });
     const { error } = on
       ? await supabase.from("question_bookmarks").delete().eq("question_id", qid)
       : await supabase.from("question_bookmarks").insert({ question_id: qid });
     if (error) {
       setError(error.message);
-      setBookmarks((prev) => { const n = new Set(prev); if (on) n.add(qid); else n.delete(qid); return n; });
+      setBookmarks((prev) => {
+        const n = new Set(prev);
+        if (on) n.add(qid);
+        else n.delete(qid);
+        return n;
+      });
     }
   }
 
   const onHasNote = useCallback((id: string, has: boolean) => {
-    setNoted((prev) => { const n = new Set(prev); if (has) n.add(id); else n.delete(id); return n; });
+    setNoted((prev) => {
+      const n = new Set(prev);
+      if (has) n.add(id);
+      else n.delete(id);
+      return n;
+    });
   }, []);
 
   // Keyboard shortcuts (A–F choose, Enter check/next, ←/→ navigate). Handler kept fresh via ref.
@@ -232,8 +287,11 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       const k = e.key.toLowerCase();
       if (k === "arrowright") go(index + 1);
       else if (k === "arrowleft") go(index - 1);
-      else if (k === "enter") { e.preventDefault(); if (locked) go(index + 1); else void check(); }
-      else if (k.length === 1 && k >= "a" && k <= "f") toggle(k.charCodeAt(0) - 97);
+      else if (k === "enter") {
+        e.preventDefault();
+        if (locked) go(index + 1);
+        else void check();
+      } else if (k.length === 1 && k >= "a" && k <= "f") toggle(k.charCodeAt(0) - 97);
       else if (k.length === 1 && k >= "1" && k <= "6") toggle(Number(k) - 1);
     };
   });
@@ -245,97 +303,173 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
 
   const actionBar = (
     <div className="flex items-center gap-2">
-      <button onClick={() => go(index - 1)} disabled={index === 0} className="min-h-12 flex-1 rounded-xl border border-slate-300 font-semibold disabled:opacity-40 dark:border-slate-700 sm:flex-none sm:px-5">
-        ← Prev
-      </button>
+      <Button
+        variant="secondary"
+        size="lg"
+        onClick={() => go(index - 1)}
+        disabled={index === 0}
+        aria-label="Previous question"
+        className="w-11 shrink-0 px-0 sm:w-auto sm:px-5"
+      >
+        <IconArrowLeft className="size-4" />
+        <span className="hidden sm:inline">Previous</span>
+      </Button>
       {live || reviewing ? null : locked ? (
-        <button onClick={retry} className="min-h-12 flex-1 rounded-xl border border-slate-300 font-semibold dark:border-slate-700 sm:flex-none sm:px-5">Retry</button>
+        <Button variant="secondary" size="lg" onClick={retry} className="min-w-0 flex-1 sm:flex-none">
+          Retry
+        </Button>
       ) : (
-        <button onClick={check} disabled={!q || selected.length !== required || checking} className="min-h-12 flex-[1.4] rounded-xl bg-blue-600 font-semibold text-white disabled:bg-slate-300 disabled:text-slate-500 dark:disabled:bg-slate-700 sm:flex-none sm:px-6">
+        <Button size="lg" onClick={check} disabled={!q || selected.length !== required || checking} className="min-w-0 flex-1 sm:flex-none">
           {checking ? "Checking…" : "Check answer"}
-        </button>
+        </Button>
       )}
-      <button onClick={() => go(index + 1)} disabled={index >= total - 1} className={`min-h-12 flex-1 rounded-xl font-semibold disabled:opacity-40 sm:flex-none sm:px-5 ${locked || live ? "bg-blue-600 text-white" : "border border-slate-300 dark:border-slate-700"}`}>
-        Next →
-      </button>
-      <button onClick={() => setGridOpen(true)} aria-label="Open question list" className="min-h-12 w-12 rounded-xl border border-slate-300 text-lg dark:border-slate-700 lg:hidden">☰</button>
+      <Button
+        variant={locked || live ? "primary" : "secondary"}
+        size="lg"
+        onClick={() => go(index + 1)}
+        disabled={index >= total - 1}
+        className={live || reviewing ? "min-w-0 flex-1 sm:flex-none" : "shrink-0 px-4 sm:px-5"}
+      >
+        Next
+        <IconArrowRight className="size-4" />
+      </Button>
+      <Button variant="secondary" size="lg" onClick={() => setGridOpen(true)} aria-label="Open question list" className="w-11 shrink-0 px-0 xl:hidden">
+        <IconGrid />
+      </Button>
     </div>
   );
 
   const grid = (
-    <QuestionGrid questionIds={questionIds} index={index} page={page} answers={answers} bookmarks={bookmarks} noted={noted} onPage={setGridPage} onGo={go} />
+    <QuestionGrid
+      questionIds={questionIds}
+      index={index}
+      page={page}
+      answers={answers}
+      bookmarks={bookmarks}
+      noted={noted}
+      onPage={setGridPage}
+      onGo={go}
+    />
   );
 
+  const toggleBtn = "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-meta font-medium transition-colors duration-150";
+  const toggleOn = "border-warning/50 bg-warning-subtle text-warning-fg";
+  const toggleOff = "border-border bg-surface text-fg-muted hover:bg-surface-2 hover:text-fg";
+
   return (
-    <div className="pb-28 lg:pb-0">
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_330px] lg:items-start lg:gap-6">
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            {reviewing ? (
-              <Link href={`/attempts/${attemptId}/result`} className="text-blue-600 hover:underline">← Results</Link>
-            ) : (
-              <Link href={`/exams/${examCode}`} className="text-blue-600 hover:underline">← {examTitle}</Link>
-            )}
-            <span className="text-slate-500">
-              {live ? `${answeredCount}/${total} answered${flaggedCount ? ` · ${flaggedCount} flagged` : ""}` : reviewing ? "Review" : `${answeredCount} checked · ${correctCount} correct`}
+    <div className="pb-24 xl:pb-0">
+      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:gap-8">
+        <div className="mx-auto w-full max-w-3xl space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-meta">
+            <Link
+              href={reviewing ? `/attempts/${attemptId}/result` : `/exams/${examCode}`}
+              className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg"
+            >
+              <IconArrowLeft className="size-4" />
+              {reviewing ? "Back to results" : examTitle}
+            </Link>
+            <span className="text-fg-muted tabular-nums">
+              {live
+                ? `${answeredCount}/${total} answered${flaggedCount ? ` · ${flaggedCount} flagged` : ""}`
+                : reviewing
+                  ? "Review mode"
+                  : `${answeredCount} checked · ${correctCount} correct`}
             </span>
           </div>
 
           {live && (
-            <div className="sticky top-14 z-10 -mx-4 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-2 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 sm:mx-0 sm:rounded-xl sm:border">
-              <div role="timer" aria-label="Time remaining" className={`font-mono text-2xl font-bold tabular-nums ${remaining !== null && remaining <= 60 ? "text-red-600" : remaining !== null && remaining <= 600 ? "text-amber-600" : ""}`}>
-                {remaining === null ? "--:--" : clock(remaining)}
+            <div className="sticky top-14 z-10 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface/95 px-4 py-2.5 backdrop-blur">
+              <div className="flex items-center gap-2.5">
+                <IconClock
+                  className={`size-5 ${remaining !== null && remaining <= 60 ? "text-danger-fg" : remaining !== null && remaining <= 600 ? "text-warning-fg" : "text-fg-muted"}`}
+                />
+                <div
+                  role="timer"
+                  aria-label="Time remaining"
+                  className={`font-mono text-xl font-semibold tabular-nums ${remaining !== null && remaining <= 60 ? "text-danger-fg" : remaining !== null && remaining <= 600 ? "text-warning-fg" : "text-fg"}`}
+                >
+                  {remaining === null ? "--:--" : clock(remaining)}
+                </div>
               </div>
-              <button onClick={() => setConfirmOpen(true)} disabled={submitting} className="min-h-10 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white disabled:opacity-50">
+              <Button onClick={() => setConfirmOpen(true)} disabled={submitting}>
                 {submitting ? "Submitting…" : "Submit exam"}
-              </button>
+              </Button>
             </div>
           )}
 
-          <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-            <header className="mb-4 flex items-start justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
-              <div className="space-y-1">
-                <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">Question {index + 1} / {total}{q && <span className="font-normal text-slate-400"> · #{q.number}</span>}</p>
-                {required > 1 && <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">Choose {required}</span>}
+          <article className="rounded-xl border border-border bg-surface p-4 sm:p-7">
+            <header className="mb-5 flex items-start justify-between gap-3 border-b border-border-subtle pb-4">
+              <div className="space-y-1.5">
+                <p className="text-meta font-medium text-fg-muted tabular-nums">
+                  Question {index + 1} of {total}
+                  {q && <span className="font-normal"> · #{q.number}</span>}
+                </p>
+                {required > 1 && <Badge tone="warning">Select {required} answers</Badge>}
               </div>
               {live ? (
-                <button onClick={toggleFlag} aria-pressed={saved?.flagged ?? false} className={`min-h-10 shrink-0 rounded-lg border px-3 text-sm font-medium ${saved?.flagged ? "border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300" : "border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-400"}`}>
-                  {saved?.flagged ? "⚑ Flagged" : "⚐ Flag for review"}
+                <button
+                  onClick={toggleFlag}
+                  aria-pressed={saved?.flagged ?? false}
+                  className={`${toggleBtn} ${saved?.flagged ? toggleOn : toggleOff}`}
+                >
+                  <IconFlag filled={saved?.flagged} className="size-4" />
+                  {saved?.flagged ? "Flagged" : "Flag for review"}
                 </button>
               ) : (
-              <button onClick={toggleBookmark} aria-pressed={bookmarks.has(qid)} className={`min-h-10 shrink-0 rounded-lg border px-3 text-sm font-medium ${bookmarks.has(qid) ? "border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300" : "border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-400"}`}>
-                {bookmarks.has(qid) ? "★ Bookmarked" : "☆ Bookmark"}
-              </button>
+                <button
+                  onClick={toggleBookmark}
+                  aria-pressed={bookmarks.has(qid)}
+                  className={`${toggleBtn} ${bookmarks.has(qid) ? toggleOn : toggleOff}`}
+                >
+                  <IconBookmark filled={bookmarks.has(qid)} className="size-4" />
+                  {bookmarks.has(qid) ? "Bookmarked" : "Bookmark"}
+                </button>
               )}
             </header>
 
             {!q ? (
-              <div className="space-y-3" aria-busy="true">
-                <div className="h-5 w-11/12 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-                <div className="h-5 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-                <div className="h-14 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
-                <div className="h-14 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+              <div className="space-y-3" aria-busy="true" aria-label="Loading question">
+                <Skeleton className="h-5 w-11/12" />
+                <Skeleton className="h-5 w-3/4" />
+                <Skeleton className="h-14 rounded-lg" />
+                <Skeleton className="h-14 rounded-lg" />
               </div>
             ) : (
               <>
-                <Markdown className="prose-lg text-slate-900 dark:text-slate-100">{q.question_text}</Markdown>
-                <div role={required === 1 ? "radiogroup" : "group"} aria-label="Answer options" className="mt-5 space-y-3">
+                <Markdown className="prose-base leading-7 text-fg">{q.question_text}</Markdown>
+                <div role={required === 1 ? "radiogroup" : "group"} aria-label="Answer options" className="mt-6 space-y-2.5">
                   {q.options.map((opt, i) => {
                     const l = letter(i);
                     const on = selected.includes(l);
                     const isRight = result?.correct_answers.includes(l);
                     const style = locked
-                      ? isRight ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950"
-                        : on ? "border-red-500 bg-red-50 dark:bg-red-950"
-                        : "border-slate-200 opacity-70 dark:border-slate-800"
-                      : on ? "border-blue-600 bg-blue-50 dark:bg-blue-950" : "border-slate-200 hover:border-blue-400 dark:border-slate-700";
+                      ? isRight
+                        ? "border-success bg-success-subtle ring-1 ring-success"
+                        : on
+                          ? "border-danger bg-danger-subtle ring-1 ring-danger"
+                          : "border-border opacity-60"
+                      : on
+                        ? "border-brand bg-brand-subtle ring-1 ring-brand"
+                        : "border-border hover:border-fg-subtle hover:bg-surface-2";
                     return (
-                      <button key={l} type="button" onClick={() => toggle(i)} aria-pressed={on} disabled={locked}
-                        className={`flex min-h-14 w-full items-start gap-3 rounded-xl border-2 p-3 text-left transition sm:p-4 ${style}`}>
-                        <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center text-xs font-bold ${required > 1 ? "rounded-md" : "rounded-full"} border ${on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 text-slate-500 dark:border-slate-600"}`}>{l}</span>
-                        <span className="min-w-0 flex-1 pt-0.5"><Markdown className="prose-p:my-0">{opt}</Markdown></span>
-                        {locked && isRight && <span aria-label="Correct answer" className="text-emerald-600">✓</span>}
-                        {locked && on && !isRight && <span aria-label="Your wrong answer" className="text-red-600">✗</span>}
+                      <button
+                        key={l}
+                        type="button"
+                        onClick={() => toggle(i)}
+                        aria-pressed={on}
+                        disabled={locked}
+                        className={`flex min-h-12 w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors duration-150 sm:p-3.5 ${style}`}
+                      >
+                        <span
+                          className={`mt-0.5 flex size-6 shrink-0 items-center justify-center border text-label font-semibold ${required > 1 ? "rounded-md" : "rounded-full"} ${on ? "border-brand bg-brand text-white" : "border-border text-fg-muted"}`}
+                        >
+                          {l}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <Markdown className="prose-p:my-0 prose-p:leading-6">{opt}</Markdown>
+                        </span>
+                        {locked && isRight && <IconCheck className="mt-0.5 size-5 shrink-0 text-success-fg" />}
+                        {locked && on && !isRight && <IconX className="mt-0.5 size-5 shrink-0 text-danger-fg" />}
                       </button>
                     );
                   })}
@@ -343,57 +477,71 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
               </>
             )}
 
-            {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
-
-            <div className="mt-6 hidden border-t border-slate-100 pt-4 dark:border-slate-800 lg:block">{actionBar}</div>
+            <div className="mt-7 hidden border-t border-border-subtle pt-5 xl:block">{actionBar}</div>
 
             {result && (
-              <section aria-live="polite" className="mt-5 space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                <p className={`font-semibold ${result.isCorrect ? "text-emerald-600" : "text-red-600"}`}>
-                  {result.isCorrect ? "Correct!" : selected.length === 0 ? `Not answered — correct answer: ${result.correct_answers.join(", ")}` : `Incorrect — correct answer: ${result.correct_answers.join(", ")}`}
+              <section aria-live="polite" className="mt-6 space-y-3 rounded-lg border border-border bg-surface-2 p-4 sm:p-5">
+                <p className={`flex items-center gap-2 text-card font-semibold ${result.isCorrect ? "text-success-fg" : "text-danger-fg"}`}>
+                  {result.isCorrect ? <IconCheck className="size-5" /> : <IconX className="size-5" />}
+                  {result.isCorrect
+                    ? "Correct"
+                    : selected.length === 0
+                      ? `Not answered. Correct answer: ${result.correct_answers.join(", ")}`
+                      : `Incorrect. Correct answer: ${result.correct_answers.join(", ")}`}
                 </p>
-                {result.explanation && <Markdown>{result.explanation}</Markdown>}
+                {result.explanation && <Markdown className="prose-sm">{result.explanation}</Markdown>}
               </section>
             )}
           </article>
 
           <NoteEditor key={qid} questionId={qid} onHasNote={onHasNote} />
-          <p className="hidden text-xs text-slate-400 lg:block">Shortcuts: A–F choose · Enter check / next · ← → navigate</p>
+          <p className="hidden text-label text-fg-muted xl:block">Shortcuts: A–F choose an answer · Enter check / next · ← → navigate</p>
         </div>
 
-        <aside className="hidden lg:sticky lg:top-20 lg:block">{grid}</aside>
+        <aside className="hidden xl:sticky xl:top-20 xl:block" aria-label="Question navigator">
+          {grid}
+        </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:left-60 xl:hidden">
         {actionBar}
       </div>
 
-      {confirmOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Submit exam">
-          <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-5 dark:bg-slate-900">
-            <h2 className="text-lg font-bold">Submit exam?</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
-              {total - answeredCount > 0 ? `${total - answeredCount} unanswered question(s) will be marked wrong. ` : "All questions answered. "}
-              {flaggedCount > 0 && `${flaggedCount} flagged. `}You cannot change answers after submitting.
-            </p>
-            <div className="flex gap-2">
-              <button onClick={() => setConfirmOpen(false)} className="min-h-11 flex-1 rounded-xl border border-slate-300 font-semibold dark:border-slate-700">Keep going</button>
-              <button onClick={() => { setConfirmOpen(false); void submit(); }} className="min-h-11 flex-1 rounded-xl bg-emerald-600 font-semibold text-white">Submit</button>
-            </div>
+      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} label="Submit exam">
+        <div className="space-y-4 p-5">
+          <h2 className="text-section font-semibold">Submit exam?</h2>
+          <p className="text-meta text-fg-muted">
+            {total - answeredCount > 0 ? `${total - answeredCount} unanswered question(s) will be marked wrong. ` : "All questions are answered. "}
+            {flaggedCount > 0 && `${flaggedCount} flagged for review. `}You cannot change answers after submitting.
+          </p>
+          <div className="flex gap-2 pt-1">
+            <Button variant="secondary" size="lg" onClick={() => setConfirmOpen(false)} className="flex-1">
+              Keep going
+            </Button>
+            <Button
+              size="lg"
+              onClick={() => {
+                setConfirmOpen(false);
+                void submit();
+              }}
+              className="flex-1"
+            >
+              Submit
+            </Button>
           </div>
         </div>
-      )}
+      </Dialog>
 
-      {gridOpen && (
-        <div className="fixed inset-0 z-30 flex items-end bg-black/50 lg:hidden" onClick={() => setGridOpen(false)} role="dialog" aria-modal="true" aria-label="Question list">
-          <div className="max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl bg-slate-50 p-3 dark:bg-slate-950" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-2 flex justify-end">
-              <button onClick={() => setGridOpen(false)} className="min-h-10 rounded-lg px-3 text-sm font-semibold">Close ✕</button>
-            </div>
-            {grid}
+      <Dialog open={gridOpen} onClose={() => setGridOpen(false)} label="Question list" variant="bottom">
+        <div className="p-3">
+          <div className="mb-1 flex justify-end">
+            <Button variant="ghost" size="sm" onClick={() => setGridOpen(false)}>
+              Close
+            </Button>
           </div>
+          {grid}
         </div>
-      )}
+      </Dialog>
     </div>
   );
 }

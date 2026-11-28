@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { startTimed } from "@/app/(app)/exams/[code]/actions";
+import { Button } from "@/components/ui/button";
+import { Field, Input, Select } from "@/components/ui/input";
+import { cn } from "@/lib/cn";
 
 type Props = { examId: string; code: string; defaultTotal: number; defaultMinutes: number; available: number };
 type Preset = { label: string; hint: string; count: number; minutes: number; source: string };
@@ -17,50 +20,68 @@ export function TimedSetup({ examId, code, defaultTotal, defaultMinutes, availab
   const [source, setSource] = useState("all");
   const [shuffle, setShuffle] = useState(true);
 
-  const input = "w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-950";
   return (
-    <form action={startTimed} className="mt-4 space-y-4">
+    <form action={startTimed} className="mt-5 space-y-4">
       <input type="hidden" name="examId" value={examId} />
       <input type="hidden" name="code" value={code} />
-      <div className="grid gap-2">
+      <div role="radiogroup" aria-label="Exam preset" className="grid gap-2">
         {presets.map((p) => {
           const active = count === p.count && minutes === p.minutes && source === p.source;
           return (
-            <button type="button" key={p.label} aria-pressed={active}
-              onClick={() => { setCount(p.count); setMinutes(p.minutes); setSource(p.source); }}
-              className={`rounded-xl border-2 p-3 text-left ${active ? "border-blue-600 bg-blue-50 dark:bg-blue-950" : "border-slate-200 dark:border-slate-700"}`}>
-              <span className="block font-semibold">{p.label}</span>
-              <span className="text-sm text-slate-500">{p.hint}</span>
+            <button
+              type="button"
+              key={p.label}
+              role="radio"
+              aria-checked={active}
+              onClick={() => {
+                setCount(p.count);
+                setMinutes(p.minutes);
+                setSource(p.source);
+              }}
+              className={cn(
+                "flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-colors duration-150",
+                active ? "border-brand bg-brand-subtle ring-1 ring-brand" : "border-border hover:border-fg-subtle hover:bg-surface-2",
+              )}
+            >
+              <span>
+                <span className="block text-meta font-semibold">{p.label}</span>
+                <span className="text-label text-fg-muted">{p.hint}</span>
+              </span>
+              <span className={cn("size-4 shrink-0 rounded-full border", active ? "border-4 border-brand bg-surface" : "border-border")} aria-hidden />
             </button>
           );
         })}
       </div>
-      <details className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-        <summary className="cursor-pointer text-sm font-semibold">Customize</summary>
-        <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-          <label className="space-y-1">Questions
-            <input name="count" type="number" min={1} max={1000} value={count} onChange={(e) => setCount(Number(e.target.value))} className={input} />
-          </label>
-          <label className="space-y-1">Minutes
-            <input name="minutes" type="number" min={1} max={600} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={input} />
-          </label>
-          <label className="col-span-2 space-y-1">Question pool
-            <select name="source" value={source} onChange={(e) => setSource(e.target.value)} className={input}>
+
+      <details className="group rounded-lg border border-border">
+        <summary className="cursor-pointer select-none px-4 py-2.5 text-meta font-medium text-fg-muted transition-colors hover:text-fg">Customize</summary>
+        <div className="grid grid-cols-2 gap-3 border-t border-border-subtle p-4">
+          <Field label="Questions">
+            <Input name="count" type="number" min={1} max={1000} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+          </Field>
+          <Field label="Minutes">
+            <Input name="minutes" type="number" min={1} max={600} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
+          </Field>
+          <Field label="Question pool" className="col-span-2">
+            <Select name="source" value={source} onChange={(e) => setSource(e.target.value)}>
               <option value="all">All questions</option>
               <option value="unanswered">Not answered yet</option>
               <option value="wrong">Answered wrong last time</option>
               <option value="bookmarked">Bookmarked</option>
               <option value="noted">With my notes</option>
-            </select>
-          </label>
-          <label className="col-span-2 flex items-center gap-2">
-            <input name="shuffle" type="checkbox" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} className="size-4" />
+            </Select>
+          </Field>
+          <label className="col-span-2 flex items-center gap-2 text-meta">
+            <input name="shuffle" type="checkbox" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} className="size-4 accent-brand" />
             Shuffle question order
           </label>
         </div>
       </details>
-      <button className="min-h-11 w-full rounded-xl bg-blue-600 px-5 font-semibold text-white hover:bg-blue-700">Start timed exam</button>
-      <p className="text-xs text-slate-500">Answers are revealed only after you submit. The timer keeps running on the server if you close the tab.</p>
+
+      <Button size="lg" className="w-full">
+        Start timed exam
+      </Button>
+      <p className="text-label text-fg-muted">The timer runs on the server, so it keeps counting if you close the tab.</p>
     </form>
   );
 }

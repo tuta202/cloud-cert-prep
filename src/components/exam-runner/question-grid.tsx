@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import type { AnswerState } from "@/types/db";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { IconChevronLeft, IconChevronRight } from "@/components/ui/icons";
+import { cn } from "@/lib/cn";
 
 export const GRID_PAGE_SIZE = 40;
 
@@ -15,6 +19,15 @@ type Props = {
   onPage: (page: number) => void;
   onGo: (index: number) => void;
 };
+
+const LEGEND: { label: string; swatch: string }[] = [
+  { label: "Current", swatch: "bg-brand" },
+  { label: "Answered", swatch: "bg-brand-subtle border border-brand/40" },
+  { label: "Correct", swatch: "bg-success-subtle border border-success" },
+  { label: "Wrong", swatch: "bg-danger-subtle border border-danger" },
+  { label: "Bookmarked / flagged", swatch: "ring-2 ring-warning" },
+  { label: "Has note", swatch: "rounded-full bg-info" },
+];
 
 export function QuestionGrid({ questionIds, index, page, answers, bookmarks, noted, onPage, onGo }: Props) {
   const total = questionIds.length;
@@ -32,64 +45,83 @@ export function QuestionGrid({ questionIds, index, page, answers, bookmarks, not
   }
 
   return (
-    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+    <div className="space-y-4 rounded-xl border border-border bg-surface p-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-sm font-bold uppercase tracking-wide">Questions</h2>
-          <p className="text-xs text-slate-500">{start + 1} – {Math.min(start + GRID_PAGE_SIZE, total)} / {total}</p>
+          <h2 className="text-card font-semibold">Questions</h2>
+          <p className="text-label text-fg-muted tabular-nums">
+            {start + 1}–{Math.min(start + GRID_PAGE_SIZE, total)} of {total}
+          </p>
         </div>
-        <div className="flex items-center gap-1 text-sm">
-          <button aria-label="Previous page" disabled={page === 0} onClick={() => onPage(page - 1)} className="size-9 rounded-lg border border-slate-300 disabled:opacity-40 dark:border-slate-700">‹</button>
-          <span className="w-12 text-center text-xs font-semibold">{page + 1}/{pages}</span>
-          <button aria-label="Next page" disabled={page >= pages - 1} onClick={() => onPage(page + 1)} className="size-9 rounded-lg border border-slate-300 disabled:opacity-40 dark:border-slate-700">›</button>
+        <div className="flex items-center gap-1">
+          <Button variant="secondary" size="sm" aria-label="Previous page" disabled={page === 0} onClick={() => onPage(page - 1)} className="w-8 px-0">
+            <IconChevronLeft className="size-4" />
+          </Button>
+          <span className="w-11 text-center text-label font-medium tabular-nums text-fg-muted">
+            {page + 1}/{pages}
+          </span>
+          <Button variant="secondary" size="sm" aria-label="Next page" disabled={page >= pages - 1} onClick={() => onPage(page + 1)} className="w-8 px-0">
+            <IconChevronRight className="size-4" />
+          </Button>
         </div>
       </div>
 
       <form onSubmit={submitJump} className="flex gap-2">
-        <input
-          value={jump} onChange={(e) => setJump(e.target.value)} inputMode="numeric"
-          placeholder={`Go to (1–${total})`} aria-label="Go to question number"
-          className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+        <Input
+          value={jump}
+          onChange={(e) => setJump(e.target.value)}
+          inputMode="numeric"
+          placeholder={`Go to question (1–${total})`}
+          aria-label="Go to question number"
+          className="h-9 min-w-0 flex-1 text-meta"
         />
-        <button className="rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white dark:bg-slate-100 dark:text-slate-900">Go</button>
+        <Button variant="secondary" size="sm" className="h-9">
+          Go
+        </Button>
       </form>
 
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
         {questionIds.slice(start, start + GRID_PAGE_SIZE).map((id, k) => {
           const i = start + k;
           const a = answers[id];
           const state = a?.isCorrect === true ? "correct" : a?.isCorrect === false ? "wrong" : a && a.selected.length > 0 ? "answered" : "none";
-          const cls =
+          const tone =
             i === index
-              ? "border-blue-600 bg-blue-600 text-white"
+              ? "border-brand bg-brand text-white"
               : state === "correct"
-                ? "border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                : state === "answered"
-                  ? "border-blue-300 bg-blue-100 text-blue-900 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200"
+                ? "border-success bg-success-subtle text-success-fg"
                 : state === "wrong"
-                  ? "border-red-400 bg-red-50 text-red-800 dark:border-red-700 dark:bg-red-950 dark:text-red-300"
-                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300";
+                  ? "border-danger bg-danger-subtle text-danger-fg"
+                  : state === "answered"
+                    ? "border-brand/40 bg-brand-subtle text-brand-fg"
+                    : "border-border bg-surface text-fg-muted hover:border-fg-subtle hover:bg-surface-2";
+          const marked = bookmarks.has(id) || a?.flagged;
           return (
             <button
-              key={id} onClick={() => onGo(i)}
-              aria-label={`Question ${i + 1}${state !== "none" ? `, ${state}` : ""}${bookmarks.has(id) ? ", bookmarked" : ""}${noted.has(id) ? ", has note" : ""}`}
+              key={id}
+              onClick={() => onGo(i)}
+              aria-label={`Question ${i + 1}${state !== "none" ? `, ${state}` : ""}${marked ? ", bookmarked or flagged" : ""}${noted.has(id) ? ", has note" : ""}`}
               aria-current={i === index ? "true" : undefined}
-              className={`relative flex h-11 items-center justify-center rounded-lg border text-sm font-semibold ${cls} ${bookmarks.has(id) || a?.flagged ? "ring-2 ring-amber-400" : ""}`}
+              className={cn(
+                "relative flex h-10 items-center justify-center rounded-lg border text-meta font-medium tabular-nums transition-colors duration-150",
+                tone,
+                marked && "ring-2 ring-warning ring-offset-1 ring-offset-surface",
+              )}
             >
               {i + 1}
-              {noted.has(id) && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-sky-500" />}
+              {noted.has(id) && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-info" />}
             </button>
           );
         })}
       </div>
 
-      <ul className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800">
-        <li><span className="mr-1 inline-block size-2.5 rounded-sm bg-blue-600" />Current</li>
-        <li><span className="mr-1 inline-block size-2.5 rounded-sm bg-blue-200" />Answered</li>
-        <li><span className="mr-1 inline-block size-2.5 rounded-sm bg-emerald-400" />Correct</li>
-        <li><span className="mr-1 inline-block size-2.5 rounded-sm bg-red-400" />Wrong</li>
-        <li><span className="mr-1 inline-block size-2.5 rounded-sm ring-2 ring-amber-400" />Bookmarked / flagged</li>
-        <li><span className="mr-1 inline-block size-2 rounded-full bg-sky-500" />Has note</li>
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-border-subtle pt-3 text-label text-fg-muted">
+        {LEGEND.map((l) => (
+          <li key={l.label} className="flex items-center gap-1.5">
+            <span className={cn("inline-block size-2.5 shrink-0 rounded-sm", l.swatch)} aria-hidden />
+            {l.label}
+          </li>
+        ))}
       </ul>
     </div>
   );

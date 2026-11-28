@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/input";
 
 type Mode = "signin" | "signup";
 
@@ -56,44 +58,56 @@ export function EmailAuthForm() {
     setBusy(false);
   }
 
-  const input =
-    "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base dark:border-slate-700 dark:bg-slate-900";
-
   return (
-    <form onSubmit={onSubmit} className="w-full max-w-sm space-y-3 text-left">
-      <label className="block space-y-1 text-sm font-medium">
-        Email
-        <input
-          type="email" required autoComplete="email" value={email}
-          onChange={(e) => setEmail(e.target.value)} className={input}
-        />
-      </label>
-      <label className="block space-y-1 text-sm font-medium">
-        Password
-        <input
-          type="password" required minLength={8}
+    <form onSubmit={onSubmit} className="space-y-4">
+      <Field label="Email">
+        <Input type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!error} />
+      </Field>
+      <Field label="Password" hint={mode === "signup" ? "At least 8 characters." : undefined}>
+        <Input
+          type="password"
+          required
+          minLength={8}
           autoComplete={mode === "signin" ? "current-password" : "new-password"}
-          value={password} onChange={(e) => setPassword(e.target.value)} className={input}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          aria-invalid={!!error}
         />
-        {mode === "signup" && <span className="text-xs font-normal text-slate-500">At least 8 characters.</span>}
-      </label>
+      </Field>
 
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      {notice && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{notice}</p>}
+      {error && (
+        <p role="alert" className="rounded-lg bg-danger-subtle px-3 py-2 text-meta text-danger-fg">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="rounded-lg bg-success-subtle px-3 py-2 text-meta text-success-fg">
+          {notice}
+        </p>
+      )}
 
-      <button
-        disabled={busy}
-        className="min-h-12 w-full rounded-xl bg-blue-600 px-5 font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-      >
+      <Button size="lg" disabled={busy} className="w-full">
         {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
-      </button>
+      </Button>
 
       <button
         type="button"
-        onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(null); setNotice(null); }}
-        className="w-full text-center text-sm text-blue-600 hover:underline"
+        onClick={() => {
+          setMode(mode === "signin" ? "signup" : "signin");
+          setError(null);
+          setNotice(null);
+        }}
+        className="w-full text-center text-meta text-fg-muted transition-colors hover:text-fg"
       >
-        {mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in"}
+        {mode === "signin" ? (
+          <>
+            New here? <span className="font-medium text-brand-fg">Create an account</span>
+          </>
+        ) : (
+          <>
+            Already have an account? <span className="font-medium text-brand-fg">Sign in</span>
+          </>
+        )}
       </button>
     </form>
   );
