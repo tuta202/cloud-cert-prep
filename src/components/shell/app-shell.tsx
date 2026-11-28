@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { ToastProvider } from "@/components/ui/toast";
@@ -158,15 +158,16 @@ export function AppShell({ exams, user, children }: Props) {
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const drawer = drawerPath === pathname;
   const setDrawer = (open: boolean) => setDrawerPath(open ? pathname : null);
+  const query = useSearchParams().get("q") ?? "";
   const initial = (user.name || user.email).trim().slice(0, 1).toUpperCase();
 
   return (
     <ToastProvider>
-      <div className="min-h-dvh bg-canvas lg:p-5">
-        <div className="mx-auto flex min-h-dvh w-full max-w-[1520px] bg-surface lg:min-h-[calc(100dvh-2.5rem)] lg:rounded-[28px] lg:p-3">
-          {/* Floating icon rail (desktop) */}
-          <aside className="sticky top-8 hidden h-[calc(100dvh-4rem)] w-[72px] shrink-0 self-start lg:block">
-            <div className="flex h-full flex-col items-center rounded-2xl bg-sidebar py-4">
+      <div className="min-h-dvh bg-surface">
+        <div className="flex min-h-dvh w-full lg:gap-8 lg:p-3">
+          {/* Floating, rounded icon rail (desktop) */}
+          <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-[72px] shrink-0 self-start lg:block">
+            <div className="flex h-full flex-col items-center rounded-[22px] bg-sidebar py-5 shadow-xl shadow-slate-900/10">
               <Logo />
               <div className="mt-6 flex-1">
                 <NavList exams={exams} variant="rail" />
@@ -197,15 +198,17 @@ export function AppShell({ exams, user, children }: Props) {
             </div>
           </Dialog>
 
-          <div className="min-w-0 flex-1 lg:pl-6 lg:pr-3">
-            <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border-subtle bg-surface/90 px-4 backdrop-blur sm:px-6 lg:static lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
+          <div className="min-w-0 flex-1 lg:pr-5">
+            <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border-subtle bg-surface/90 px-4 backdrop-blur sm:px-6 lg:static lg:h-20 lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
               <button onClick={() => setDrawer(true)} aria-label="Open navigation" className="-ml-1.5 flex size-10 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg lg:hidden">
                 <IconMenu />
               </button>
               <form action="/notes" role="search" className="relative min-w-0 flex-1 sm:max-w-sm">
                 <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
                 <input
+                  key={pathname.startsWith("/notes") ? query : ""}
                   name="q"
+                  defaultValue={pathname.startsWith("/notes") ? query : ""}
                   type="search"
                   placeholder="Search my notes"
                   aria-label="Search my notes"
@@ -218,7 +221,7 @@ export function AppShell({ exams, user, children }: Props) {
               </div>
             </header>
 
-            <main className="px-4 pb-8 pt-4 sm:px-6 lg:px-0 lg:pt-2">
+            <main className="px-4 pb-10 pt-4 sm:px-6 lg:px-0 lg:pt-2">
               <Breadcrumbs />
               {children}
             </main>

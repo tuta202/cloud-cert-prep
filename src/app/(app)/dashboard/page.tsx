@@ -2,9 +2,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getProgress } from "@/lib/stats";
+import { getDashboard } from "@/lib/dashboard";
+import { getExams } from "@/lib/exams";
 import { TINT_BG, tintFor } from "@/lib/tint";
-import type { Exam, Provider } from "@/types/db";
+import type { Provider } from "@/types/db";
 import { ActivityChart } from "@/components/ui/activity-chart";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,11 +21,9 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day
 async function Hero() {
   await connection();
   const supabase = await createClient();
-  const [{ data: auth }, { data: open }, { data: firstExam }] = await Promise.all([
-    supabase.auth.getClaims(),
-    supabase.from("attempts").select("id").eq("status", "in_progress").order("started_at", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("exams").select("code").order("provider").order("title").limit(1).maybeSingle(),
-  ]);
+  const [{ data: auth }, dash, exams] = await Promise.all([supabase.auth.getClaims(), getDashboard(), getExams()]);
+  const open = dash.open[0];
+  const firstExam = exams[0];
   const meta = (auth?.claims?.user_metadata ?? {}) as { full_name?: string; name?: string };
   const first = (meta.full_name ?? meta.name ?? auth?.claims?.email ?? "").split(/[\s@]/)[0];
   const href = open ? `/attempts/${open.id}` : firstExam ? `/exams/${firstExam.code}` : null;
@@ -47,15 +46,13 @@ async function Hero() {
 
 async function ExamCards() {
   await connection();
-  const supabase = await createClient();
-  const { data: exams, error } = await supabase
-    .from("exams")
-    .select("id, code, provider, title, question_count, default_duration_min, default_question_total, pass_percent")
-    .order("provider").order("title");
-  if (error) {
-    return <p role="alert" className="rounded-xl bg-danger-subtle p-3 text-meta text-danger-fg">Could not load exams: {error.message}</p>;
+  let list;
+  let dash;
+  try {
+    [list, dash] = await Promise.all([getExams(), getDashboard()]);
+  } catch (e) {
+    return <p role="alert" className="rounded-xl bg-danger-subtle p-3 text-meta text-danger-fg">{e instanceof Error ? e.message : "Could not load exams"}</p>;
   }
-  const list = (exams ?? []) as Exam[];
   if (list.length === 0) {
     return (
       <Card className="p-8 text-center">
@@ -64,7 +61,8 @@ async function ExamCards() {
       </Card>
     );
   }
-  const rows = await Promise.all(list.map(async (e, i) => ({ exam: e, tint: tintFor(e.provider, i), ...(await getProgress(supabase, e.id)) })));
+  const byExam = new Map(dash.progress.map((p) => [p.exam_id, p]));
+  const rows = list.map((e, i) => ({ exam: e, tint: tintFor(e.provider, i), answered: byExam.get(e.id)?.answered ?? 0, correct: byExam.get(e.id)?.correct ?? 0 }));
 
   return (
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -116,56 +114,34 @@ async function ExamCards() {
 
 async function Statistics() {
   await connection();
-  const supabase = await createClient();
-  const { data: exams } = await supabase.from("exams").select("id");
-  const progress = await Promise.all((exams ?? []).map((e) => getProgress(supabase, e.id)));
-  const [notes, mocks] = await Promise.all([
-    supabase.from("question_notes").select("question_id", { count: "exact", head: true }),
-    supabase.from("attempts").select("id", { count: "exact", head: true }).eq("mode", "timed").neq("status", "in_progress"),
-  ]);
-  const attempted = progress.reduce((s, r) => s + r.answered, 0);
-  const correct = progress.reduce((s, r) => s + r.correct, 0);
+  const dash = await getDashboard();
+  const attempted = dash.progress.reduce((n, r) => n + r.answered, 0);
+  const correct = dash.progress.reduce((n, r) => n + r.correct, 0);
 
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
       <StatTile label="Questions attempted" value={String(attempted)} />
       <StatTile label="Accuracy" value={attempted ? `${Math.round((correct / attempted) * 100)}%` : "–"} />
-      <StatTile label="Mock exams taken" value={String(mocks.count ?? 0)} />
-      <StatTile label="Notes saved" value={String(notes.count ?? 0)} />
+      <StatTile label="Mock exams taken" value={String(dash.mocks)} />
+      <StatTile label="Notes saved" value={String(dash.notes)} />
     </dl>
   );
 }
 
-const DAYS = 14;
-
 async function Activity() {
   await connection();
-  const supabase = await createClient();
-  const now = new Date();
-  const startOfToday = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const days = Array.from({ length: DAYS }, (_, i) => startOfToday - (DAYS - 1 - i) * 86_400_000);
-
-  const counts = await Promise.all(
-    days.map(async (d) => {
-      const { count } = await supabase
-        .from("user_question_progress")
-        .select("question_id", { count: "exact", head: true })
-        .gte("updated_at", new Date(d).toISOString())
-        .lt("updated_at", new Date(d + 86_400_000).toISOString());
-      return count ?? 0;
-    }),
-  );
-  const total = counts.reduce((a, b) => a + b, 0);
-  const points = days.map((d, i) => ({
-    label: new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }),
-    value: counts[i],
+  const { activity } = await getDashboard();
+  const total = activity.reduce((n, d) => n + d.n, 0);
+  const points = activity.map((d) => ({
+    label: new Date(`${d.day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }),
+    value: d.n,
   }));
 
   return (
     <Card className="p-5">
       <p className="text-3xl font-semibold tracking-tight tabular-nums">{total}</p>
-      <p className="mb-4 text-label text-fg-muted">Questions practiced in the last {DAYS} days</p>
-      <ActivityChart points={points} summary={`${total} questions practiced in the last ${DAYS} days`} />
+      <p className="mb-4 text-label text-fg-muted">Questions practiced in the last {activity.length} days</p>
+      <ActivityChart points={points} summary={`${total} questions practiced in the last ${activity.length} days`} />
     </Card>
   );
 }
@@ -183,49 +159,29 @@ type Row = {
 
 async function Sessions() {
   await connection();
-  const supabase = await createClient();
-  const nowIso = new Date().toISOString();
-  const [open, done] = await Promise.all([
-    supabase
-      .from("attempts")
-      .select("id, mode, current_index, question_ids, deadline_at, started_at, exams(title)")
-      .eq("status", "in_progress")
-      .or(`deadline_at.is.null,deadline_at.gt.${nowIso}`)
-      .order("started_at", { ascending: false }).limit(5),
-    supabase
-      .from("attempts")
-      .select("id, submitted_at, score_percent, correct_count, question_ids, exams(title, pass_percent)")
-      .eq("mode", "timed").neq("status", "in_progress")
-      .order("submitted_at", { ascending: false }).limit(5),
-  ]);
+  const { open, done } = await getDashboard();
 
-  const one = <T,>(v: T | T[]) => (Array.isArray(v) ? v[0] : v);
   const rows: Row[] = [
-    ...(open.data ?? []).map((a): Row => {
-      const total = (a.question_ids as string[]).length;
-      const exam = one(a.exams) as { title: string };
-      return {
-        id: a.id, href: `/attempts/${a.id}`, action: "Resume", kind: a.mode === "practice" ? "practice" : "timed",
-        title: exam.title,
-        sub: `${a.mode === "practice" ? "Practice" : "Timed exam"} · question ${a.current_index + 1} of ${total}`,
-        date: a.started_at,
-        result: <span className="text-meta text-fg-muted tabular-nums">{Math.round(((a.current_index + 1) / Math.max(1, total)) * 100)}% done</span>,
-      };
-    }),
-    ...(done.data ?? []).map((a): Row => {
-      const exam = one(a.exams) as { title: string; pass_percent: number };
+    ...open.map((a): Row => ({
+      id: a.id, href: `/attempts/${a.id}`, action: "Resume", kind: a.mode === "practice" ? "practice" : "timed",
+      title: a.exam_title,
+      sub: `${a.mode === "practice" ? "Practice" : "Timed exam"} · question ${a.current_index + 1} of ${a.total}`,
+      date: a.started_at,
+      result: <span className="text-meta text-fg-muted tabular-nums">{Math.round(((a.current_index + 1) / Math.max(1, a.total)) * 100)}% done</span>,
+    })),
+    ...done.map((a): Row => {
       const score = Number(a.score_percent ?? 0);
       return {
         id: a.id, href: `/attempts/${a.id}/result`, action: "Results", kind: "timed",
-        title: exam.title,
-        sub: `Mock exam · ${a.correct_count}/${(a.question_ids as string[]).length} correct`,
+        title: a.exam_title,
+        sub: `Mock exam · ${a.correct_count}/${a.total} correct`,
         date: a.submitted_at ?? "",
         result: (
-          <span className={cn("text-meta font-semibold tabular-nums", score >= exam.pass_percent ? "text-success-fg" : "text-danger-fg")}>{score}%</span>
+          <span className={cn("text-meta font-semibold tabular-nums", score >= a.pass_percent ? "text-success-fg" : "text-danger-fg")}>{score}%</span>
         ),
       };
     }),
-  ].sort((a, b) => (a.date < b.date ? 1 : -1));
+  ].sort((x, y) => (x.date < y.date ? 1 : -1));
 
   return (
     <Card className="p-5">

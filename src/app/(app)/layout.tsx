@@ -3,6 +3,8 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell, type ShellExam } from "@/components/shell/app-shell";
+import { ShellSkeleton } from "@/components/shell/shell-skeleton";
+import { getExams } from "@/lib/exams";
 
 async function AuthedShell({ children }: { children: React.ReactNode }) {
   await connection(); // auth check reads the clock
@@ -15,10 +17,10 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
   const email = claims.email ?? "";
   const name = meta.full_name ?? meta.name ?? email ?? "Account";
 
-  const { data: exams } = await supabase.from("exams").select("code, title, provider").order("provider").order("title");
+  const exams: ShellExam[] = await getExams(); // cached for every visitor, no database call on most page views
 
   return (
-    <AppShell exams={(exams ?? []) as ShellExam[]} user={{ name, email }}>
+    <AppShell exams={exams} user={{ name, email }}>
       {children}
     </AppShell>
   );
@@ -26,7 +28,7 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-canvas" />}>
+    <Suspense fallback={<ShellSkeleton />}>
       <AuthedShell>{children}</AuthedShell>
     </Suspense>
   );

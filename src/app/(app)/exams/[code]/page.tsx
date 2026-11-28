@@ -3,59 +3,58 @@ import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { getPoolCounts, getProgress } from "@/lib/stats";
-import type { Exam } from "@/types/db";
+import { getExams } from "@/lib/exams";
 import { TimedSetup } from "@/components/exam-runner/timed-setup";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
-import { Field, Select } from "@/components/ui/input";
+import { Field } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { IconArrowRight } from "@/components/ui/icons";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatTile } from "@/components/ui/stat-tile";
 import { startPractice } from "./actions";
 
+type Overview = {
+  available: number;
+  answered: number;
+  correct: number;
+  bookmarked: number;
+  noted: number;
+  practice: { id: string; current_index: number; total: number; source: string } | null;
+  timed: { id: string } | null;
+  history: { id: string; submitted_at: string | null; correct_count: number | null; score_percent: number | null; total: number }[];
+};
+
 async function ExamDetail({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ error?: string }> }) {
-  await connection(); // request-time value (current time) follows
+  await connection(); // per-user, request-time data follows
   const { code } = await params;
   const { error } = await searchParams;
+  const exam = (await getExams()).find((e) => e.code === decodeURIComponent(code));
+  if (!exam) notFound();
+
+  // One call for the counts, pools, open sessions and recent timed exams.
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("exams")
-    .select("id, code, provider, title, question_count, default_duration_min, default_question_total, pass_percent")
-    .eq("code", decodeURIComponent(code)).maybeSingle();
-  if (!data) notFound();
-  const exam = data as Exam;
+  const { data: ov, error: ovError } = await supabase.rpc("get_exam_overview", { p_exam_id: exam.id });
+  if (ovError || !ov) throw new Error(`Could not load this exam: ${ovError?.message ?? "no data"}`);
+  const overview = ov as Overview;
+  const { available, answered, correct, bookmarked, noted, practice: open, timed: openTimed, history } = overview;
 
-  const { data: open } = await supabase
-    .from("attempts").select("id, current_index, question_ids, config")
-    .eq("exam_id", exam.id).eq("mode", "practice").eq("status", "in_progress")
-    .order("started_at", { ascending: false }).limit(1).maybeSingle();
-
-  const [progress, pools] = await Promise.all([getProgress(supabase, exam.id), getPoolCounts(supabase, exam.id)]);
-  const unanswered = Math.max(0, pools.available - progress.answered);
-  const accuracy = progress.answered ? Math.round((progress.correct / progress.answered) * 100) : null;
+  const progress = { answered, correct, wrong: answered - correct };
+  const unanswered = Math.max(0, available - answered);
+  const accuracy = answered ? Math.round((correct / answered) * 100) : null;
   const poolOptions = [
-    { value: "all", label: "All questions", n: pools.available },
+    { value: "all", label: "All questions", n: available },
     { value: "unanswered", label: "Not answered yet", n: unanswered },
     { value: "wrong", label: "Answered wrong last time", n: progress.wrong },
-    { value: "bookmarked", label: "Bookmarked", n: pools.bookmarked },
-    { value: "noted", label: "With my notes", n: pools.noted },
+    { value: "bookmarked", label: "Bookmarked", n: bookmarked },
+    { value: "noted", label: "With my notes", n: noted },
   ];
-  const openSource = (open?.config as { source?: string } | null)?.source ?? "all";
-  const nowIso = new Date().toISOString();
-  const { data: openTimed } = await supabase
-    .from("attempts").select("id, deadline_at, question_ids")
-    .eq("exam_id", exam.id).eq("mode", "timed").eq("status", "in_progress").gt("deadline_at", nowIso)
-    .order("started_at", { ascending: false }).limit(1).maybeSingle();
-  const { data: history } = await supabase
-    .from("attempts").select("id, mode, status, submitted_at, correct_count, score_percent, question_ids")
-    .eq("exam_id", exam.id).eq("mode", "timed").neq("status", "in_progress")
-    .order("submitted_at", { ascending: false }).limit(5);
+  const openSource = open?.source ?? "all";
 
   const stats = [
-    { label: "Attempted", value: `${progress.answered}/${pools.available}`, tone: "" },
+    { label: "Attempted", value: `${progress.answered}/${available}`, tone: "" },
     { label: "Accuracy", value: accuracy === null ? "–" : `${accuracy}%`, tone: "" },
     { label: "Wrong last time", value: String(progress.wrong), tone: progress.wrong ? "text-danger-fg" : "" },
     { label: "Not answered", value: String(unanswered), tone: "" },
@@ -82,18 +81,19 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
           <p className="mt-1 text-meta text-fg-muted">No timer. Check each answer, read the explanation and keep personal notes.</p>
           {open && (
             <Link href={`/attempts/${open.id}`} className={buttonClass({ className: "mt-5 w-full" })}>
-              Continue · question {open.current_index + 1} of {(open.question_ids as string[]).length}{openSource !== "all" ? ` (${openSource})` : ""}
+              Continue · question {open.current_index + 1} of {open.total}{openSource !== "all" ? ` (${openSource})` : ""}
             </Link>
           )}
           <form action={startPractice} className="mt-5 space-y-3">
             <input type="hidden" name="examId" value={exam.id} />
             <input type="hidden" name="code" value={exam.code} />
-            <Field label={open ? "Or start a new session with" : "Practice with"}>
-              <Select name="source" defaultValue="all">
-                {poolOptions.map((o) => (
-                  <option key={o.value} value={o.value} disabled={o.n === 0}>{o.label} ({o.n})</option>
-                ))}
-              </Select>
+            <Field group label={open ? "Or start a new session with" : "Practice with"}>
+              <Select
+                name="source"
+                defaultValue="all"
+                aria-label="Question pool"
+                options={poolOptions.map((o) => ({ value: o.value, label: o.label, meta: String(o.n), disabled: o.n === 0 }))}
+              />
             </Field>
             <button className={buttonClass({ variant: open ? "secondary" : "primary", className: "w-full" })}>
               {open ? "Start new session" : "Start practice"}
@@ -115,7 +115,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
         </Card>
       </div>
 
-      {history && history.length > 0 && (
+      {history.length > 0 && (
         <section className="space-y-3">
           <SectionTitle>Recent timed exams</SectionTitle>
           <Card className="divide-y divide-border">
@@ -125,7 +125,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
                 <Link key={h.id} href={`/attempts/${h.id}/result`} className="flex items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-2 first:rounded-t-xl last:rounded-b-xl">
                   <span className="text-meta">
                     {h.submitted_at ? new Date(h.submitted_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : ""}
-                    <span className="text-fg-muted"> · {h.correct_count}/{(h.question_ids as string[]).length} correct</span>
+                    <span className="text-fg-muted"> · {h.correct_count}/{h.total} correct</span>
                   </span>
                   <span className="flex items-center gap-3">
                     <Badge tone={score >= exam.pass_percent ? "success" : "danger"}>{score >= exam.pass_percent ? "Passed" : "Not passed"}</Badge>

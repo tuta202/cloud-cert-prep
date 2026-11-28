@@ -22,10 +22,10 @@ type Props = {
 
 const LEGEND: { label: string; swatch: string }[] = [
   { label: "Current", swatch: "bg-brand" },
-  { label: "Answered", swatch: "bg-brand-subtle border border-brand/40" },
+  { label: "Selected", swatch: "bg-brand-subtle border border-brand/40" },
   { label: "Correct", swatch: "bg-success-subtle border border-success" },
   { label: "Wrong", swatch: "bg-danger-subtle border border-danger" },
-  { label: "Bookmarked / flagged", swatch: "ring-2 ring-warning" },
+  { label: "Bookmarked", swatch: "ring-2 ring-warning" },
   { label: "Has note", swatch: "rounded-full bg-info" },
 ];
 
@@ -100,7 +100,7 @@ export function QuestionGrid({ questionIds, index, page, answers, bookmarks, not
             <button
               key={id}
               onClick={() => onGo(i)}
-              aria-label={`Question ${i + 1}${state !== "none" ? `, ${state}` : ""}${marked ? ", bookmarked or flagged" : ""}${noted.has(id) ? ", has note" : ""}`}
+              aria-label={`Question ${i + 1}${state !== "none" ? `, ${state}` : ""}${marked ? ", bookmarked" : ""}${noted.has(id) ? ", has note" : ""}`}
               aria-current={i === index ? "true" : undefined}
               className={cn(
                 "relative flex h-10 items-center justify-center rounded-lg border text-meta font-medium tabular-nums transition-colors duration-150",

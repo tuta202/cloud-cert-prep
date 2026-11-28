@@ -32,3 +32,6 @@ export const IconCap = (p: P) => svg(<><path d="M2 9l10-5 10 5-10 5z" /><path d=
 export const IconPlay = (p: P) => svg(<path d="M8 5l11 7-11 7z" />, p);
 export const IconTarget = (p: P) => svg(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>, p);
 export const IconCloud = (p: P) => svg(<path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9.5a4.2 4.2 0 0 1-.5 8.5z" />, p);
+export const IconChevronDown = (p: P) => svg(<path d="M6 9l6 6 6-6" />, p);
+export const IconMinus = (p: P) => svg(<path d="M5 12h14" />, p);
+export const IconPlus = (p: P) => svg(<path d="M12 5v14M5 12h14" />, p);

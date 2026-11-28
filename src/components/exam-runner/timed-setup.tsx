@@ -3,7 +3,11 @@
 import { useState } from "react";
 import { startTimed } from "@/app/(app)/exams/[code]/actions";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { IconChevronDown } from "@/components/ui/icons";
+import { Field } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
 
 type Props = { examId: string; code: string; defaultTotal: number; defaultMinutes: number; available: number };
@@ -54,27 +58,33 @@ export function TimedSetup({ examId, code, defaultTotal, defaultMinutes, availab
       </div>
 
       <details className="group rounded-lg border border-border">
-        <summary className="cursor-pointer select-none px-4 py-2.5 text-meta font-medium text-fg-muted transition-colors hover:text-fg">Customize</summary>
-        <div className="grid grid-cols-2 gap-3 border-t border-border-subtle p-4">
-          <Field label="Questions">
-            <Input name="count" type="number" min={1} max={1000} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+        <summary className="flex cursor-pointer list-none items-center justify-between select-none px-4 py-3 text-meta font-medium text-fg-muted transition-colors hover:text-fg [&::-webkit-details-marker]:hidden">
+          Customize
+          <IconChevronDown className="size-4 transition-transform duration-150 group-open:rotate-180" />
+        </summary>
+        <div className="grid grid-cols-2 gap-4 border-t border-border-subtle p-4">
+          <Field group label="Questions">
+            <NumberField aria-label="Number of questions" name="count" min={1} max={1000} value={count} onValueChange={setCount} />
           </Field>
-          <Field label="Minutes">
-            <Input name="minutes" type="number" min={1} max={600} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
+          <Field group label="Minutes">
+            <NumberField aria-label="Duration in minutes" name="minutes" min={1} max={600} step={5} value={minutes} onValueChange={setMinutes} />
           </Field>
-          <Field label="Question pool" className="col-span-2">
-            <Select name="source" value={source} onChange={(e) => setSource(e.target.value)}>
-              <option value="all">All questions</option>
-              <option value="unanswered">Not answered yet</option>
-              <option value="wrong">Answered wrong last time</option>
-              <option value="bookmarked">Bookmarked</option>
-              <option value="noted">With my notes</option>
-            </Select>
+          <Field group label="Question pool" className="col-span-2">
+            <Select
+              name="source"
+              aria-label="Question pool"
+              value={source}
+              onValueChange={setSource}
+              options={[
+                { value: "all", label: "All questions" },
+                { value: "unanswered", label: "Not answered yet" },
+                { value: "wrong", label: "Answered wrong last time" },
+                { value: "bookmarked", label: "Bookmarked" },
+                { value: "noted", label: "With my notes" },
+              ]}
+            />
           </Field>
-          <label className="col-span-2 flex items-center gap-2 text-meta">
-            <input name="shuffle" type="checkbox" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} className="size-4 accent-brand" />
-            Shuffle question order
-          </label>
+          <Checkbox name="shuffle" label="Shuffle question order" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} className="col-span-2" />
         </div>
       </details>
 

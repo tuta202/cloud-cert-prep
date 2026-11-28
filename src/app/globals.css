@@ -222,6 +222,15 @@
   --tw-prose-td-borders: var(--border-subtle);
 }
 
+/* Number inputs: hide the browser spinner (we draw − / + buttons); search: hide the native clear button. */
+.no-spin { appearance: textfield; -moz-appearance: textfield; }
+.no-spin::-webkit-outer-spin-button, .no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="search"] { appearance: none; }
+input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+
+/* Slim scrollbars that follow the theme. */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg-subtle) 55%, transparent) transparent; }
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after, ::backdrop {
     animation-duration: 0.01ms !important;

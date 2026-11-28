@@ -7,11 +7,11 @@ import { IconArrowRight } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 
 export type ResultItem = { index: number; status: "correct" | "wrong" | "unanswered"; flagged: boolean };
-const FILTERS = ["all", "wrong", "unanswered", "correct", "flagged"] as const;
+const FILTERS = ["all", "wrong", "unanswered", "correct", "bookmarked"] as const;
 
 export function ResultGrid({ attemptId, items }: { attemptId: string; items: ResultItem[] }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
-  const shown = items.filter((i) => filter === "all" || (filter === "flagged" ? i.flagged : i.status === filter));
+  const shown = items.filter((i) => filter === "all" || (filter === "bookmarked" ? i.flagged : i.status === filter));
   const first = shown[0]?.index;
 
   return (
@@ -44,7 +44,7 @@ export function ResultGrid({ attemptId, items }: { attemptId: string; items: Res
           <Link
             key={i.index}
             href={`/attempts/${attemptId}?q=${i.index + 1}`}
-            aria-label={`Question ${i.index + 1}, ${i.status}${i.flagged ? ", flagged" : ""}`}
+            aria-label={`Question ${i.index + 1}, ${i.status}${i.flagged ? ", bookmarked" : ""}`}
             className={cn(
               "flex h-10 items-center justify-center rounded-lg border text-meta font-medium tabular-nums transition-colors duration-150",
               i.status === "correct"

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -5,7 +6,6 @@ import { openQuestion } from "./actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -35,10 +35,15 @@ async function Notes({ searchParams }: { searchParams: Promise<{ q?: string }> }
 
   return (
     <div className="space-y-5">
-      <form className="flex gap-2" role="search">
-        <Input name="q" defaultValue={term} placeholder="Search my notes" aria-label="Search notes" className="max-w-md" />
-        <Button variant="secondary">Search</Button>
-      </form>
+      {term && (
+        <div className="flex flex-wrap items-center gap-3 text-meta">
+          <span className="text-fg-muted">
+            {notes.length} {notes.length === 1 ? "note" : "notes"} matching
+          </span>
+          <span className="rounded-full bg-surface-2 px-3 py-1 font-medium">{term}</span>
+          <Link href="/notes" className="font-medium text-fg underline underline-offset-4 hover:no-underline">Clear search</Link>
+        </div>
+      )}
 
       {notes.length === 0 ? (
         <Card className="p-10 text-center">
@@ -81,7 +86,6 @@ async function Notes({ searchParams }: { searchParams: Promise<{ q?: string }> }
 function NotesSkeleton() {
   return (
     <div className="space-y-5" aria-busy="true" aria-label="Loading notes">
-      <Skeleton className="h-10 max-w-md" />
       <div className="grid gap-3 lg:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36 rounded-xl" />)}</div>
     </div>
   );

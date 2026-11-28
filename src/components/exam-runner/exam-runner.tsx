@@ -8,7 +8,7 @@ import { Markdown } from "@/components/markdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconClock, IconFlag, IconGrid, IconX } from "@/components/ui/icons";
+import { IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconClock, IconGrid, IconX } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { QUESTION_COLUMNS, letter, type AnswerState, type Question, type Reveal } from "@/types/db";
@@ -16,17 +16,6 @@ import { GRID_PAGE_SIZE, QuestionGrid } from "./question-grid";
 import { NoteEditor } from "./note-editor";
 
 type Result = Reveal & { isCorrect: boolean };
-
-async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
-  const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await page(from, from + 999);
-    if (error) throw new Error(error.message);
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
-  return out;
-}
 
 type Props = {
   attemptId: string;
@@ -63,7 +52,9 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const [questions, setQuestions] = useState<Record<string, Question>>({});
   const [answers, setAnswers] = useState<Record<string, AnswerState>>({});
   const [bookmarks, setBookmarks] = useState<Set<string>>(new Set());
-  const [noted, setNoted] = useState<Set<string>>(new Set());
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [stateLoaded, setStateLoaded] = useState(false);
+  const noted = useMemo(() => new Set(Object.keys(notes)), [notes]);
   const [drafts, setDrafts] = useState<Record<string, string[]>>({});
   const [results, setResults] = useState<Record<string, Result>>({});
   const [checking, setChecking] = useState(false);
@@ -89,25 +80,25 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const flaggedCount = Object.values(answers).filter((a) => a.flagged).length;
   const page = gridPage ?? Math.floor(index / GRID_PAGE_SIZE);
 
-  // Initial load of this attempt's answers, plus the user's bookmarks and noted questions.
+  // Initial load: this attempt's answers plus its bookmarks and notes, in a single call.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      try {
-        const [ans, bm, nt] = await Promise.all([
-          fetchAll<{ question_id: string; selected: string[]; is_correct: boolean | null; flagged: boolean }>((f, t) =>
-            supabase.from("attempt_answers").select("question_id, selected, is_correct, flagged").eq("attempt_id", attemptId).range(f, t),
-          ),
-          fetchAll<{ question_id: string }>((f, t) => supabase.from("question_bookmarks").select("question_id").range(f, t)),
-          fetchAll<{ question_id: string }>((f, t) => supabase.from("question_notes").select("question_id").range(f, t)),
-        ]);
-        if (cancelled) return;
-        setAnswers(Object.fromEntries(ans.map((a) => [a.question_id, { selected: a.selected, isCorrect: a.is_correct, flagged: a.flagged }])));
-        setBookmarks(new Set(bm.map((b) => b.question_id)));
-        setNoted(new Set(nt.map((n) => n.question_id)));
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load progress");
+      const { data, error } = await supabase.rpc("get_attempt_state", { p_attempt_id: attemptId });
+      if (cancelled) return;
+      if (error || !data) {
+        setError(error?.message ?? "Failed to load progress");
+        return;
       }
+      const st = data as {
+        answers: { question_id: string; selected: string[]; is_correct: boolean | null; flagged: boolean }[];
+        bookmarks: string[];
+        notes: { question_id: string; content: string }[];
+      };
+      setAnswers(Object.fromEntries(st.answers.map((a) => [a.question_id, { selected: a.selected, isCorrect: a.is_correct, flagged: a.flagged }])));
+      setBookmarks(new Set(st.bookmarks));
+      setNotes(Object.fromEntries(st.notes.map((n) => [n.question_id, n.content])));
+      setStateLoaded(true);
     })();
     return () => {
       cancelled = true;
@@ -137,14 +128,37 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     });
   }, [supabase, attemptId, qid, saved, drafts, results]);
 
-  // Remember where the user stopped.
+  // Remember where the user stopped. Writes are throttled (one per few seconds, plus one when leaving or hiding
+  // the tab) instead of one per question, which would be hundreds of writes in a long session.
+  const indexRef = useRef(index);
+  const savedIndex = useRef(initialIndex);
+  const positionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushPosition = useCallback(() => {
+    if (positionTimer.current) clearTimeout(positionTimer.current);
+    positionTimer.current = null;
+    if (reviewing || indexRef.current === savedIndex.current) return;
+    savedIndex.current = indexRef.current;
+    // The query builder only sends the request when awaited or .then() is called, so `void` alone would do nothing.
+    supabase.from("attempts").update({ current_index: indexRef.current }).eq("id", attemptId).then(({ error }) => {
+      if (error) savedIndex.current = -1; // retry on the next flush
+    });
+  }, [supabase, attemptId, reviewing]);
+
   useEffect(() => {
-    if (reviewing) return;
-    const t = setTimeout(() => {
-      void supabase.from("attempts").update({ current_index: index }).eq("id", attemptId);
-    }, 500);
-    return () => clearTimeout(t);
-  }, [supabase, attemptId, index, reviewing]);
+    indexRef.current = index;
+    if (!positionTimer.current) positionTimer.current = setTimeout(flushPosition, 8000);
+  }, [index, flushPosition]);
+
+  useEffect(() => {
+    const onHide = () => document.visibilityState === "hidden" && flushPosition();
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", flushPosition);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", flushPosition);
+      flushPosition();
+    };
+  }, [flushPosition]);
 
   const go = useCallback(
     (i: number) => {
@@ -269,12 +283,15 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     }
   }
 
-  const onHasNote = useCallback((id: string, has: boolean) => {
-    setNoted((prev) => {
-      const n = new Set(prev);
-      if (has) n.add(id);
-      else n.delete(id);
-      return n;
+  const onNoteSaved = useCallback((id: string, content: string | null) => {
+    setNotes((prev) => {
+      if (content === null) {
+        if (!(id in prev)) return prev;
+        const n = { ...prev };
+        delete n[id];
+        return n;
+      }
+      return prev[id] === content ? prev : { ...prev, [id]: content };
     });
   }, []);
 
@@ -339,12 +356,18 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     </div>
   );
 
+  // Practice picks are held as drafts until "Check answer"; show them in the grid as "selected".
+  const gridAnswers: Record<string, AnswerState> = { ...answers };
+  for (const [id, picked] of Object.entries(drafts)) {
+    if (picked.length > 0 && gridAnswers[id]?.isCorrect == null) gridAnswers[id] = { selected: picked, isCorrect: null, flagged: gridAnswers[id]?.flagged ?? false };
+  }
+
   const grid = (
     <QuestionGrid
       questionIds={questionIds}
       index={index}
       page={page}
-      answers={answers}
+      answers={gridAnswers}
       bookmarks={bookmarks}
       noted={noted}
       onPage={setGridPage}
@@ -370,7 +393,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
             </Link>
             <span className="text-fg-muted tabular-nums">
               {live
-                ? `${answeredCount}/${total} answered${flaggedCount ? ` · ${flaggedCount} flagged` : ""}`
+                ? `${answeredCount}/${total} answered${flaggedCount ? ` · ${flaggedCount} bookmarked` : ""}`
                 : reviewing
                   ? "Review mode"
                   : `${answeredCount} checked · ${correctCount} correct`}
@@ -412,8 +435,8 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                   aria-pressed={saved?.flagged ?? false}
                   className={`${toggleBtn} ${saved?.flagged ? toggleOn : toggleOff}`}
                 >
-                  <IconFlag filled={saved?.flagged} className="size-4" />
-                  {saved?.flagged ? "Flagged" : "Flag for review"}
+                  <IconBookmark filled={saved?.flagged} className="size-4" />
+                  {saved?.flagged ? "Bookmarked" : "Bookmark"}
                 </button>
               ) : (
                 <button
@@ -461,15 +484,17 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                         className={`flex min-h-12 w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors duration-150 sm:p-3.5 ${style}`}
                       >
                         <span
-                          className={`mt-0.5 flex size-6 shrink-0 items-center justify-center border text-label font-semibold ${required > 1 ? "rounded-md" : "rounded-full"} ${on ? "border-brand bg-brand text-on-brand" : "border-border text-fg-muted"}`}
+                          className={`flex size-7 shrink-0 items-center justify-center text-meta font-semibold ${required > 1 ? "rounded-md" : "rounded-full"} ${
+                            locked && isRight ? "bg-success text-white" : locked && on ? "bg-danger text-white" : on ? "bg-brand text-on-brand" : "bg-surface-2 text-fg ring-1 ring-border"
+                          }`}
                         >
                           {l}
                         </span>
                         <span className="min-w-0 flex-1">
                           <Markdown className="prose-p:my-0 prose-p:leading-7">{opt}</Markdown>
                         </span>
-                        {locked && isRight && <IconCheck className="mt-0.5 size-5 shrink-0 text-success-fg" />}
-                        {locked && on && !isRight && <IconX className="mt-0.5 size-5 shrink-0 text-danger-fg" />}
+                        {locked && isRight && <IconCheck className="mt-1 size-5 shrink-0 text-success-fg" />}
+                        {locked && on && !isRight && <IconX className="mt-1 size-5 shrink-0 text-danger-fg" />}
                       </button>
                     );
                   })}
@@ -494,7 +519,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
             )}
           </article>
 
-          <NoteEditor key={qid} questionId={qid} onHasNote={onHasNote} />
+          <NoteEditor key={`${qid}:${stateLoaded}`} questionId={qid} initial={notes[qid] ?? ""} loaded={stateLoaded} onSaved={onNoteSaved} />
           <p className="hidden text-label text-fg-muted xl:block">Shortcuts: A–F choose an answer · Enter check / next · ← → navigate</p>
         </div>
 
@@ -512,7 +537,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
           <h2 className="text-section font-semibold">Submit exam?</h2>
           <p className="text-meta text-fg-muted">
             {total - answeredCount > 0 ? `${total - answeredCount} unanswered question(s) will be marked wrong. ` : "All questions are answered. "}
-            {flaggedCount > 0 && `${flaggedCount} flagged for review. `}You cannot change answers after submitting.
+            {flaggedCount > 0 && `${flaggedCount} bookmarked. `}You cannot change answers after submitting.
           </p>
           <div className="flex gap-2 pt-1">
             <Button variant="secondary" size="lg" onClick={() => setConfirmOpen(false)} className="flex-1">

@@ -15,12 +15,18 @@ const LABEL: Record<Status, string> = {
   error: "Could not save. Will retry on your next edit",
 };
 
-/** Per-user, per-question note with debounced autosave. Remount with key={questionId}. */
-export function NoteEditor({ questionId, onHasNote }: { questionId: string; onHasNote: (id: string, has: boolean) => void }) {
+/**
+ * Per-user, per-question note with debounced autosave. Remount with key={questionId}.
+ * The saved text comes from the runner (it loads every note of the attempt in one call), so opening a question
+ * costs no request; only edits do.
+ */
+export function NoteEditor({
+  questionId, initial, loaded, onSaved,
+}: { questionId: string; initial: string; loaded: boolean; onSaved: (id: string, content: string | null) => void }) {
   const supabase = useMemo(() => createClient(), []);
-  const [text, setText] = useState("");
-  const [status, setStatus] = useState<Status>("loading");
-  const textRef = useRef("");
+  const [text, setText] = useState(initial);
+  const [status, setStatus] = useState<Status>(loaded ? "idle" : "loading");
+  const textRef = useRef(initial);
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -31,6 +37,7 @@ export function NoteEditor({ questionId, onHasNote }: { questionId: string; onHa
     setStatus("saving");
     const content = textRef.current;
     const empty = content.trim() === "";
+    onSaved(questionId, empty ? null : content); // keep the runner's copy current so revisiting shows the latest text
     const { error } = empty
       ? await supabase.from("question_notes").delete().eq("question_id", questionId)
       : await supabase
@@ -41,29 +48,8 @@ export function NoteEditor({ questionId, onHasNote }: { questionId: string; onHa
       setStatus("error");
       return;
     }
-    onHasNote(questionId, !empty);
     setStatus(dirty.current ? "dirty" : "saved");
-  }, [supabase, questionId, onHasNote]);
-
-  useEffect(() => {
-    let cancelled = false;
-    supabase
-      .from("question_notes")
-      .select("content")
-      .eq("question_id", questionId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (cancelled) return;
-        if (!dirty.current) {
-          textRef.current = data?.content ?? "";
-          setText(textRef.current);
-        }
-        setStatus("idle");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [supabase, questionId]);
+  }, [supabase, questionId, onSaved]);
 
   // Flush pending edits when leaving the question.
   useEffect(
@@ -87,7 +73,7 @@ export function NoteEditor({ questionId, onHasNote }: { questionId: string; onHa
       <Textarea
         id="note"
         value={text}
-        disabled={status === "loading"}
+        disabled={!loaded}
         maxLength={5000}
         rows={4}
         placeholder="Write anything you want to remember. It is saved automatically."
