@@ -1,0 +1,53 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { notFound, redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { ExamRunner } from "@/components/exam-runner/exam-runner";
+
+type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ q?: string }> };
+
+async function Attempt({ params, searchParams }: Params) {
+  await connection(); // request-time value (current time) follows
+  const { id } = await params;
+  const { q } = await searchParams;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("attempts")
+    .select("id, mode, status, question_ids, current_index, deadline_at, exams(code, title)")
+    .eq("id", id).maybeSingle();
+  if (!data) notFound();
+
+  const now = new Date().getTime();
+  // A timed attempt past its deadline is graded now (the server is the source of truth).
+  if (data.status === "in_progress" && data.deadline_at && now > Date.parse(data.deadline_at) + 5000) {
+    await supabase.rpc("submit_attempt", { p_attempt_id: id });
+    redirect(`/attempts/${id}/result`);
+  }
+
+  const exam = (Array.isArray(data.exams) ? data.exams[0] : data.exams) as { code: string; title: string };
+  const ids = data.question_ids as string[];
+  const wanted = q ? Number(q) - 1 : data.current_index;
+  const initialIndex = Number.isInteger(wanted) ? Math.min(Math.max(wanted, 0), ids.length - 1) : 0;
+
+  return (
+    <ExamRunner
+      attemptId={data.id}
+      examCode={exam.code}
+      examTitle={exam.title}
+      questionIds={ids}
+      initialIndex={initialIndex}
+      mode={data.mode as "practice" | "timed" | "exam"}
+      status={data.status as "in_progress" | "submitted" | "expired"}
+      deadlineAt={data.deadline_at}
+      serverNow={new Date(now).toISOString()}
+    />
+  );
+}
+
+export default function AttemptPage(props: Params) {
+  return (
+    <Suspense fallback={<p className="text-slate-500">Loading…</p>}>
+      <Attempt {...props} />
+    </Suspense>
+  );
+}
