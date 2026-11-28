@@ -63,7 +63,7 @@ function NavList({ exams, variant, onNavigate }: { exams: ShellExam[]; variant: 
   return (
     <nav aria-label="Main" className={cn("flex flex-col", drawer ? "gap-1" : "items-center gap-2")}>
       <NavItem href="/dashboard" label="Dashboard" active={pathname === "/dashboard"} icon={<IconDashboard className="size-5" />} variant={variant} onNavigate={onNavigate} />
-      <NavItem href="/notes" label="My notes" active={pathname.startsWith("/notes")} icon={<IconNote className="size-5" />} variant={variant} onNavigate={onNavigate} />
+      <NavItem href="/notes" label="My notes" active={pathname.startsWith("/notes") || pathname.startsWith("/questions")} icon={<IconNote className="size-5" />} variant={variant} onNavigate={onNavigate} />
 
       {exams.length > 0 && (
         <>
@@ -131,6 +131,7 @@ function Breadcrumbs() {
 
   if (seg[0] === "exams" && seg[1]) crumbs.push({ label: decodeURIComponent(seg[1]) });
   else if (seg[0] === "notes") crumbs.push({ label: "My notes" });
+  else if (seg[0] === "questions") crumbs.push({ label: "My notes", href: "/notes" }, { label: "Question" });
   // The exam session shows its own breadcrumb inside the runner's header row, to save a line.
   else if (seg[0] === "attempts" && seg[2] === "result") crumbs.push({ label: "Results" });
   else return null;

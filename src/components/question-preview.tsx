@@ -1,0 +1,95 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Markdown } from "@/components/markdown";
+import { NoteEditor } from "@/components/exam-runner/note-editor";
+import { Button } from "@/components/ui/button";
+import { IconCheck } from "@/components/ui/icons";
+import { createClient } from "@/lib/supabase/client";
+import { letter, type Question } from "@/types/db";
+
+type Reveal = { correct_answers: string[]; explanation: string };
+
+/**
+ * A question on its own, opened from a note. Nothing about answering is recorded: there are no
+ * options to pick and no session; "Show answer" only reads the solution. The note stays editable.
+ */
+export function QuestionPreview({
+  question, examTitle, examCode, initialNote,
+}: { question: Question; examTitle: string; examCode: string; initialNote: string }) {
+  const supabase = useMemo(() => createClient(), []);
+  const [reveal, setReveal] = useState<Reveal | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function show() {
+    setLoading(true);
+    setError(null);
+    const { data, error } = await supabase.rpc("reveal_question", { p_question_id: question.id });
+    setLoading(false);
+    const r = data?.[0];
+    if (error || !r) return setError("The answer is not available for this question.");
+    setReveal(r);
+  }
+
+  return (
+    <div className="space-y-4 xl:grid xl:grid-cols-[minmax(0,60rem)_minmax(24rem,1fr)] xl:items-start xl:gap-8 xl:space-y-0">
+      <article className="rounded-2xl border border-border bg-surface p-4 sm:p-7">
+        <header className="mb-5 space-y-1 border-b border-border-subtle pb-4">
+          <p className="text-meta font-medium text-fg-muted">
+            {examCode} · {examTitle}
+          </p>
+          <p className="text-meta text-fg-muted tabular-nums">Question #{question.number}</p>
+        </header>
+
+        <Markdown className="prose-lg leading-8 text-fg">{question.question_text}</Markdown>
+
+        <ul className="mt-6 space-y-2.5" aria-label="Answer options">
+          {question.options.map((opt, i) => {
+            const l = letter(i);
+            const right = reveal?.correct_answers.includes(l);
+            return (
+              <li
+                key={l}
+                className={`flex min-h-12 items-start gap-3 rounded-lg border p-3 sm:p-3.5 ${
+                  right ? "border-success bg-success-subtle ring-1 ring-success" : "border-border"
+                }`}
+              >
+                <span
+                  className={`flex size-7 shrink-0 items-center justify-center rounded-full text-meta font-semibold ${
+                    right ? "bg-success text-white" : "bg-surface-2 text-fg ring-1 ring-border"
+                  }`}
+                >
+                  {l}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <Markdown className="prose-p:my-0 prose-p:leading-7">{opt}</Markdown>
+                </span>
+                {right && <IconCheck className="mt-1 size-5 shrink-0 text-success-fg" />}
+              </li>
+            );
+          })}
+        </ul>
+
+        {!reveal ? (
+          <div className="mt-5 flex items-center gap-3">
+            <Button variant="secondary" onClick={show} disabled={loading}>
+              {loading ? "Loading…" : "Show answer"}
+            </Button>
+            {error && <p role="alert" className="text-meta text-danger-fg">{error}</p>}
+          </div>
+        ) : (
+          <section aria-live="polite" className="mt-6 space-y-3 rounded-lg border border-border bg-surface-2 p-4 sm:p-5">
+            <p className="text-card font-semibold">Correct answer: {reveal.correct_answers.join(", ")}</p>
+            {reveal.explanation && <Markdown className="prose-base">{reveal.explanation}</Markdown>}
+          </section>
+        )}
+      </article>
+
+      {/* On wide screens the note sits beside the question and takes all the remaining width, with a taller box to write in. */}
+      <aside className="xl:sticky xl:top-6 xl:[&_textarea]:min-h-80" aria-label="My note">
+        <NoteEditor questionId={question.id} initial={initialNote} loaded onSaved={() => {}} />
+      </aside>
+    </div>
+  );
+}

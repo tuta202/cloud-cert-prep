@@ -9,7 +9,6 @@ import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { practiceMissed } from "../actions";
 
 function fmt(sec: number) {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
@@ -28,14 +27,14 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
   if (a.status === "in_progress") redirect(`/attempts/${id}`);
 
   const exam = (Array.isArray(a.exams) ? a.exams[0] : a.exams) as { code: string; title: string; pass_percent: number };
-  const rows: { question_id: string; selected: string[]; is_correct: boolean | null; flagged: boolean }[] = [];
+  const rows: { question_id: string; selected: string[]; is_correct: boolean | null }[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data } = await supabase.from("attempt_answers").select("question_id, selected, is_correct, flagged")
+    const { data } = await supabase.from("attempt_answers").select("question_id, selected, is_correct")
       .eq("attempt_id", id).range(from, from + 999);
     rows.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
-  // Bookmarks are per user and question (the same list the practice pool uses); older exams also kept a per-exam flag.
+  // Bookmarks belong to the user and the question, so they look the same in every session.
   const marked = new Set<string>();
   for (let from = 0; ; from += 1000) {
     const { data } = await supabase.from("question_bookmarks").select("question_id").range(from, from + 999);
@@ -46,7 +45,7 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
   const items: ResultItem[] = (a.question_ids as string[]).map((qid, i) => {
     const r = byQ.get(qid);
     const answered = !!r && r.selected.length > 0;
-    return { index: i, status: !answered ? "unanswered" : r.is_correct ? "correct" : "wrong", flagged: !!r?.flagged || marked.has(qid) };
+    return { index: i, status: !answered ? "unanswered" : r.is_correct ? "correct" : "wrong", bookmarked: marked.has(qid) };
   });
   const total = items.length;
   const correct = items.filter((i) => i.status === "correct").length;
@@ -56,7 +55,6 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
   const practice = a.mode === "practice";
   const score = practice ? (total ? Math.round((100 * correct) / total) : 0) : Number(a.score_percent ?? 0);
   const passed = score >= exam.pass_percent;
-  const missed = total - correct;
   const taken = a.submitted_at ? Math.round((Date.parse(a.submitted_at) - Date.parse(a.started_at)) / 1000) : 0;
 
   const tiles = [
@@ -96,27 +94,6 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
           </dl>
         </div>
       </Card>
-
-      {practice && (
-        <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-meta text-fg-muted">
-            {missed > 0
-              ? `${missed} question${missed === 1 ? "" : "s"} to revisit. Practice them again while the answers are fresh.`
-              : "You answered every question correctly. Start another set to keep the streak going."}
-          </p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            {missed > 0 && (
-              <form action={practiceMissed}>
-                <input type="hidden" name="attemptId" value={id} />
-                <button className={buttonClass({ className: "w-full sm:w-auto" })}>Practice {missed} missed</button>
-              </form>
-            )}
-            <Link href={`/exams/${exam.code}`} className={buttonClass({ variant: missed > 0 ? "secondary" : "primary", className: "w-full sm:w-auto" })}>
-              New session
-            </Link>
-          </div>
-        </Card>
-      )}
 
       <section className="space-y-3">
         <SectionTitle>Review questions</SectionTitle>

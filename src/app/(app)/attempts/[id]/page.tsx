@@ -37,7 +37,7 @@ async function Attempt({ params, searchParams }: Params) {
       examTitle={exam.title}
       questionIds={ids}
       initialIndex={initialIndex}
-      mode={data.mode as "practice" | "timed" | "exam"}
+      mode={data.mode as "practice" | "timed"}
       status={data.status as "in_progress" | "submitted" | "expired"}
       deadlineAt={data.deadline_at}
       serverNow={new Date(now).toISOString()}

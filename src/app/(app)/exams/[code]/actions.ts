@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(Math.round(n) || lo, lo), hi);
-const POOLS = ["all", "unanswered", "wrong", "bookmarked", "noted"];
+const POOLS = ["all", "unanswered", "bookmarked", "noted"];
 
 /**
  * Failures go back to the exam page as a short code, never as text: the page maps the code to a sentence
@@ -36,7 +36,7 @@ export async function startPractice(formData: FormData) {
   redirect(`/attempts/${id}`);
 }
 
-const SOURCES = ["all", "unanswered", "wrong", "bookmarked", "noted"];
+const SOURCES = ["all", "unanswered", "bookmarked", "noted"];
 
 /** Create a timed attempt. The server picks the questions and fixes the deadline. */
 export async function startTimed(formData: FormData) {

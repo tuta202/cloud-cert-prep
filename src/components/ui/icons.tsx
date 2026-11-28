@@ -9,7 +9,6 @@ const svg = (path: React.ReactNode, { className }: P) => (
 );
 
 export const IconDashboard = (p: P) => svg(<><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>, p);
-export const IconBook = (p: P) => svg(<><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 19V5M9 7h6" /></>, p);
 export const IconNote = (p: P) => svg(<><path d="M5 3h10l4 4v14H5z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></>, p);
 export const IconMenu = (p: P) => svg(<path d="M4 7h16M4 12h16M4 17h16" />, p);
 export const IconClose = (p: P) => svg(<path d="M6 6l12 12M18 6L6 18" />, p);
@@ -20,8 +19,6 @@ export const IconCheck = (p: P) => svg(<path d="M5 12.5l4.5 4.5L19 7.5" />, p);
 export const IconX = (p: P) => svg(<path d="M6 6l12 12M18 6L6 18" />, p);
 export const IconBookmark = ({ filled, ...p }: P & { filled?: boolean }) =>
   svg(<path d="M6 3h12v18l-6-4.5L6 21z" fill={filled ? "currentColor" : "none"} />, p);
-export const IconFlag = ({ filled, ...p }: P & { filled?: boolean }) =>
-  svg(<><path d="M5 21V4" /><path d="M5 4h12l-2 4 2 4H5" fill={filled ? "currentColor" : "none"} /></>, p);
 export const IconGrid = (p: P) => svg(<><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></>, p);
 export const IconClock = (p: P) => svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>, p);
 export const IconArrowRight = (p: P) => svg(<path d="M5 12h14M13 6l6 6-6 6" />, p);

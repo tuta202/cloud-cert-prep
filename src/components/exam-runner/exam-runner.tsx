@@ -23,7 +23,7 @@ type Props = {
   examTitle: string;
   questionIds: string[];
   initialIndex: number;
-  mode: "practice" | "timed" | "exam";
+  mode: "practice" | "timed";
   status: "in_progress" | "submitted" | "expired";
   deadlineAt: string | null;
   serverNow: string;
@@ -77,8 +77,8 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const required = q?.answer_count ?? 1;
   const answeredCount = Object.values(answers).filter((a) => a.isCorrect !== null || (live && a.selected.length > 0)).length;
   const correctCount = Object.values(answers).filter((a) => a.isCorrect === true).length;
-  // Bookmarks are the same list in every mode (and in the "Bookmarked" practice pool), also during a timed exam.
-  const flaggedCount = bookmarks.size;
+  // Bookmarks belong to the user and the question, in every mode (they are also the "Bookmarked" practice pool).
+  const bookmarkCount = bookmarks.size;
   const page = gridPage ?? Math.floor(index / GRID_PAGE_SIZE);
 
   // Initial load: this attempt's answers plus its bookmarks and notes, in a single call.
@@ -92,11 +92,11 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
         return;
       }
       const st = data as {
-        answers: { question_id: string; selected: string[]; is_correct: boolean | null; flagged: boolean }[];
+        answers: { question_id: string; selected: string[]; is_correct: boolean | null }[];
         bookmarks: string[];
         notes: { question_id: string; content: string }[];
       };
-      setAnswers(Object.fromEntries(st.answers.map((a) => [a.question_id, { selected: a.selected, isCorrect: a.is_correct, flagged: a.flagged }])));
+      setAnswers(Object.fromEntries(st.answers.map((a) => [a.question_id, { selected: a.selected, isCorrect: a.is_correct }])));
       setBookmarks(new Set(st.bookmarks));
       setNotes(Object.fromEntries(st.notes.map((n) => [n.question_id, n.content])));
       setStateLoaded(true);
@@ -172,15 +172,14 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   );
 
   /** Save the live-exam answer immediately; saves are chained so they cannot arrive out of order. */
-  function persist(selectedNow: string[], flagged: boolean) {
+  function persist(selectedNow: string[]) {
     const id = qid;
-    setAnswers((prev) => ({ ...prev, [id]: { selected: selectedNow, isCorrect: null, flagged } }));
+    setAnswers((prev) => ({ ...prev, [id]: { selected: selectedNow, isCorrect: null } }));
     saveChain.current = saveChain.current.then(async () => {
       const { error } = await supabase.rpc("save_answer", {
         p_attempt_id: attemptId,
         p_question_id: id,
         p_selected: selectedNow,
-        p_flagged: flagged,
       });
       if (error) setError(`Could not save your answer: ${error.message}`);
     });
@@ -226,7 +225,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     if (live) {
       const cur = answers[qid]?.selected ?? [];
       const next = required === 1 ? [l] : cur.includes(l) ? cur.filter((x) => x !== l) : cur.length >= required ? cur : [...cur, l];
-      if (next !== cur) persist(next, answers[qid]?.flagged ?? false);
+      if (next !== cur) persist(next);
       return;
     }
     setDrafts((prev) => {
@@ -247,7 +246,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     const r = data?.[0];
     if (error || !r) return setError(error?.message ?? "Could not check answer");
     setResults((prev) => ({ ...prev, [qid]: { isCorrect: r.is_correct, correct_answers: r.correct_answers, explanation: r.explanation } }));
-    setAnswers((prev) => ({ ...prev, [qid]: { selected: picked, isCorrect: r.is_correct, flagged: false } }));
+    setAnswers((prev) => ({ ...prev, [qid]: { selected: picked, isCorrect: r.is_correct } }));
   }
 
   async function check() {
@@ -383,7 +382,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   // Practice picks are held as drafts until "Check answer"; show them in the grid as "selected".
   const gridAnswers: Record<string, AnswerState> = { ...answers };
   for (const [id, picked] of Object.entries(drafts)) {
-    if (picked.length > 0 && gridAnswers[id]?.isCorrect == null) gridAnswers[id] = { selected: picked, isCorrect: null, flagged: gridAnswers[id]?.flagged ?? false };
+    if (picked.length > 0 && gridAnswers[id]?.isCorrect == null) gridAnswers[id] = { selected: picked, isCorrect: null };
   }
 
   const grid = (
@@ -423,7 +422,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
             <span className="flex shrink-0 items-center gap-3">
               <span className="text-fg-muted tabular-nums">
                 {live
-                  ? `${answeredCount}/${total} answered${flaggedCount ? ` · ${flaggedCount} bookmarked` : ""}`
+                  ? `${answeredCount}/${total} answered${bookmarkCount ? ` · ${bookmarkCount} bookmarked` : ""}`
                   : reviewing
                     ? "Review mode"
                     : `${answeredCount} checked · ${correctCount} correct`}
@@ -572,9 +571,9 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
           <h2 className="text-section font-semibold">{practicing ? "Finish session?" : "Submit exam?"}</h2>
           <p className="text-meta text-fg-muted">
             {practicing
-              ? `${total - answeredCount} question(s) are not checked yet and will show as skipped. You can practice them again from the summary.`
+              ? `${total - answeredCount} question(s) are not checked yet and will show as skipped.`
               : (total - answeredCount > 0 ? `${total - answeredCount} unanswered question(s) will be marked wrong. ` : "All questions are answered. ") +
-                (flaggedCount > 0 ? `${flaggedCount} bookmarked. ` : "") +
+                (bookmarkCount > 0 ? `${bookmarkCount} bookmarked. ` : "") +
                 "You cannot change answers after submitting."}
           </p>
           <div className="flex gap-2 pt-1">

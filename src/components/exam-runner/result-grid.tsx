@@ -6,14 +6,14 @@ import { buttonClass } from "@/components/ui/button";
 import { IconArrowRight } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 
-export type ResultItem = { index: number; status: "correct" | "wrong" | "unanswered"; flagged: boolean };
+export type ResultItem = { index: number; status: "correct" | "wrong" | "unanswered"; bookmarked: boolean };
 type Filter = "all" | "wrong" | "unanswered" | "correct" | "bookmarked";
 const ALL_FILTERS: Filter[] = ["all", "wrong", "unanswered", "correct", "bookmarked"];
 
 /** `filters` lets a practice summary drop "bookmarked", which only exists for timed exams. */
 export function ResultGrid({ attemptId, items, filters = ALL_FILTERS }: { attemptId: string; items: ResultItem[]; filters?: Filter[] }) {
   const [filter, setFilter] = useState<Filter>("all");
-  const shown = items.filter((i) => filter === "all" || (filter === "bookmarked" ? i.flagged : i.status === filter));
+  const shown = items.filter((i) => filter === "all" || (filter === "bookmarked" ? i.bookmarked : i.status === filter));
   const first = shown[0]?.index;
 
   return (
@@ -46,7 +46,7 @@ export function ResultGrid({ attemptId, items, filters = ALL_FILTERS }: { attemp
           <Link
             key={i.index}
             href={`/attempts/${attemptId}?q=${i.index + 1}`}
-            aria-label={`Question ${i.index + 1}, ${i.status}${i.flagged ? ", bookmarked" : ""}`}
+            aria-label={`Question ${i.index + 1}, ${i.status}${i.bookmarked ? ", bookmarked" : ""}`}
             className={cn(
               "flex h-10 items-center justify-center rounded-lg border text-meta font-medium tabular-nums transition-colors duration-150",
               i.status === "correct"
@@ -54,7 +54,7 @@ export function ResultGrid({ attemptId, items, filters = ALL_FILTERS }: { attemp
                 : i.status === "wrong"
                   ? "border-danger bg-danger-subtle text-danger-fg"
                   : "border-border bg-surface text-fg-muted hover:bg-surface-2",
-              i.flagged && "ring-2 ring-warning ring-offset-1 ring-offset-surface",
+              i.bookmarked && "ring-2 ring-warning ring-offset-1 ring-offset-surface",
             )}
           >
             {i.index + 1}

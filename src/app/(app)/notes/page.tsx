@@ -2,9 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { openQuestion } from "./actions";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -67,10 +66,9 @@ async function Notes({ searchParams }: { searchParams: Promise<{ q?: string }> }
                       </div>
                       <p className="line-clamp-2 text-meta text-fg-muted">{plain(n.questions.question_text)}</p>
                     </div>
-                    <form action={openQuestion}>
-                      <input type="hidden" name="questionId" value={n.question_id} />
-                      <Button variant="secondary" size="sm">Open</Button>
-                    </form>
+                    <Link href={`/questions/${n.question_id}`} className={buttonClass({ variant: "secondary", size: "sm" })}>
+                      Open
+                    </Link>
                   </div>
                   <p className="whitespace-pre-wrap break-words rounded-lg bg-warning-subtle p-3 text-meta text-fg">{n.content}</p>
                 </Card>

@@ -22,14 +22,13 @@ type Overview = {
   available: number;
   max_number: number;
   answered: number;
-  correct: number;
   bookmarked: number;
   noted: number;
   practice: { id: string; current_index: number; total: number; source: string; from: number | null; to: number | null } | null;
   timed: { id: string; total: number } | null;
   history: {
     id: string;
-    mode: "practice" | "timed" | "exam";
+    mode: "practice" | "timed";
     status: "submitted" | "expired";
     submitted_at: string | null;
     correct_count: number | null;
@@ -39,7 +38,7 @@ type Overview = {
   }[];
 };
 
-const POOL_NAMES: Record<string, string> = { unanswered: "not answered yet", wrong: "wrong last time", bookmarked: "bookmarked", noted: "with notes" };
+const POOL_NAMES: Record<string, string> = { unanswered: "not answered yet", bookmarked: "bookmarked", noted: "with notes" };
 
 /** Banner texts for the `?error=` codes the actions redirect with. Only these exact codes are accepted. */
 const ERRORS: Record<string, string> = {
@@ -48,9 +47,6 @@ const ERRORS: Record<string, string> = {
   signin: "Your session has ended. Please sign in again.",
   generic: "Something went wrong. Please try again.",
 };
-
-/** Accuracy needs a few answers behind it, otherwise one lucky question reads as 100%. */
-const MIN_FOR_ACCURACY = 5;
 
 async function ExamDetail({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ error?: string }> }) {
   await connection(); // per-user, request-time data follows
@@ -64,18 +60,16 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
   const { data: ov, error: ovError } = await supabase.rpc("get_exam_overview", { p_exam_id: exam.id });
   if (ovError || !ov) throw new Error(`Could not load this exam: ${ovError?.message ?? "no data"}`);
   const overview = ov as Overview;
-  const { available, answered, correct, bookmarked, noted, practice: open, timed: openTimed, history } = overview;
+  const { available, answered, bookmarked, noted, practice: open, timed: openTimed, history } = overview;
 
-  const wrong = answered - correct;
   const unanswered = Math.max(0, available - answered);
   const poolOptions = [
     { value: "all", label: "All questions", n: available },
     { value: "unanswered", label: "Not answered yet", n: unanswered },
-    { value: "wrong", label: "Wrong last time", n: wrong },
     { value: "bookmarked", label: "Bookmarked", n: bookmarked },
     { value: "noted", label: "With my notes", n: noted },
   ];
-  // What the open session covers, e.g. "wrong last time, questions 100–150" (nothing when it is simply everything).
+  // What the open session covers, e.g. "bookmarked" or "questions 100–150" (nothing when it is simply everything).
   const openScope = [
     open && open.source !== "all" ? (POOL_NAMES[open.source] ?? open.source) : null,
     open && open.from != null && open.to != null ? `questions ${open.from}–${open.to}` : null,
@@ -83,12 +77,6 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
 
   const stats = [
     { label: "Answered", value: `${answered}/${available}`, tone: "" },
-    {
-      label: answered < MIN_FOR_ACCURACY ? `Accuracy (after ${MIN_FOR_ACCURACY} answers)` : "Accuracy",
-      value: answered < MIN_FOR_ACCURACY ? "–" : `${Math.round((correct / answered) * 100)}%`,
-      tone: "",
-    },
-    { label: "Wrong last time", value: String(wrong), tone: wrong ? "text-danger-fg" : "" },
     { label: "Bookmarked", value: String(bookmarked), tone: "" },
   ];
 
@@ -100,7 +88,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
       />
       {error && <FlashMessage message={ERRORS[error] ?? ERRORS.generic} />}
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3">
         {stats.map((s) => (
           <StatTile key={s.label} label={s.label} value={s.value} tone={s.tone} />
         ))}
@@ -158,7 +146,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
               code={exam.code}
               defaultTotal={exam.default_question_total}
               defaultMinutes={exam.default_duration_min}
-              pools={{ all: available, unanswered, wrong, bookmarked, noted }}
+              pools={{ all: available, unanswered, bookmarked, noted }}
             />
           )}
         </Card>

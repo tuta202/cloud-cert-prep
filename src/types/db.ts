@@ -20,7 +20,7 @@ export type Question = {
   answer_count: number;
 };
 
-export type AnswerState = { selected: string[]; isCorrect: boolean | null; flagged: boolean };
+export type AnswerState = { selected: string[]; isCorrect: boolean | null };
 
 export type Reveal = { correct_answers: string[]; explanation: string };
 

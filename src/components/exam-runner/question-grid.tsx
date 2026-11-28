@@ -95,7 +95,7 @@ export function QuestionGrid({ questionIds, index, page, answers, bookmarks, not
                   : state === "answered"
                     ? "border-brand/40 bg-brand-subtle text-brand-fg"
                     : "border-border bg-surface text-fg-muted hover:border-fg-subtle hover:bg-surface-2";
-          const marked = bookmarks.has(id) || a?.flagged;
+          const marked = bookmarks.has(id);
           return (
             <button
               key={id}

@@ -47,9 +47,8 @@ async function Hero() {
 async function ExamCards() {
   await connection();
   let list;
-  let dash;
   try {
-    [list, dash] = await Promise.all([getExams(), getDashboard()]);
+    list = await getExams();
   } catch (e) {
     return <p role="alert" className="rounded-xl bg-danger-subtle p-3 text-meta text-danger-fg">{e instanceof Error ? e.message : "Could not load exams"}</p>;
   }
@@ -61,19 +60,15 @@ async function ExamCards() {
       </Card>
     );
   }
-  const byExam = new Map(dash.progress.map((p) => [p.exam_id, p]));
-  const rows = list.map((e, i) => ({ exam: e, tint: tintFor(e.provider, i), answered: byExam.get(e.id)?.answered ?? 0, correct: byExam.get(e.id)?.correct ?? 0 }));
+  const rows = list.map((e, i) => ({ exam: e, tint: tintFor(e.provider, i) }));
 
   return (
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {rows.map(({ exam, tint, answered, correct }) => {
-        const pct = exam.question_count ? Math.round((answered / exam.question_count) * 100) : 0;
-        const acc = answered ? Math.round((correct / answered) * 100) : null;
-        return (
+      {rows.map(({ exam, tint }) => (
           <li key={exam.id}>
             <Link
               href={`/exams/${exam.code}`}
-              className={cn("group flex h-full min-h-52 flex-col rounded-2xl p-5 transition-shadow duration-150 hover:shadow-lg", TINT_BG[tint])}
+              className={cn("group flex h-full min-h-44 flex-col rounded-2xl p-5 transition-shadow duration-150 hover:shadow-lg", TINT_BG[tint])}
             >
               <div className="flex items-start justify-between gap-3">
                 <span className="flex size-10 items-center justify-center rounded-xl bg-surface/70 text-fg" aria-hidden>
@@ -89,25 +84,10 @@ async function ExamCards() {
                 <p className="mt-0.5 text-label text-fg/80">
                   {PROVIDER_LABEL[exam.provider]} · {exam.code}
                 </p>
-
-                <div className="mt-4 flex items-baseline justify-between text-label text-fg/80">
-                  <span>Questions attempted</span>
-                  <span className="font-medium tabular-nums text-fg">
-                    {answered}/{exam.question_count}
-                  </span>
-                </div>
-                <div
-                  role="progressbar" aria-label={`${exam.title} progress`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
-                  className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-fg/10"
-                >
-                  <div className="h-full rounded-full bg-fg transition-[width] duration-200" style={{ width: `${pct}%` }} />
-                </div>
-                {acc !== null && <p className="mt-2 text-label text-fg/80">{acc}% accuracy</p>}
               </div>
             </Link>
           </li>
-        );
-      })}
+      ))}
     </ul>
   );
 }
@@ -116,12 +96,10 @@ async function Statistics() {
   await connection();
   const dash = await getDashboard();
   const attempted = dash.progress.reduce((n, r) => n + r.answered, 0);
-  const correct = dash.progress.reduce((n, r) => n + r.correct, 0);
 
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
+    <dl className="grid grid-cols-3 gap-3">
       <StatTile label="Questions attempted" value={String(attempted)} />
-      <StatTile label="Accuracy" value={attempted ? `${Math.round((correct / attempted) * 100)}%` : "–"} />
       <StatTile label="Mock exams taken" value={String(dash.mocks)} />
       <StatTile label="Notes saved" value={String(dash.notes)} />
     </dl>
