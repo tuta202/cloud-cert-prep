@@ -8,7 +8,7 @@ import { Markdown } from "@/components/markdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconClock, IconGrid, IconX } from "@/components/ui/icons";
+import { IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconChevronRight, IconClock, IconGrid, IconX } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { QUESTION_COLUMNS, letter, type AnswerState, type Question, type Reveal } from "@/types/db";
@@ -384,13 +384,18 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:gap-8">
         <div className="w-full max-w-3xl space-y-4 xl:max-w-none">
           <div className="flex flex-wrap items-center justify-between gap-2 text-meta">
-            <Link
-              href={reviewing ? `/attempts/${attemptId}/result` : `/exams/${examCode}`}
-              className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg"
-            >
-              <IconArrowLeft className="size-4" />
-              {reviewing ? "Back to results" : examTitle}
-            </Link>
+            {reviewing ? (
+              <Link href={`/attempts/${attemptId}/result`} className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg">
+                <IconArrowLeft className="size-4" />
+                Back to results
+              </Link>
+            ) : (
+              <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
+                <Link href="/dashboard" className="shrink-0 text-fg-muted transition-colors hover:text-fg">Dashboard</Link>
+                <IconChevronRight className="size-3.5 shrink-0 text-fg-subtle" />
+                <Link href={`/exams/${examCode}`} className="truncate font-medium text-fg transition-colors hover:underline">{examTitle}</Link>
+              </nav>
+            )}
             <span className="text-fg-muted tabular-nums">
               {live
                 ? `${answeredCount}/${total} answered${flaggedCount ? ` · ${flaggedCount} bookmarked` : ""}`

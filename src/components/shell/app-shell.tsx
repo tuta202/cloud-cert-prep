@@ -131,7 +131,8 @@ function Breadcrumbs() {
 
   if (seg[0] === "exams" && seg[1]) crumbs.push({ label: decodeURIComponent(seg[1]) });
   else if (seg[0] === "notes") crumbs.push({ label: "My notes" });
-  else if (seg[0] === "attempts") crumbs.push({ label: seg[2] === "result" ? "Results" : "Exam session" });
+  // The exam session shows its own breadcrumb inside the runner's header row, to save a line.
+  else if (seg[0] === "attempts" && seg[2] === "result") crumbs.push({ label: "Results" });
   else return null;
 
   return (
