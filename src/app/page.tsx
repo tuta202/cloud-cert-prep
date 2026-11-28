@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { GoogleSignInButton } from "@/components/google-sign-in-button";
+import { EmailAuthForm } from "@/components/email-auth-form";
 
 async function AuthError({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const { error } = await searchParams;
@@ -26,6 +27,12 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </p>
       </div>
       <GoogleSignInButton />
+      <div className="flex w-full max-w-sm items-center gap-3 text-xs uppercase tracking-wide text-slate-400" aria-hidden>
+        <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+        or
+        <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+      </div>
+      <EmailAuthForm />
       <Suspense>
         <AuthError searchParams={searchParams} />
       </Suspense>
