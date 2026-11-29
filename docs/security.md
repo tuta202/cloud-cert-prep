@@ -49,19 +49,31 @@ Kết luận của lần đánh giá ngày 2026-11-29: chưa tìm ra cách nào 
 - **Không có đăng ký công khai**: `enable_signup = false` (local) và "Allow new users to sign up" tắt trên cloud; API đăng ký trả `signup_disabled`.
 - JWT ký **ES256** với JWKS: server kiểm tra chữ ký cục bộ (`getClaims`), không cần tin cookie mà không kiểm.
 - Cờ admin do `INSERT INTO public.admins` đặt tay một lần; email admin không nằm trong code hay repo.
+- **Mật khẩu tạm buộc đổi:** tài khoản do admin tạo hoặc đặt lại mật khẩu mang `app_metadata.must_change_password = true`; `proxy.ts` chỉ cho vào `/account` tới khi đổi xong. Cờ này nằm trong `app_metadata` (chỉ khoá service ghi được, người dùng tự sửa `user_metadata` không đụng tới). Đây là luồng tiện dụng chứ không phải ranh giới bảo mật.
+- **Đổi mật khẩu của chính mình** (`/account`): server kiểm tra mật khẩu hiện tại bằng một client dùng-một-lần (đăng xuất cục bộ ngay, không ảnh hưởng phiên đang dùng), rồi mới đặt mật khẩu mới bằng phiên của người đó; cờ "phải đổi" chỉ được xoá **sau khi** mật khẩu mới đã lưu. Mật khẩu mới phải khác mật khẩu cũ và đạt quy tắc ≥ 8 ký tự.
 - `proxy.ts` chuyển người chưa đăng nhập về `/`; mọi trang `/admin/*` còn tự gọi `requireAdmin()` (người không phải admin thấy 404).
 - Chuyển hướng sau đăng nhập (`/auth/callback?next=`) chỉ chấp nhận đường dẫn nội bộ bắt đầu bằng `/` và không phải `//`.
 
-### 2.5 Tạo tài khoản bởi admin (điểm duy nhất dùng `service_role`)
+### 2.5 Quản lý tài khoản bởi admin (nơi duy nhất dùng `service_role`)
 
-`src/app/(app)/admin/users/new/actions.ts`:
+Mọi action nằm ở `src/app/(app)/admin/users/**/actions.ts` và đi qua `src/lib/admin-guard.ts`:
 
-1. Gọi `rpc("is_admin")` bằng phiên của người gọi; không phải admin → từ chối **trước khi** tạo client đặc quyền.
-2. Kiểm tra email và mật khẩu (`auth-validation.ts`).
-3. Chỉ lúc đó mới `createAdminClient()` và `auth.admin.createUser({ email_confirm: true })`.
+1. `adminCall()` gọi `rpc("is_admin")` bằng phiên của người gọi; không phải admin → từ chối **trước khi** tạo client đặc quyền.
+2. `loadManageableUser()` tải tài khoản đích qua `admin_get_user`; **tài khoản admin bị từ chối** (một admin không đổi/xoá được admin khác từ web), và không ai tự xoá mình.
+3. Kiểm tra dữ liệu (email, mật khẩu ≥ 8 ký tự), rồi mới dùng Auth Admin API.
 
-`src/lib/supabase/admin.ts` có `import "server-only"`: nếu lỡ import vào client component thì build lỗi. Khoá `SUPABASE_SERVICE_ROLE_KEY` đặt trong biến môi trường của Vercel
-**không có** tiền tố `NEXT_PUBLIC_`. Đã thử một lần giả mạo: người dùng thường gửi lại form của admin → bị từ chối, không tạo tài khoản.
+| Thao tác | Chi tiết bảo vệ |
+|---|---|
+| Tạo tài khoản | `email_confirm: true`, gắn cờ phải đổi mật khẩu; ghi nhật ký. |
+| Đặt lại mật khẩu | Gắn cờ phải đổi; **thu hồi mọi phiên** của người đó (`admin_revoke_sessions`); ghi nhật ký. Mật khẩu đặt lại không bao giờ hiển thị lại sau khi gửi form. |
+| Sửa email | Giữ nguyên dữ liệu và quyền exam; thu hồi mọi phiên; email trùng bị từ chối. |
+| Xoá tài khoản | Admin phải gõ lại đúng email (server kiểm tra lại); xoá user → `ON DELETE CASCADE` dọn toàn bộ dữ liệu liên quan; nhật ký giữ lại email để truy vết. |
+| Đổi quyền exam | Ghi nhật ký `access_changed` (số exam). |
+
+**Nhật ký (`admin_audit`)**: chỉ thêm, không sửa/xoá qua API; ghi qua hàm `admin_log` (người thực hiện luôn là người gọi, không thể giả mạo), đọc qua `admin_list_audit` (chỉ admin). Không có khoá ngoại nên còn nguyên khi tài khoản bị xoá.
+
+`src/lib/supabase/admin.ts` có `import "server-only"`: nếu lỡ import vào client component thì build lỗi. Khoá `SUPABASE_SERVICE_ROLE_KEY` đặt trong biến môi trường của Vercel **không có** tiền tố `NEXT_PUBLIC_`.
+Đã thử một lần giả mạo: người dùng thường gửi lại form của admin → bị từ chối, không tạo tài khoản.
 
 ### 2.6 Phía web
 
@@ -87,7 +99,7 @@ Kết luận của lần đánh giá ngày 2026-11-29: chưa tìm ra cách nào 
 ### 4.1 Test tấn công tự động: `npm run check:security`
 
 `scripts/security-check.mjs` chạy trên **Supabase local** (từ chối chạy nếu URL không phải localhost). Nó tạo tài khoản tạm bằng Admin API (khoá service local, vì đăng ký công khai đã tắt), đóng vai: chưa đăng nhập; tài khoản không quyền;
-tài khoản có exam X muốn exam Y; rồi bị thu hồi quyền. Gồm 59 phép thử (kể cả kiểm tra đăng ký công khai bị từ chối), ví dụ: đọc `questions` / `correct_answers` / `explanation` trực tiếp, nhúng qua `exams` và qua ghi chú, GraphQL,
+tài khoản có exam X muốn exam Y; rồi bị thu hồi quyền. Gồm 64 phép thử (kể cả kiểm tra đăng ký công khai bị từ chối), ví dụ: đọc `questions` / `correct_answers` / `explanation` trực tiếp, nhúng qua `exams` và qua ghi chú, GraphQL,
 gọi từng RPC, tự chèn `exam_access` / `admins`, PATCH `attempts`, đánh lừa bằng ghi chú/bookmark, token giả `service_role`, thu hồi quyền rồi gọi lại. **Chạy lại sau mỗi lần sửa migration.**
 
 ### 4.2 So khớp cấu hình cloud với local (phát hiện lệch)
@@ -111,7 +123,8 @@ không hiện với `anon`); đăng ký → `signup_disabled`.
 | Thấp | Chưa có CSP (chính sách nội dung). | Dễ làm hỏng script chọn giao diện Sáng/Tối chạy sẵn trong `<head>`; hiện không có đường XSS. |
 | Thấp | Chưa có giới hạn tốc độ riêng ngoài của Supabase Auth; chưa có CAPTCHA. | Đăng ký đã đóng nên bề mặt nhỏ. |
 | Thấp | Người dùng có thể tạo nhiều ghi chú / bookmark (mỗi ghi chú ≤ 5000 ký tự). | Có thể thêm giới hạn số lượng nếu bị lạm dụng. |
-| Chưa làm | Đổi / đặt lại mật khẩu, nhật ký kiểm toán hành động admin. | Hiện quên mật khẩu = xoá và tạo lại tài khoản. |
+| Chưa làm | Tự đặt lại mật khẩu qua email ("quên mật khẩu"): cần cấu hình SMTP. | Hiện: người dùng nhờ admin đặt lại mật khẩu. |
+| Thấp | Đặt lại mật khẩu thu hồi phiên bằng cách xoá `auth.sessions`: access token đang dùng còn hiệu lực tối đa ~1 giờ nhưng không làm mới được. | Chấp nhận được; muốn chặn tức thì phải rút ngắn thời hạn JWT trong Supabase. |
 | Chưa kiểm | Storage API chưa chạy ở local nên chưa thử tấn công bucket; theo cấu hình thì không có policy ghi/liệt kê. | Có thể thử trực tiếp trên cloud khi cần. |
 
 ## 6. Quy trình vận hành liên quan bảo mật

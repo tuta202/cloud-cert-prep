@@ -122,6 +122,18 @@ try {
     r = await a("POST", `/rest/v1/rpc/${fn}`, { body });
     check(`rpc ${fn}: refused`, denied(r), r);
   }
+  for (const [fn, body] of [
+    ["admin_log", { p_action: "user_created", p_target_id: A.uid, p_target_email: "x@example.test", p_details: {} }],
+    ["admin_list_audit", { p_limit: 5 }],
+    ["admin_revoke_sessions", { p_user_id: A.uid }],
+  ]) {
+    r = await a("POST", `/rest/v1/rpc/${fn}`, { body });
+    check(`rpc ${fn}: refused for a non-admin`, denied(r), r);
+  }
+  r = await a("GET", "/rest/v1/admin_audit?select=*");
+  check("admin_audit: not readable", denied(r) || (Array.isArray(r.json) && r.json.length === 0), r);
+  r = await a("POST", "/rest/v1/admin_audit", { body: { action: "user_deleted", target_email: "forged@example.test" } });
+  check("admin_audit: cannot be written directly (no forged log lines)", denied(r), r);
   r = await a("POST", "/rest/v1/rpc/get_my_access", { body: {} });
   check("get_my_access: not admin, no exams", r.status === 200 && r.json.is_admin === false && r.json.exam_ids.length === 0, r);
 

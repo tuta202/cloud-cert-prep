@@ -1,6 +1,6 @@
 # Mô hình dữ liệu, hàm RPC và quy trình import
 
-Nguồn sự thật là thư mục `supabase/migrations/` (14 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
+Nguồn sự thật là thư mục `supabase/migrations/` (15 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
 
 ## 1. Bảng (schema `public`)
 
@@ -30,9 +30,12 @@ erDiagram
 | `question_bookmarks` | Câu đã đánh dấu. |
 | `admins` | Danh sách admin (chỉ `user_id`). Không ai đọc được qua API. |
 | `exam_access` | `(user_id, exam_id)` + `granted_by`: người này được dùng exam này. |
+| `admin_audit` | Nhật ký thao tác của admin (append-only): `actor_email`, `action` (`user_created`, `password_reset`, `email_changed`, `user_deleted`, `access_changed`), `target_email`, `details`. **Không có khoá ngoại** để dòng nhật ký còn lại sau khi tài khoản bị xoá. Không ai đọc/ghi trực tiếp được; chỉ qua hàm bên dưới. |
 
 Chỉ mục: `questions(exam_id, number)`, `attempts(user_id, exam_id, status)`, `exam_access(exam_id)`, `user_question_progress(user_id, updated_at)`, cộng các khoá chính
 kép `(user_id, question_id)`. Không có trigger nào trong schema `public`.
+
+**Xoá tài khoản kéo theo dữ liệu:** mọi bảng của người dùng (`attempts` → `attempt_answers`, `question_notes`, `question_bookmarks`, `user_question_progress`, `exam_access`, `admins`) tham chiếu `auth.users` với `ON DELETE CASCADE`; riêng `exam_access.granted_by` là `SET NULL` (giữ lại quyền của người được cấp khi admin cấp quyền bị xoá). Vì vậy xoá một người dùng bằng Auth Admin API là đủ.
 
 ## 2. Hai cấp "ẩn" của một câu hỏi
 
@@ -76,6 +79,8 @@ Tất cả bị thu hồi quyền với `anon`; chỉ `authenticated` gọi đư
 | `settle_expired_attempts()` | security definer | Chấm các bài thi thử đã hết giờ mà chưa ai nộp. Được gọi khi mở dashboard / trang exam, **không cần scheduler**. |
 | `get_dashboard()`, `get_exam_overview(exam)`, `get_attempt_state(attempt)` | **security invoker** | Một lần gọi cho cả màn hình; RLS vẫn quyết định người dùng thấy gì. |
 | `admin_list_users()`, `admin_get_user(id)`, `admin_set_user_access(id, exam_ids)` | security definer | Chỉ admin. Đọc `auth.users`; ghi `exam_access`. |
+| `admin_log(action, target_id, target_email, details)`, `admin_list_audit(limit)` | security definer | Chỉ admin. Ghi một dòng nhật ký (người thực hiện luôn là người gọi, không phải tham số) / đọc các dòng gần nhất. |
+| `admin_revoke_sessions(user)` | security definer | Chỉ admin; xoá `auth.sessions` của người đó (không dùng cho admin khác). Dùng sau khi đặt lại mật khẩu / đổi email. |
 | `private.can_reveal(attempt)` | schema `private` | Đáp án lộ khi bài đã đóng, hoặc khi `config.showAnswer` (mặc định `true` cho luyện tập). Schema `private` không mở cho API. |
 
 Các hàm security definer đều có `search_path` cố định (`public` hoặc rỗng) để không bị đánh tráo đối tượng.

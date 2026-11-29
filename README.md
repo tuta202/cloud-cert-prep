@@ -39,10 +39,13 @@ node --env-file=.env.local -e 'require("@supabase/supabase-js").createClient(pro
 ```
 
 ## Accounts and access
-There is no public sign-up. An admin creates each account (Users → Add user: email + a password the admin sets or generates and
-sends to the person), then ticks the exams it may use (Manage). A new account sees **no exams** until then.
-Creating accounts uses the service-role key on the server only: set `SUPABASE_SERVICE_ROLE_KEY` in the host's environment
-(Vercel: no `NEXT_PUBLIC_` prefix). `src/lib/supabase/admin.ts` is `server-only` and the action refuses anyone who is not an admin.
+There is no public sign-up. An admin creates each account (Users → Add user: email + a temporary password the admin sets or
+generates and sends to the person), then ticks the exams it may use (Manage). A new account sees **no exams** until then, and its
+owner must choose their own password at the first sign-in (Account page). On a person's Manage page an admin can also fix a
+mistyped email, reset a forgotten password (signs them out everywhere) or delete the account (removes all their data); every
+such action is written to an activity log shown on the Users page.
+These actions use the service-role key on the server only: set `SUPABASE_SERVICE_ROLE_KEY` in the host's environment
+(Vercel: no `NEXT_PUBLIC_` prefix). `src/lib/supabase/admin.ts` is `server-only`, and every action first checks that the caller is an admin.
 Admins can use every exam and manage everyone else. The admin flag is set by hand, once, in the SQL editor
 (local: `docker exec -i <supabase_db> psql -U postgres`), never from the app:
 ```sql

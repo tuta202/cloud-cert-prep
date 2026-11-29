@@ -62,10 +62,14 @@ npm run import:questions -- ../data             # ghi thật (cần SUPABASE_SER
 
 ## 5. Tài khoản và quyền
 
-- **Tạo tài khoản:** đăng nhập admin → Users → **Add user**: nhập email, nhập hoặc bấm **Generate** để sinh mật khẩu (14 ký tự, bỏ ký tự dễ nhầm), **Copy** rồi gửi cho người dùng. Sau khi tạo, trang chuyển sang bước tick exam.
-  Nếu chưa cấu hình `SUPABASE_SERVICE_ROLE_KEY` ở Vercel thì form báo "not set up on this server". Cách thay thế: Supabase → Authentication → Users → Add user (tick Auto Confirm).
+- **Tạo tài khoản:** đăng nhập admin → Users → **Add user**: nhập email, nhập hoặc bấm **Generate** để sinh mật khẩu tạm (14 ký tự, bỏ ký tự dễ nhầm), **Copy** rồi gửi cho người dùng. Người đó **phải tự đổi mật khẩu** ở lần đăng nhập đầu (trang Account). Sau khi tạo, trang chuyển sang bước tick exam.
+  Nếu chưa cấu hình `SUPABASE_SERVICE_ROLE_KEY` ở Vercel thì form báo thiếu khoá. Cách thay thế: Supabase → Authentication → Users → Add user (tick Auto Confirm).
 - **Cấp quyền:** `/admin/users/[id]` → tick exam (có nút chọn cả hãng) → Save access; có hiệu lực ngay.
-- **Tạo admin đầu tiên / thêm admin:** tạo tài khoản rồi chạy trong SQL editor (local: `docker exec -i supabase_db_cloud-cert-prep psql -U postgres`):
+- **Gõ nhầm email:** `/admin/users/[id]` → mục Email → Change email (giữ nguyên dữ liệu; người đó bị đăng xuất).
+- **Quên mật khẩu:** `/admin/users/[id]` → mục Password → Set new password (người đó bị đăng xuất mọi nơi và phải đổi lại khi đăng nhập). Người dùng tự đổi mật khẩu ở `/account` (bấm vào chữ cái đầu ở góc phải).
+- **Xoá tài khoản:** `/admin/users/[id]` → Delete account → gõ lại email → xác nhận. **Không hoàn tác được**; xoá luôn bài làm, ghi chú, đánh dấu, tiến độ, quyền exam của người đó.
+- **Nhật ký:** `/admin/users` → "Recent admin activity" (15 thao tác gần nhất).
+- **Admin không bị sửa/xoá từ giao diện.** Tạo admin đầu tiên / thêm admin: tạo tài khoản rồi chạy trong SQL editor (local: `docker exec -i supabase_db_cloud-cert-prep psql -U postgres`):
   ```sql
   insert into public.admins (user_id) select id from auth.users where email = 'admin@example.com';
   ```
@@ -73,15 +77,15 @@ npm run import:questions -- ../data             # ghi thật (cần SUPABASE_SER
   ```bash
   node --env-file=.env.local -e 'require("@supabase/supabase-js").createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY).auth.admin.createUser({email:"you@example.com",password:"mat-khau-dai",email_confirm:true}).then(r=>console.log(r.error??"ok"))'
   ```
-- **Chưa có** đổi/đặt lại mật khẩu: quên mật khẩu = xoá tài khoản trong Supabase rồi tạo lại (mất lịch sử làm bài của tài khoản đó). Đây là việc nên làm tiếp (nút "đặt lại mật khẩu" cho admin).
+- **Admin quên mật khẩu:** không có đường qua giao diện (cố ý). Đặt lại trong Supabase → Authentication → Users → chọn người dùng → Send password recovery / đổi mật khẩu.
 
 ## 6. Kiểm thử
 
 ```bash
-npm test                # Vitest: validate import, câu hỏi nhóm, validate form đăng nhập (24 test)
+npm test                # Vitest: validate import, câu hỏi nhóm, validate form đăng nhập (26 test)
 npm run lint && npx tsc --noEmit
 npm run build           # bắt lỗi server-only, cache component…
-npm run check:security  # tấn công thử API local như người ngoài (59 phép thử); cần `supabase start`
+npm run check:security  # tấn công thử API local như người ngoài (64 phép thử); cần `supabase start`
 ```
 
 `check:security` tạo tài khoản tạm bằng Admin API (khoá service local), xoá sau khi chạy, và từ chối chạy nếu URL không phải localhost. Nếu bị ngắt giữa chừng có thể để lại tài khoản `*@example.test`;
@@ -113,8 +117,8 @@ xoá bằng `delete from auth.users where email like '%@example.test'` ở DB lo
 
 ## 9. Gợi ý việc tiếp theo
 
-1. Nút đặt lại mật khẩu cho admin (dùng `auth.admin.updateUserById` trong một server action có kiểm tra admin).
-2. Bật MFA (TOTP) cho tài khoản admin; cân nhắc CAPTCHA/giới hạn tốc độ nếu mở đăng ký lại.
+1. Bật MFA (TOTP) cho tài khoản admin; cân nhắc CAPTCHA/giới hạn tốc độ nếu mở đăng ký lại.
+2. "Quên mật khẩu" tự phục vụ qua email (cần SMTP riêng, gói Free của Supabase giới hạn vài email mỗi giờ).
 3. Lưu cỡ chữ và giao diện theo tài khoản (bảng `user_settings` + migration), vẫn dùng `localStorage` để áp dụng tức thì không nháy.
 4. Đo LCP/FCP thật (Speed Insights) và kiểm tra vùng Supabase so với Vercel.
 5. Làm sạch ký tự `\ \` trong giải thích khi import; xử lý ảnh lỗi của GCP-PCA #125.

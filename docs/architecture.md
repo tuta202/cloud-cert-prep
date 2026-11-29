@@ -71,14 +71,15 @@ mức đạt, logo.
 | `/attempts/[id]` | Màn làm bài (`ExamRunner`). |
 | `/attempts/[id]/result` | Kết quả: điểm, đạt/không đạt, lưới câu đúng/sai, xem lại. |
 | `/notes`, `/questions/[id]` | Ghi chú cá nhân và xem một câu cùng đáp án (chỉ khi câu đó có ghi chú). |
-| `/admin/users`, `/admin/users/new`, `/admin/users/[id]` | Admin: danh sách tài khoản, tạo tài khoản, cấp quyền theo exam. Người không phải admin thấy 404. |
+| `/account` | Đổi mật khẩu của chính mình (nhập mật khẩu hiện tại). Khi admin vừa tạo/đặt lại mật khẩu, đây là trang duy nhất dùng được cho tới khi đổi xong. |
+| `/admin/users`, `/admin/users/new`, `/admin/users/[id]` | Admin: danh sách tài khoản + nhật ký thao tác gần đây, tạo tài khoản, và trên trang từng người: cấp quyền theo exam, sửa email, đặt lại mật khẩu, xoá tài khoản. Người không phải admin thấy 404. |
 | `/auth/signout`, `/auth/callback` | Đăng xuất; đổi `code` lấy phiên (chỉ cho chuyển hướng nội bộ). |
 
 ## 5. Cấu trúc thư mục
 
 ```
 src/
-  proxy.ts                     làm mới phiên + chặn người chưa đăng nhập
+  proxy.ts                     làm mới phiên + chặn người chưa đăng nhập + ép đổi mật khẩu tạm
   app/                         các route ở bảng trên ((app) = khu vực sau đăng nhập)
   components/
     exam-runner/               màn làm bài: runner, lưới câu, giải thích, ghi chú, cỡ chữ, thiết lập thi thử
@@ -87,13 +88,14 @@ src/
     ui/                        nút, input, dialog, toast, icon… (không dùng thư viện UI ngoài)
   lib/
     supabase/{client,server,proxy,admin}.ts   bốn kiểu client (trình duyệt / server / proxy / service_role)
+    admin-guard.ts            kiểm tra "người gọi là admin" trước khi dùng service_role; tải tài khoản đích; ghi nhật ký
     access.ts                  getMyAccess, allowedExams, requireAdmin
     exams.ts, dashboard.ts     truy vấn có cache
     grouped.ts                 phân tích câu hỏi dạng nhóm
     auth-validation.ts         kiểm tra form đăng nhập + việc thông báo lỗi Auth
     theme*.ts, reading-scale.ts   giao diện Sáng/Tối, cỡ chữ (localStorage)
 scripts/                       import dữ liệu, logo, kiểm thử bảo mật
-supabase/migrations/           14 file SQL, áp dụng theo thứ tự tên
+supabase/migrations/           15 file SQL, áp dụng theo thứ tự tên
 tests/                         Vitest: validate import, câu nhóm, validate form
 ```
 
@@ -127,5 +129,9 @@ tests/                         Vitest: validate import, câu nhóm, validate for
 ## 8. Tài khoản và quyền (tóm tắt, chi tiết ở security.md)
 
 - Đăng nhập bằng email + mật khẩu (Supabase Auth). **Không có đăng ký công khai** (đã tắt trên cloud và local).
-- Admin tạo tài khoản ở `/admin/users/new` (đặt hoặc sinh mật khẩu, gửi cho người đó), rồi tick exam được dùng ở `/admin/users/[id]`.
+- Admin tạo tài khoản ở `/admin/users/new` (đặt hoặc sinh mật khẩu tạm, gửi cho người đó). Tài khoản mang cờ `must_change_password` (trong `app_metadata`, chỉ khoá service ghi được):
+  `proxy.ts` chuyển mọi trang về `/account?required=1` cho tới khi người đó tự đặt mật khẩu mới.
+- Trên `/admin/users/[id]`: tick exam được dùng, **sửa email** (gõ nhầm), **đặt lại mật khẩu** (quên mật khẩu; người đó bị đăng xuất mọi nơi và phải đổi lại), **xoá tài khoản** (gõ lại email để xác nhận; mọi dữ liệu liên quan bị xoá theo `ON DELETE CASCADE`).
+  Admin khác không bị sửa/xoá được từ giao diện (và không tự xoá mình).
+- Mọi thao tác trên ghi vào bảng `admin_audit` (xem "Recent admin activity" ở `/admin/users`).
 - Cờ admin là một dòng trong bảng `admins`, đặt tay một lần bằng SQL, **không bao giờ từ giao diện**.

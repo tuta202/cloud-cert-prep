@@ -27,6 +27,13 @@ export function passwordError(value: string, mode: Mode): string | null {
   return null;
 }
 
+/** The new password of someone who is already signed in: same rules as a new account, and it must differ from the current one. */
+export function newPasswordError(current: string, next: string): string | null {
+  const rule = passwordError(next, "signup");
+  if (rule) return rule;
+  return next === current ? "Choose a password different from your current one." : null;
+}
+
 export function confirmError(password: string, confirm: string): string | null {
   if (!confirm) return "Re-enter your password.";
   return confirm === password ? null : "Passwords do not match.";
@@ -44,6 +51,10 @@ export function authErrorMessage(error: AuthLikeError): string {
     case "user_already_exists":
     case "email_exists":
       return "An account with this email already exists. Try signing in instead.";
+    case "same_password":
+      return "Choose a password different from your current one.";
+    case "reauthentication_needed":
+      return "Please sign in again, then change your password.";
     case "weak_password":
       return `Choose a stronger password (at least ${MIN_PASSWORD} characters).`;
     case "email_address_invalid":

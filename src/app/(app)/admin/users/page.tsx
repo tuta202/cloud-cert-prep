@@ -14,12 +14,12 @@ type UserRow = { id: string; email: string; created_at: string; last_sign_in_at:
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Never");
 
-async function UserList({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+async function UserList({ searchParams }: { searchParams: Promise<{ q?: string; deleted?: string }> }) {
   await connection();
   await requireAdmin();
-  const { q = "" } = await searchParams;
+  const { q = "", deleted } = await searchParams;
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_list_users");
+  const [{ data, error }, { data: audit }] = await Promise.all([supabase.rpc("admin_list_users"), supabase.rpc("admin_list_audit", { p_limit: 15 })]);
   if (error) return <p role="alert" className="rounded-xl bg-danger-subtle p-3 text-meta text-danger-fg">Could not load users.</p>;
 
   const needle = q.trim().toLowerCase();
@@ -32,6 +32,8 @@ async function UserList({ searchParams }: { searchParams: Promise<{ q?: string }
         description={`${(data as UserRow[]).length} accounts. New accounts see no exams until you give them access.`}
         actions={<Link href="/admin/users/new" className={buttonClass({ size: "md" })}><IconPlus className="size-4" /> Add user</Link>}
       />
+
+      {deleted && <p role="status" className="rounded-lg bg-success-subtle p-3 text-meta text-success-fg">Account deleted.</p>}
 
       <form role="search" className="max-w-sm">
         <Input type="search" name="q" defaultValue={q} placeholder="Search by email" aria-label="Search users by email" />
@@ -67,11 +69,44 @@ async function UserList({ searchParams }: { searchParams: Promise<{ q?: string }
           </ul>
         )}
       </Card>
+
+      <Activity entries={(audit as AuditRow[] | null) ?? []} />
     </div>
   );
 }
 
-export default function UsersPage(props: { searchParams: Promise<{ q?: string }> }) {
+const ACTION_LABEL: Record<string, string> = {
+  user_created: "created the account",
+  password_reset: "reset the password of",
+  email_changed: "changed the email of",
+  user_deleted: "deleted the account",
+  access_changed: "changed exam access for",
+};
+
+type AuditRow = { at: string; actor_email: string | null; action: string; target_email: string | null; details: Record<string, unknown> };
+
+function Activity({ entries }: { entries: AuditRow[] }) {
+  if (entries.length === 0) return null;
+  return (
+    <section className="space-y-3" aria-labelledby="activity-title">
+      <h2 id="activity-title" className="text-section font-semibold tracking-tight">Recent admin activity</h2>
+      <Card className="overflow-hidden p-0">
+        <ul className="divide-y divide-border-subtle">
+          {entries.map((a, i) => (
+            <li key={i} className="flex flex-wrap items-baseline gap-x-2 px-4 py-2.5 text-meta sm:px-5">
+              <time dateTime={a.at} className="w-28 shrink-0 text-fg-muted tabular-nums">{new Date(a.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>
+              <span className="min-w-0">
+                <span className="font-medium">{a.actor_email ?? "An admin"}</span> {ACTION_LABEL[a.action] ?? a.action} <span className="font-medium">{a.target_email ?? "?"}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </section>
+  );
+}
+
+export default function UsersPage(props: { searchParams: Promise<{ q?: string; deleted?: string }> }) {
   return (
     <Suspense fallback={<div className="space-y-6" aria-busy="true"><PageHeader title="Users" /><Skeleton className="h-72 rounded-2xl" /></div>}>
       <UserList {...props} />

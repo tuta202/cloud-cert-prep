@@ -138,7 +138,8 @@ function Breadcrumbs() {
     if (seg[2] === "new") crumbs.push({ label: "Users", href: "/admin/users" }, { label: "New user" });
     else if (seg[2]) crumbs.push({ label: "Users", href: "/admin/users" }, { label: "Access" });
     else crumbs.push({ label: "Users" });
-  } else if (seg[0] === "notes") crumbs.push({ label: "My notes" });
+  } else if (seg[0] === "account") crumbs.push({ label: "Account" });
+  else if (seg[0] === "notes") crumbs.push({ label: "My notes" });
   else if (seg[0] === "questions") crumbs.push({ label: "My notes", href: "/notes" }, { label: "Question" });
   // The exam session shows its own breadcrumb inside the runner's header row, to save a line.
   else if (seg[0] === "attempts" && seg[2] === "result") crumbs.push({ label: "Results" });
@@ -205,6 +206,7 @@ export function AppShell({ vendors, isAdmin, user, children }: Props) {
               </div>
               <div className="mt-4 border-t border-white/10 pt-3">
                 <p className="truncate px-3 pb-2 text-label text-sidebar-muted">{user.email || user.name}</p>
+                <NavItem href="/account" label="Account" active={pathname === "/account"} icon={<IconUsers className="size-5" />} variant="drawer" onNavigate={() => setDrawer(false)} />
                 <SignOut variant="drawer" />
               </div>
             </div>
@@ -236,7 +238,7 @@ export function AppShell({ vendors, isAdmin, user, children }: Props) {
               <div className="ml-auto flex items-center gap-2.5">
                 <ThemeMenu />
                 <span className="hidden max-w-48 truncate text-meta font-medium text-fg-muted sm:block">{user.name}</span>
-                <span className="flex size-10 items-center justify-center rounded-full bg-surface-2 text-meta font-semibold text-fg" aria-hidden>{initial}</span>
+                <Link href="/account" aria-label="Account" title="Account" className="flex size-10 items-center justify-center rounded-full bg-surface-2 text-meta font-semibold text-fg transition-colors hover:bg-border-subtle">{initial}</Link>
               </div>
             </header>
 

@@ -18,8 +18,8 @@ diện: dù ai gọi thẳng API Supabase bằng khoá công khai cũng không v
 
 | # | Điểm hay | Ở đâu |
 |---|---|---|
-| 1 | **Bảo mật dồn vào DB, không dựa vào UI.** RLS theo từng exam; cột `correct_answers` và `explanation` không ai đọc trực tiếp được, chỉ qua RPC; bộ test `npm run check:security` đóng vai kẻ tấn công thật (59 phép thử). | [security.md](security.md) |
-| 2 | **Cấp quyền theo từng exam, admin tạo tài khoản.** Không có đăng ký công khai; thu hồi quyền có hiệu lực ngay, kể cả với bài đang làm dở. | [security.md](security.md) |
+| 1 | **Bảo mật dồn vào DB, không dựa vào UI.** RLS theo từng exam; cột `correct_answers` và `explanation` không ai đọc trực tiếp được, chỉ qua RPC; bộ test `npm run check:security` đóng vai kẻ tấn công thật (64 phép thử). | [security.md](security.md) |
+| 2 | **Cấp quyền theo từng exam, admin quản lý tài khoản.** Không có đăng ký công khai; admin tạo / đặt lại mật khẩu / sửa email / xoá tài khoản (xoá kéo theo toàn bộ dữ liệu), mật khẩu tạm buộc đổi ở lần đăng nhập đầu, mọi thao tác ghi nhật ký; thu hồi quyền có hiệu lực ngay. | [security.md](security.md) |
 | 3 | **Ít request, ít truy vấn:** mỗi màn hình dùng 1 RPC gộp (dashboard, trang exam, trạng thái bài làm) thay vì hàng chục truy vấn nhỏ; danh mục exam được cache dùng chung cho mọi người. | [performance.md](performance.md) |
 | 4 | **Trang tải rất nhanh:** khung trang dựng sẵn (Partial Prerendering) trả về sau ~35 ms, phần riêng của người dùng stream vào sau; JWT ký ES256 nên kiểm tra cục bộ, không gọi mạng. | [performance.md](performance.md) |
 | 5 | **Màn làm bài bền vững:** tải trước cửa sổ câu hỏi quanh câu hiện tại, hàng đợi lưu đáp án có thử lại (retry, backoff), cảnh báo khi rời trang chưa lưu, ghi vị trí có throttle. | [architecture.md](architecture.md) |
@@ -39,7 +39,7 @@ diện: dù ai gọi thẳng API Supabase bằng khoá công khai cũng không v
 ## Số liệu nhanh (thời điểm viết)
 
 - 123 exam, 9 hãng; 29.925 câu hỏi trong DB, trong đó 29.153 câu dùng được (772 câu bị ẩn vì dữ liệu nguồn lỗi, lý do ở [operations.md](operations.md)).
-- 14 migration SQL; 24 unit test (Vitest) + phép thử bảo mật (`check:security`).
+- 15 migration SQL; 26 unit test (Vitest) + phép thử bảo mật (`check:security`).
 - Bản chạy thật: https://cloud-cert-prep.vercel.app (Vercel, vùng `hkg1`) + 1 dự án Supabase.
 
 ## Lưu ý cho người (hoặc AI) sửa code

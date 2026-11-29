@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authErrorMessage, confirmError, emailError, normalizeEmail, passwordError } from "../src/lib/auth-validation";
+import { authErrorMessage, confirmError, emailError, newPasswordError, normalizeEmail, passwordError } from "../src/lib/auth-validation";
 
 describe("email", () => {
   it("rejects empty and malformed addresses", () => {
@@ -58,5 +58,18 @@ describe("authErrorMessage", () => {
 
   it("never echoes unknown raw text", () => {
     expect(authErrorMessage({ message: "pg: something internal blew up" })).toBe("Something went wrong. Please try again.");
+  });
+});
+
+describe("changing a password", () => {
+  it("applies the new-account rules and refuses the same password", () => {
+    expect(newPasswordError("old-password", "short")).toMatch(/at least 8/);
+    expect(newPasswordError("old-password", "old-password")).toMatch(/different/);
+    expect(newPasswordError("old-password", "new-password-1")).toBeNull();
+  });
+
+  it("has wording for the errors the auth server returns", () => {
+    expect(authErrorMessage({ code: "same_password" })).toMatch(/different/);
+    expect(authErrorMessage({ code: "reauthentication_needed" })).toMatch(/sign in again/);
   });
 });
