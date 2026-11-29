@@ -715,9 +715,12 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                   <span className="hidden text-label tabular-nums text-fg-muted md:inline">≈ {clock(perQuestion)} per question left</span>
                 )}
                 {pace && (
-                  <Badge tone={pace === "ahead" ? "success" : pace === "behind" ? "warning" : "neutral"} className="hidden md:inline-flex">
-                    {pace === "ahead" ? "Ahead of pace" : pace === "behind" ? "Behind pace" : "On pace"}
-                  </Badge>
+                  // Wrapped: Badge sets its own display, so `hidden` on the Badge itself would not hide it on phones.
+                  <span className="hidden md:inline-flex">
+                    <Badge tone={pace === "ahead" ? "success" : pace === "behind" ? "warning" : "neutral"}>
+                      {pace === "ahead" ? "Ahead of pace" : pace === "behind" ? "Behind pace" : "On pace"}
+                    </Badge>
+                  </span>
                 )}
               </div>
               <div className="flex items-center gap-2 sm:gap-3">
@@ -728,8 +731,15 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                 >
                   {saveState === "saved" ? "Saved" : saveState === "saving" ? "Saving…" : "Not saved · retrying"}
                 </span>
-                <Button size="sm" onClick={() => setConfirmOpen(true)} disabled={submitting} className="sm:h-10 sm:px-4 sm:text-body">
-                  {submitting ? "Submitting…" : "Review & submit"}
+                <Button size="sm" onClick={() => setConfirmOpen(true)} disabled={submitting} aria-label="Review answers and submit the exam" className="sm:h-10 sm:px-4 sm:text-body">
+                  {submitting ? (
+                    "Submitting…"
+                  ) : (
+                    <>
+                      <span className="sm:hidden">Review</span>
+                      <span className="hidden sm:inline">Review &amp; submit</span>
+                    </>
+                  )}
                 </Button>
               </div>
             </div>
