@@ -103,7 +103,7 @@ export function QuestionPreview({
               >
                 <span
                   className={`flex size-7 shrink-0 items-center justify-center rounded-full text-meta font-semibold ${
-                    right ? "bg-success text-white" : "bg-surface-2 text-fg ring-1 ring-border"
+                    right ? "bg-success-solid text-white" : "bg-surface-2 text-fg ring-1 ring-border"
                   }`}
                 >
                   {l}

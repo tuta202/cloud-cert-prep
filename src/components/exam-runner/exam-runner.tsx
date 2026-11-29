@@ -6,15 +6,18 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Markdown } from "@/components/markdown";
 import { describeAnswers, groupAnswer, parseGroups, valueOfRow } from "@/lib/grouped";
+import { useTextScale } from "@/lib/reading-scale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconChevronRight, IconClock, IconFlag, IconGrid, IconX } from "@/components/ui/icons";
+import { IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconChevronRight, IconClock, IconFlag, IconGrid, IconStrike, IconX } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { QUESTION_COLUMNS, letter, type AnswerState, type Question, type Reveal } from "@/types/db";
 import { GRID_PAGE_SIZE, QuestionGrid } from "./question-grid";
 import { NoteEditor } from "./note-editor";
+import { Explanation } from "./explanation";
+import { TextSizeControl } from "./text-size-control";
 
 type Result = Reveal & { isCorrect: boolean };
 
@@ -29,8 +32,16 @@ type Props = {
   mode: "practice" | "timed";
   status: "in_progress" | "submitted" | "expired";
   deadlineAt: string | null;
+  startedAt: string | null;
   serverNow: string;
 };
+
+// Reading size: --exam-scale is set on the runner; these full class names must stay literal so Tailwind finds them.
+const FS_BASE = "[font-size:calc(1rem*var(--exam-scale,1))]";
+const FS_LG = "sm:[font-size:calc(1.125rem*var(--exam-scale,1))]";
+const FS_META = "[font-size:calc(0.875rem*var(--exam-scale,1))]";
+/** Minutes-left warnings (seconds). */
+const WARN_AT = [600, 300, 60];
 
 function clock(sec: number) {
   const h = Math.floor(sec / 3600),
@@ -64,7 +75,7 @@ function JumpList({ title, positions, onPick }: { title: string; positions: numb
   );
 }
 
-export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initialIndex, initialFlagged, mode, status, deadlineAt, serverNow }: Props) {
+export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initialIndex, initialFlagged, mode, status, deadlineAt, startedAt, serverNow }: Props) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const { toast } = useToast();
@@ -94,7 +105,20 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const [remaining, setRemaining] = useState<number | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const saveChain = useRef<Promise<unknown>>(Promise.resolve());
+  // Live-exam answers waiting to be saved (the latest pick per question). A failed save is retried: weak signal, offline.
+  const unsaved = useRef(new Map<string, string[]>());
+  const flushing = useRef<Promise<void> | null>(null);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryDelay = useRef(1500);
+  const flushRef = useRef<() => Promise<void>>(async () => {});
+  const [saveState, setSaveState] = useState<"saved" | "saving" | "retrying">("saved");
+  const announced = useRef<Set<number> | null>(null);
+  const { scale, canSmaller, canLarger, smaller, larger } = useTextScale();
+  // Options the person crossed out, per question (kept in this browser for the attempt).
+  const [struck, setStruck] = useState<Record<string, string[]>>({});
+  const strikeKey = `examStrike:${attemptId}`;
+  const scrollToResult = useRef(false);
+  const resultRef = useRef<HTMLElement>(null);
   const submitting_ = useRef(false);
 
   const qid = questionIds[index];
@@ -120,6 +144,18 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     return picked > 0 && need !== undefined && picked < need ? [i] : [];
   });
   const flaggedAt = questionIds.flatMap((id, i) => (flagged.has(id) ? [i] : []));
+  // Timed exam pace: time left per unanswered question, and whether the answered share keeps up with the time used.
+  const durationSec = deadlineAt && startedAt ? (Date.parse(deadlineAt) - Date.parse(startedAt)) / 1000 : null;
+  const leftToDo = Math.max(0, total - answeredCount);
+  const perQuestion = live && remaining !== null && leftToDo > 0 ? Math.floor(remaining / leftToDo) : null;
+  const pace: "ahead" | "on" | "behind" | null =
+    live && remaining !== null && durationSec
+      ? (() => {
+          const used = 1 - remaining / durationSec;
+          const done = answeredCount / total;
+          return done >= used + 0.03 ? "ahead" : done >= used - 0.07 ? "on" : "behind";
+        })()
+      : null;
   const noteReady = stateLoaded && (!noted.has(qid) || notes[qid] !== undefined);
 
   // Initial load: this attempt's answers plus its bookmarks and notes, in a single call.
@@ -142,11 +178,17 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       setNoted(new Set(st.notes.map((n) => (typeof n === "string" ? n : n.question_id))));
       setNotes(Object.fromEntries(st.notes.filter((n) => typeof n !== "string").map((n) => [n.question_id, n.content])));
       setStateLoaded(true);
+      try {
+        const raw = window.localStorage.getItem(strikeKey);
+        if (raw) setStruck(JSON.parse(raw) as Record<string, string[]>);
+      } catch {
+        /* storage unavailable or damaged: start without crossed-out options */
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [supabase, attemptId]);
+  }, [supabase, attemptId, strikeKey]);
 
   // Load the current question plus a window around it.
   useEffect(() => {
@@ -245,25 +287,96 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     [total],
   );
 
-  /** Save the live-exam answer immediately; saves are chained so they cannot arrive out of order. */
+  /** Send queued live-exam answers to the server one by one. Transient failures are retried with a growing delay. */
+  const flushUnsaved = useCallback((): Promise<void> => {
+    if (flushing.current) return flushing.current;
+    const run = async () => {
+      while (unsaved.current.size > 0) {
+        const [id, sel] = unsaved.current.entries().next().value as [string, string[]];
+        setSaveState("saving");
+        const { error } = await supabase.rpc("save_answer", { p_attempt_id: attemptId, p_question_id: id, p_selected: sel });
+        if (error) {
+          if (!error.code || /fetch|network|timeout|load failed/i.test(error.message)) {
+            setSaveState("retrying");
+            retryTimer.current = setTimeout(() => {
+              retryTimer.current = null;
+              void flushRef.current();
+            }, retryDelay.current);
+            retryDelay.current = Math.min(retryDelay.current * 2, 15000);
+            return;
+          }
+          unsaved.current.delete(id); // the server refused it (for example time is up): retrying cannot help
+          setError(`Could not save your answer: ${error.message}`);
+          continue;
+        }
+        retryDelay.current = 1500;
+        if (unsaved.current.get(id) === sel) unsaved.current.delete(id); // a newer pick stays queued
+      }
+      if (retryTimer.current) {
+        clearTimeout(retryTimer.current);
+        retryTimer.current = null;
+      }
+      setSaveState("saved");
+    };
+    const p = run().finally(() => {
+      flushing.current = null;
+      if (unsaved.current.size > 0 && !retryTimer.current) void flushRef.current();
+    });
+    flushing.current = p;
+    return p;
+  }, [supabase, attemptId]);
+  useEffect(() => {
+    flushRef.current = flushUnsaved;
+  });
+
+  /** Live exam: remember the pick at once and save it in the background. */
   function persist(selectedNow: string[]) {
     const id = qid;
     setAnswers((prev) => ({ ...prev, [id]: { selected: selectedNow, isCorrect: null } }));
-    saveChain.current = saveChain.current.then(async () => {
-      const { error } = await supabase.rpc("save_answer", {
-        p_attempt_id: attemptId,
-        p_question_id: id,
-        p_selected: selectedNow,
-      });
-      if (error) setError(`Could not save your answer: ${error.message}`);
-    });
+    unsaved.current.set(id, selectedNow);
+    void flushUnsaved();
   }
 
-  async function submit() {
+  // Timed exam: retry as soon as the connection or the tab is back, and warn before leaving with answers not saved.
+  useEffect(() => {
+    if (!live) return;
+    const retryNow = () => {
+      if (unsaved.current.size === 0) return;
+      if (retryTimer.current) {
+        clearTimeout(retryTimer.current);
+        retryTimer.current = null;
+      }
+      void flushRef.current();
+    };
+    const onVisible = () => document.visibilityState === "visible" && retryNow();
+    const guard = (e: BeforeUnloadEvent) => {
+      if (unsaved.current.size === 0) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("online", retryNow);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("beforeunload", guard);
+    return () => {
+      window.removeEventListener("online", retryNow);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("beforeunload", guard);
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+    };
+  }, [live]);
+
+  /** `force` is for the deadline: whatever could not be saved by then is lost either way. */
+  async function submit(force = false) {
     if (submitting_.current) return;
     submitting_.current = true;
     setSubmitting(true);
-    await saveChain.current;
+    await flushUnsaved();
+    if (!force && unsaved.current.size > 0) {
+      setError("Some answers are not saved yet. Check your connection, wait for “Saved”, then submit again.");
+      submitting_.current = false;
+      setSubmitting(false);
+      return;
+    }
     const { error } = await supabase.rpc("submit_attempt", { p_attempt_id: attemptId });
     if (error) {
       setError(error.message);
@@ -286,16 +399,26 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     const tick = () => {
       const r = Math.max(0, Math.ceil((deadline - (Date.now() + offset)) / 1000));
       setRemaining(r);
-      if (r === 0) void submitRef.current();
+      // Say it once when 10, 5 and 1 minutes are left (the toast area is a live region, so screen readers hear it).
+      if (announced.current === null) announced.current = new Set(WARN_AT.filter((t) => r <= t)); // already past on open: stay quiet
+      else
+        for (const t of WARN_AT) {
+          if (r <= t && r > 0 && !announced.current.has(t)) {
+            announced.current.add(t);
+            toast(t === 60 ? "1 minute left." : `${t / 60} minutes left.`, t === 60 ? "danger" : "info");
+          }
+        }
+      if (r === 0) void submitRef.current(true);
     };
     tick();
     const t = setInterval(tick, 1000);
     return () => clearInterval(t);
-  }, [live, deadlineAt, serverNow]);
+  }, [live, deadlineAt, serverNow, toast]);
 
   function toggle(i: number) {
     if (locked || !q || groups || i >= q.options.length) return;
     const l = letter(i);
+    if (struck[qid]?.includes(l)) toggleStrike(l);
     if (live) {
       const cur = answers[qid]?.selected ?? [];
       const next = required === 1 ? [l] : cur.includes(l) ? cur.filter((x) => x !== l) : cur.length >= required ? cur : [...cur, l];
@@ -318,6 +441,27 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     else setDrafts((prev) => ({ ...prev, [qid]: next }));
   }
 
+  // After "Check answer", bring the solution into view (the bottom bar covers the lower edge on phones).
+  useEffect(() => {
+    if (!result || !scrollToResult.current) return;
+    scrollToResult.current = false;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    resultRef.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }, [result]);
+
+  /** Cross an option out (or bring it back): a visual aid for working by elimination, never an answer. */
+  function toggleStrike(l: string) {
+    if (locked || !qid) return;
+    const cur = struck[qid] ?? [];
+    const next = { ...struck, [qid]: cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l] };
+    setStruck(next);
+    try {
+      window.localStorage.setItem(strikeKey, JSON.stringify(next));
+    } catch {
+      /* the crossing-out still works for this visit */
+    }
+  }
+
   /** Grade `picked` on the server and show the solution. An empty pick is the "I don't know" case: it counts as wrong. */
   async function grade(picked: string[]) {
     if (!q || locked || checking) return;
@@ -327,6 +471,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     setChecking(false);
     const r = data?.[0];
     if (error || !r) return setError(error?.message ?? "Could not check answer");
+    scrollToResult.current = true;
     setResults((prev) => ({ ...prev, [qid]: { isCorrect: r.is_correct, correct_answers: r.correct_answers, explanation: r.explanation } }));
     setAnswers((prev) => ({ ...prev, [qid]: { selected: picked, isCorrect: r.is_correct } }));
   }
@@ -426,8 +571,8 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     keyHandler.current = (e) => {
-      const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, select, [contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target;
+      if ((t instanceof Element && t.closest("input, textarea, select, [contenteditable]")) || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === "arrowright") go(index + 1);
       else if (k === "arrowleft") go(index - 1);
@@ -517,10 +662,10 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const toggleOff = "border-border bg-surface text-fg-muted hover:bg-surface-2 hover:text-fg";
 
   return (
-    <div className="pb-24 xl:pb-0">
+    <div className="pb-24 xl:pb-0" style={{ "--exam-scale": scale } as React.CSSProperties}>
       <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:gap-8">
         <div className="w-full max-w-3xl space-y-4 xl:max-w-none">
-          <div className="flex items-center justify-between gap-3 text-meta">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-meta">
             {reviewing ? (
               <Link href={`/attempts/${attemptId}/result`} className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg">
                 <IconArrowLeft className="size-4" />
@@ -534,6 +679,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
               </nav>
             )}
             <span className="flex shrink-0 items-center gap-3">
+              <TextSizeControl scale={scale} canSmaller={canSmaller} canLarger={canLarger} onSmaller={smaller} onLarger={larger} />
               <span className="text-fg-muted tabular-nums">
                 {live
                   ? `${answeredCount}/${total} answered${bookmarkCount ? ` · ${bookmarkCount} bookmarked` : ""}`
@@ -565,10 +711,27 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                 <span className="text-label tabular-nums text-fg-muted sm:hidden">
                   {answeredCount}/{total}
                 </span>
+                {perQuestion !== null && (
+                  <span className="hidden text-label tabular-nums text-fg-muted md:inline">≈ {clock(perQuestion)} per question left</span>
+                )}
+                {pace && (
+                  <Badge tone={pace === "ahead" ? "success" : pace === "behind" ? "warning" : "neutral"} className="hidden md:inline-flex">
+                    {pace === "ahead" ? "Ahead of pace" : pace === "behind" ? "Behind pace" : "On pace"}
+                  </Badge>
+                )}
               </div>
-              <Button size="sm" onClick={() => setConfirmOpen(true)} disabled={submitting} className="sm:h-10 sm:px-4 sm:text-body">
-                {submitting ? "Submitting…" : "Review & submit"}
-              </Button>
+              <div className="flex items-center gap-2 sm:gap-3">
+                <span
+                  role="status"
+                  className={`text-label ${saveState === "retrying" ? "font-medium text-danger-fg" : "text-fg-muted"}`}
+                  title={saveState === "retrying" ? "Your answers are kept on this page and will be saved as soon as the connection is back." : undefined}
+                >
+                  {saveState === "saved" ? "Saved" : saveState === "saving" ? "Saving…" : "Not saved · retrying"}
+                </span>
+                <Button size="sm" onClick={() => setConfirmOpen(true)} disabled={submitting} className="sm:h-10 sm:px-4 sm:text-body">
+                  {submitting ? "Submitting…" : "Review & submit"}
+                </Button>
+              </div>
             </div>
           )}
 
@@ -623,7 +786,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
               </div>
             ) : (
               <>
-                <Markdown className="prose-base leading-7 text-fg sm:prose-lg sm:leading-8">{q.question_text}</Markdown>
+                <Markdown className={`prose-base leading-relaxed text-fg ${FS_BASE} ${FS_LG}`}>{q.question_text}</Markdown>
                 {groups ? (
                   <div role="group" aria-label="Answer each row" className="mt-6 space-y-3">
                     {groups.map((g) => {
@@ -632,7 +795,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                       const showPrompt = g.prompt !== "" && !/^blank\d*$/i.test(g.prompt);
                       return (
                         <div key={g.id} role="radiogroup" aria-label={`Row ${g.id}`} className="rounded-lg border border-border p-3 sm:p-4">
-                          {showPrompt && <Markdown className="prose-p:my-0 prose-p:leading-7">{g.prompt}</Markdown>}
+                          {showPrompt && <Markdown className={`prose-p:my-0 prose-p:leading-relaxed ${FS_BASE}`}>{g.prompt}</Markdown>}
                           <div className={`flex flex-wrap gap-2 ${showPrompt ? "mt-3" : ""}`}>
                             {g.choices.map((c) => {
                               const on = picked === c;
@@ -654,7 +817,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                                   aria-checked={on}
                                   disabled={locked}
                                   onClick={() => pickRow(g.id, c)}
-                                  className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-1.5 text-meta font-medium transition-colors duration-150 ${style}`}
+                                  className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-1.5 font-medium transition-colors duration-150 ${FS_META} ${style}`}
                                 >
                                   {c}
                                   {isRight && <IconCheck className="size-4 shrink-0" />}
@@ -673,6 +836,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                     const l = letter(i);
                     const on = selected.includes(l);
                     const isRight = result?.correct_answers.includes(l);
+                    const crossed = !locked && (struck[qid]?.includes(l) ?? false);
                     const style = locked
                       ? isRight
                         ? "border-success bg-success-subtle ring-1 ring-success"
@@ -681,29 +845,46 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                           : "border-border opacity-70"
                       : on
                         ? "border-brand bg-brand-subtle ring-1 ring-brand"
-                        : "border-border hover:border-fg-subtle hover:bg-surface-2";
+                        : crossed
+                          ? "border-dashed border-border opacity-60 hover:opacity-100"
+                          : "border-border hover:border-fg-subtle hover:bg-surface-2";
                     return (
-                      <button
-                        key={l}
-                        type="button"
-                        onClick={() => toggle(i)}
-                        aria-pressed={on}
-                        disabled={locked}
-                        className={`flex min-h-12 w-full items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors duration-150 sm:gap-3 sm:p-3.5 ${style}`}
-                      >
-                        <span
-                          className={`flex size-6 shrink-0 items-center justify-center text-label font-semibold sm:size-7 sm:text-meta ${required > 1 ? "rounded-md" : "rounded-full"} ${
-                            locked && isRight ? "bg-success text-white" : locked && on ? "bg-danger text-white" : on ? "bg-brand text-on-brand" : "bg-surface-2 text-fg ring-1 ring-border"
-                          }`}
+                      <div key={l} className="relative">
+                        <button
+                          type="button"
+                          onClick={() => toggle(i)}
+                          aria-pressed={on}
+                          disabled={locked}
+                          className={`flex min-h-12 w-full items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors duration-150 sm:gap-3 sm:p-3.5 ${locked ? "" : "pr-9 sm:pr-14"} ${style}`}
                         >
-                          {l}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <Markdown className="prose-p:my-0 prose-p:leading-6 sm:prose-p:leading-7">{opt}</Markdown>
-                        </span>
-                        {locked && isRight && <IconCheck className="mt-1 size-5 shrink-0 text-success-fg" />}
-                        {locked && on && !isRight && <IconX className="mt-1 size-5 shrink-0 text-danger-fg" />}
-                      </button>
+                          <span
+                            className={`flex size-6 shrink-0 items-center justify-center text-label font-semibold sm:size-7 sm:text-meta ${required > 1 ? "rounded-md" : "rounded-full"} ${
+                              locked && isRight ? "bg-success-solid text-white" : locked && on ? "bg-danger-solid text-white" : on ? "bg-brand text-on-brand" : "bg-surface-2 text-fg ring-1 ring-border"
+                            }`}
+                          >
+                            {l}
+                          </span>
+                          <span className={`min-w-0 flex-1 ${crossed ? "line-through decoration-fg-muted" : ""}`}>
+                            <Markdown zoom={false} className={`prose-p:my-0 prose-p:leading-normal sm:prose-p:leading-relaxed ${FS_BASE}`}>{opt}</Markdown>
+                          </span>
+                          {locked && isRight && <IconCheck className="mt-1 size-5 shrink-0 text-success-fg" />}
+                          {locked && on && !isRight && <IconX className="mt-1 size-5 shrink-0 text-danger-fg" />}
+                        </button>
+                        {!locked && (
+                          <button
+                            type="button"
+                            onClick={() => toggleStrike(l)}
+                            aria-pressed={crossed}
+                            aria-label={`Cross out option ${l}`}
+                            title={crossed ? "Bring this option back" : "Cross out this option"}
+                            className={`absolute right-1 top-1.5 flex size-7 items-center justify-center rounded-md transition-colors sm:right-2 sm:top-2 sm:size-8 ${
+                              crossed ? "bg-surface-2 text-fg" : "text-fg-subtle hover:bg-surface-2 hover:text-fg"
+                            }`}
+                          >
+                            <IconStrike className="size-4" />
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -733,7 +914,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
             <div className="mt-7 hidden border-t border-border-subtle pt-5 xl:block">{actionBar}</div>
 
             {result && (
-              <section aria-live="polite" className="mt-6 space-y-3 rounded-lg border border-border bg-surface-2 p-4 sm:p-5">
+              <section ref={resultRef} aria-live="polite" className="mt-6 scroll-mb-24 space-y-3 rounded-lg border border-border bg-surface-2 p-4 sm:p-5">
                 <p className={`flex items-center gap-2 text-card font-semibold ${result.isCorrect ? "text-success-fg" : "text-danger-fg"}`}>
                   {result.isCorrect ? <IconCheck className="size-5" /> : <IconX className="size-5" />}
                   {result.isCorrect
@@ -742,7 +923,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                       ? `Not answered. Correct answer: ${groups ? describeAnswers(result.correct_answers) : result.correct_answers.join(", ")}`
                       : `Incorrect. Correct answer: ${groups ? describeAnswers(result.correct_answers) : result.correct_answers.join(", ")}`}
                 </p>
-                {result.explanation && <Markdown className="prose-base">{result.explanation}</Markdown>}
+                {result.explanation && <Explanation key={qid} className={`prose-base ${FS_BASE}`}>{result.explanation}</Explanation>}
               </section>
             )}
           </article>

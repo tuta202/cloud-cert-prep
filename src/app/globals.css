@@ -48,11 +48,15 @@
   --warning-fg: #b45309;
   --warning-subtle: #fffbeb;
   --danger: #dc2626;
-  --danger-fg: #dc2626;
+  --danger-fg: #b91c1c; /* 4.5:1 or better on white and on the grey tiles */
   --danger-subtle: #fef2f2;
   --info: #2563eb;
   --info-fg: #2563eb;
   --info-subtle: #eff6ff;
+
+  /* solid fills that carry white text (correct / wrong badges, danger button): 4.5:1 or better, same in both themes */
+  --success-solid: #15803d;
+  --danger-solid: #dc2626;
 
   --overlay: rgb(15 23 42 / 0.45);
   color-scheme: light;
@@ -131,6 +135,8 @@
   --color-tint-blue: var(--tint-blue);
   --color-tint-pink: var(--tint-pink);
   --color-tint-purple: var(--tint-purple);
+  --color-success-solid: var(--success-solid);
+  --color-danger-solid: var(--danger-solid);
   --color-success: var(--success);
   --color-success-fg: var(--success-fg);
   --color-success-subtle: var(--success-subtle);

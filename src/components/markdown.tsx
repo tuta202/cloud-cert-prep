@@ -1,8 +1,10 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/cn";
+import { ZoomImage } from "@/components/zoom-image";
 
-export function Markdown({ children, className = "" }: { children: string; className?: string }) {
+/** `zoom={false}` for places inside a button (an option), where a second button is not allowed. */
+export function Markdown({ children, className = "", zoom = true }: { children: string; className?: string; zoom?: boolean }) {
   return (
     <div
       className={cn(
@@ -16,8 +18,13 @@ export function Markdown({ children, className = "" }: { children: string; class
         remarkPlugins={[remarkGfm]}
         components={{
           a: (props) => <a {...props} target="_blank" rel="noopener noreferrer" />,
-          // eslint-disable-next-line @next/next/no-img-element
-          img: ({ src, alt }) => <img src={typeof src === "string" ? src : undefined} alt={alt ?? ""} loading="lazy" className="h-auto max-w-full rounded-lg border border-border" />,
+          img: ({ src, alt }) =>
+            typeof src !== "string" ? null : zoom ? (
+              <ZoomImage src={src} alt={alt ?? ""} />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={src} alt={alt ?? ""} loading="lazy" className="h-auto max-w-full rounded-lg border border-border" />
+            ),
         }}
       >
         {children}

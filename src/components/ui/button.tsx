@@ -11,7 +11,7 @@ const variants: Record<Variant, string> = {
   primary: "bg-brand text-on-brand hover:bg-brand-hover active:bg-brand-hover",
   secondary: "border border-border bg-surface text-fg hover:bg-surface-2 active:bg-surface-2",
   ghost: "text-fg-muted hover:bg-surface-2 hover:text-fg active:bg-surface-2",
-  danger: "bg-danger text-white hover:opacity-90 active:opacity-90",
+  danger: "bg-danger-solid text-white hover:opacity-90 active:opacity-90",
 };
 
 const sizes: Record<Size, string> = {
