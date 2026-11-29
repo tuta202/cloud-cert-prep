@@ -95,7 +95,7 @@ src/
     auth-validation.ts         kiểm tra form đăng nhập + việc thông báo lỗi Auth
     theme*.ts, reading-scale.ts   giao diện Sáng/Tối, cỡ chữ (localStorage)
 scripts/                       import dữ liệu, logo, kiểm thử bảo mật
-supabase/migrations/           15 file SQL, áp dụng theo thứ tự tên
+supabase/migrations/           16 file SQL, áp dụng theo thứ tự tên
 tests/                         Vitest: validate import, câu nhóm, validate form
 ```
 

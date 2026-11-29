@@ -134,7 +134,12 @@ async function Sessions() {
       title: a.exam_title,
       sub: `${a.mode === "practice" ? "Practice" : "Timed exam"} · question ${a.current_index + 1} of ${a.total}`,
       date: a.started_at,
-      result: <span className="text-meta text-fg-muted tabular-nums">{Math.round(((a.current_index + 1) / Math.max(1, a.total)) * 100)}% done</span>,
+      // Progress = questions answered, not where you are: jumping to question 40 must not read as 80% done.
+      result: (
+        <span className="text-meta text-fg-muted tabular-nums" title={`${a.answered} of ${a.total} questions answered`}>
+          {a.answered}/{a.total} answered
+        </span>
+      ),
     })),
   ];
 
@@ -148,12 +153,12 @@ async function Sessions() {
         </div>
       ) : (
         <>
-          <div className="mt-4 hidden grid-cols-[minmax(0,2fr)_7rem_5rem_6.5rem] gap-3 px-4 text-label font-medium text-fg-muted sm:grid">
+          <div className="mt-4 hidden grid-cols-[minmax(0,2fr)_7rem_8rem_6.5rem] gap-3 px-4 text-label font-medium text-fg-muted sm:grid">
             <span>Session</span><span>Date</span><span>Progress</span><span className="sr-only">Action</span>
           </div>
           <ul className="mt-2 space-y-2">
             {rows.map((r) => (
-              <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-surface-2 p-3 sm:grid-cols-[minmax(0,2fr)_7rem_5rem_6.5rem] sm:px-4">
+              <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-surface-2 p-3 sm:grid-cols-[minmax(0,2fr)_7rem_8rem_6.5rem] sm:px-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl text-fg", r.kind === "practice" ? "bg-tint-blue" : "bg-tint-yellow")} aria-hidden>
                     {r.kind === "practice" ? <IconPlay className="size-4" /> : <IconClock className="size-4" />}
