@@ -111,7 +111,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
           <CardTitle className="text-section">Practice</CardTitle>
           <p className="mt-1 text-meta text-fg-muted">No timer. Check each answer, read the explanation and keep personal notes. You get a summary at the end.</p>
           {open && (
-            <Link href={`/attempts/${open.id}`} className={buttonClass({ className: "mt-5 w-full" })}>
+            <Link href={`/attempts/${open.id}`} className={buttonClass({ size: "lg", className: "mt-5 w-full" })}>
               Continue · question {open.current_index + 1} of {open.total}{openScope ? ` (${openScope})` : ""}
             </Link>
           )}
@@ -130,7 +130,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
                 Start new session
               </ConfirmSubmit>
             ) : (
-              <button className={buttonClass({ className: "w-full" })}>Start practice</button>
+              <button className={buttonClass({ size: "lg", className: "w-full" })}>Start practice</button>
             )}
           </form>
         </Card>
@@ -144,7 +144,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
                 You have an exam in progress ({openTimed.total} question{openTimed.total === 1 ? "" : "s"}). Its clock is still running.
               </p>
               <div className="flex items-center justify-between gap-3">
-                <Link href={`/attempts/${openTimed.id}`} className={buttonClass({ size: "sm" })}>
+                <Link href={`/attempts/${openTimed.id}`} className={buttonClass({ size: "lg" })}>
                   Resume exam
                   <IconArrowRight className="size-4" />
                 </Link>

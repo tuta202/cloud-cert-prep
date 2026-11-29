@@ -40,7 +40,7 @@ export function AccessForm({ userId, exams, initial, action }: { userId: string;
         <p className="text-meta text-fg-muted tabular-nums" aria-live="polite">{selected.size} of {exams.length} exams selected</p>
         <div className="ml-auto flex gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={() => set(exams.map((e) => e.id), false)}>Clear all</Button>
-          <Button size="sm" disabled={!changed}>Save access</Button>
+          <Button size="md" disabled={!changed}>Save access</Button>
         </div>
       </div>
 

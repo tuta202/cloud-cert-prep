@@ -35,7 +35,7 @@ async function Hero() {
       description={first ? `Welcome back, ${first}. Here is how your preparation is going.` : "Here is how your preparation is going."}
       actions={
         href && (
-          <Link href={href} className={buttonClass({ size: "md" })}>
+          <Link href={href} className={buttonClass({ size: "lg" })}>
             {open ? "Continue learning" : "Start learning"}
             <IconArrowUpRight className="size-4" />
           </Link>

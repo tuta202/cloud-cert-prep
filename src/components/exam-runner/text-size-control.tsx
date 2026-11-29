@@ -7,9 +7,9 @@ export function TextSizeControl({
   scale, canSmaller, canLarger, onSmaller, onLarger, className,
 }: { scale: number; canSmaller: boolean; canLarger: boolean; onSmaller: () => void; onLarger: () => void; className?: string }) {
   const btn =
-    "flex size-8 items-center justify-center rounded-md font-semibold text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-35";
+    "flex h-full w-8 items-center justify-center font-semibold text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-35";
   return (
-    <div role="group" aria-label="Text size" className={cn("flex items-center rounded-lg border border-border bg-surface", className)}>
+    <div role="group" aria-label="Text size" className={cn("flex h-8 items-stretch overflow-hidden rounded-lg border border-border bg-surface", className)}>
       <button type="button" onClick={onSmaller} disabled={!canSmaller} aria-label="Smaller text" className={cn(btn, "text-label")}>
         A<span aria-hidden>−</span>
       </button>

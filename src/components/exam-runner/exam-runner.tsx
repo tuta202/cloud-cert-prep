@@ -65,7 +65,7 @@ function JumpList({ title, positions, onPick }: { title: string; positions: numb
             type="button"
             onClick={() => onPick(i)}
             aria-label={`Go to question ${i + 1}`}
-            className="h-9 min-w-9 rounded-lg border border-border bg-surface px-2 text-meta font-medium tabular-nums transition-colors hover:border-fg-subtle hover:bg-surface-2"
+            className="h-10 min-w-10 rounded-lg border border-border bg-surface px-2 text-meta font-medium tabular-nums transition-colors hover:border-fg-subtle hover:bg-surface-2"
           >
             {i + 1}
           </button>
@@ -657,7 +657,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     />
   );
 
-  const toggleBtn = "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-meta font-medium transition-colors duration-150";
+  const toggleBtn = "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-meta font-medium transition-colors duration-150";
   const toggleOn = "border-warning/50 bg-warning-subtle text-warning-fg";
   const toggleOff = "border-border bg-surface text-fg-muted hover:bg-surface-2 hover:text-fg";
 
@@ -865,7 +865,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                           onClick={() => toggle(i)}
                           aria-pressed={on}
                           disabled={locked}
-                          className={`flex min-h-12 w-full items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors duration-150 sm:gap-3 sm:p-3.5 ${locked ? "" : "pr-9 sm:pr-14"} ${style}`}
+                          className={`flex min-h-12 w-full items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors duration-150 sm:gap-3 sm:p-3.5 ${locked ? "" : "pr-11 sm:pr-14"} ${style}`}
                         >
                           <span
                             className={`flex size-6 shrink-0 items-center justify-center text-label font-semibold sm:size-7 sm:text-meta ${required > 1 ? "rounded-md" : "rounded-full"} ${
@@ -887,7 +887,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                             aria-pressed={crossed}
                             aria-label={`Cross out option ${l}`}
                             title={crossed ? "Bring this option back" : "Cross out this option"}
-                            className={`absolute right-1 top-1.5 flex size-7 items-center justify-center rounded-md transition-colors sm:right-2 sm:top-2 sm:size-8 ${
+                            className={`absolute right-1.5 top-1.5 flex size-8 items-center justify-center rounded-md transition-colors sm:right-2 sm:top-2 ${
                               crossed ? "bg-surface-2 text-fg" : "text-fg-subtle hover:bg-surface-2 hover:text-fg"
                             }`}
                           >

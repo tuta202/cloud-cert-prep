@@ -76,9 +76,9 @@ export function QuestionGrid({ questionIds, index, page, answers, bookmarks, fla
           inputMode="numeric"
           placeholder={`Go to question (1–${total})`}
           aria-label="Go to question number"
-          className="h-9 min-w-0 flex-1 text-meta"
+          className="min-w-0 flex-1 text-meta"
         />
-        <Button variant="secondary" size="sm" className="h-9">
+        <Button variant="secondary" size="md">
           Go
         </Button>
       </form>
