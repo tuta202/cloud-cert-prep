@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "import:questions": "tsx --env-file=.env.local scripts/import-questions.ts",
+    "check:security": "node scripts/security-check.mjs",
     "test": "vitest run"
   },
   "dependencies": {

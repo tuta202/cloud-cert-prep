@@ -53,7 +53,12 @@ the SQL that sets all the links. Upload new files from the Storage page of the d
 ```bash
 npm test                            # Vitest: import validation + shipped question banks
 npm run lint && npx tsc --noEmit
+npm run check:security              # attacks the LOCAL API as outsiders; needs `supabase start`
 ```
+
+`check:security` signs up throwaway accounts (deleted afterwards) and tries to read questions and answers of
+exams they were not granted, to grant themselves access, and to tamper with attempts, using only the public key.
+Run it after every change to a migration (RLS, grants, functions). It refuses to run against anything but localhost.
 
 ## Deploy (Vercel + Supabase cloud)
 1. Create the Supabase project, run `supabase link --project-ref <ref>` then `supabase db push`.
