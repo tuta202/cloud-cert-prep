@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { EmailAuthForm } from "@/components/email-auth-form";
 import { Card } from "@/components/ui/card";
+import { ThemeMenu } from "@/components/theme-menu";
 
 async function AuthError({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const { error } = await searchParams;
@@ -17,6 +18,7 @@ const FEATURES = ["Untimed practice with explanations", "Timed mock exams with r
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+      <ThemeMenu className="absolute right-3 top-3" />
       <div className="w-full max-w-sm space-y-6">
         <div className="space-y-4 text-center">
           <span className="mx-auto flex size-10 items-center justify-center rounded-xl bg-brand text-card font-bold text-on-brand" aria-hidden>

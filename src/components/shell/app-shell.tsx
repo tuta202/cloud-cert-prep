@@ -7,6 +7,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { ToastProvider } from "@/components/ui/toast";
 import { IconCap, IconChevronRight, IconClose, IconDashboard, IconMenu, IconNote, IconSearch, IconSignOut, IconUsers } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
+import { ThemeMenu } from "@/components/theme-menu";
 import { providerLabel, type Vendor } from "@/lib/providers";
 
 type User = { name: string; email: string };
@@ -232,6 +233,7 @@ export function AppShell({ vendors, isAdmin, user, children }: Props) {
                 />
               </form>
               <div className="ml-auto flex items-center gap-2.5">
+                <ThemeMenu />
                 <span className="hidden max-w-48 truncate text-meta font-medium text-fg-muted sm:block">{user.name}</span>
                 <span className="flex size-10 items-center justify-center rounded-full bg-surface-2 text-meta font-semibold text-fg" aria-hidden>{initial}</span>
               </div>

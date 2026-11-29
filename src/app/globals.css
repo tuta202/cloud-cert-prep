@@ -62,8 +62,10 @@
   color-scheme: light;
 }
 
+/* Dark palette. It applies when the person chose Dark (data-theme="dark" on <html>, set by the theme menu) and, when they
+   did not choose Light, whenever the device prefers dark. The two blocks below must stay identical. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --canvas: #070a12;
     --surface: #0f1420;
     --surface-2: #171d2b;
@@ -108,6 +110,52 @@
     --overlay: rgb(0 0 0 / 0.6);
     color-scheme: dark;
   }
+}
+
+:root[data-theme="dark"] {
+  --canvas: #070a12;
+  --surface: #0f1420;
+  --surface-2: #171d2b;
+
+  --fg: #f1f5f9;
+  --fg-muted: #b4bfd0;
+  --fg-subtle: #8b98ad;
+
+  --border: #232b3b;
+  --border-subtle: #1a2130;
+
+  --brand: #f1f5f9;
+  --brand-hover: #ffffff;
+  --brand-subtle: #1b2233;
+  --brand-fg: #f1f5f9;
+  --on-brand: #0f172a;
+
+  --accent: #60a5fa;
+
+  --sidebar: #0a0e18;
+  --sidebar-hover: #161c2b;
+
+  --tint-yellow: #3a3216;
+  --tint-green: #1c3320;
+  --tint-blue: #1a2b46;
+  --tint-pink: #3d1f2b;
+  --tint-purple: #2b2446;
+
+  --success: #22c55e;
+  --success-fg: #4ade80;
+  --success-subtle: #052e16;
+  --warning: #f59e0b;
+  --warning-fg: #fbbf24;
+  --warning-subtle: #2a1a05;
+  --danger: #ef4444;
+  --danger-fg: #f87171;
+  --danger-subtle: #2a0a0a;
+  --info: #3b82f6;
+  --info-fg: #60a5fa;
+  --info-subtle: #0b1b3a;
+
+  --overlay: rgb(0 0 0 / 0.6);
+  color-scheme: dark;
 }
 
 @theme inline {
