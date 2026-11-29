@@ -55,6 +55,7 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "ai-500": e("microsoft", "AI-500", "Microsoft AI-500"),
   "ai-901": e("microsoft", "AI-901", "Microsoft AI-901"),
   "az-802": e("microsoft", "AZ-802", "Microsoft AZ-802"),
+  "az-900": e("microsoft", "AZ-900", "Microsoft Azure Fundamentals (AZ-900)"),
   "dp-750": e("microsoft", "DP-750", "Microsoft DP-750"),
   "gh-600": e("microsoft", "GH-600", "Microsoft GH-600"),
   "ms-700": e("microsoft", "MS-700", "Managing Microsoft Teams (MS-700)"),
