@@ -4,6 +4,7 @@ export type Exam = {
   provider: string;
   title: string;
   question_count: number;
+  logo_url: string | null;
   default_duration_min: number;
   default_question_total: number;
   pass_percent: number;

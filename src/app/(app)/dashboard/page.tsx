@@ -6,7 +6,7 @@ import { getDashboard } from "@/lib/dashboard";
 import { getExams } from "@/lib/exams";
 import { allowedExams, getMyAccess } from "@/lib/access";
 import { providerLabel, providerRank } from "@/lib/providers";
-import { ExamGrid } from "@/components/exam-card";
+import { EXAM_GRID, ExamGrid } from "@/components/exam-card";
 import { ActivityChart } from "@/components/ui/activity-chart";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -179,8 +179,8 @@ async function Sessions() {
 
 function CardsSkeleton() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Loading exams">
-      {[0, 1, 2].map((i) => <Skeleton key={i} className="h-52 rounded-2xl" />)}
+    <div className={EXAM_GRID} aria-busy="true" aria-label="Loading exams">
+      {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-48 rounded-2xl" />)}
     </div>
   );
 }

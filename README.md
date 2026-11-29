@@ -43,6 +43,12 @@ insert into public.admins (user_id) select id from auth.users where email = 'you
 ```
 The rule is enforced in the database (RLS on `questions`, checks inside the attempt/answer functions), not just hidden in the UI.
 
+## Exam logos
+Logos are files in the public Storage bucket `exam-logos`; each exam row keeps its link in `exams.logo_url`.
+`scripts/lib/logos.ts` says which file belongs to which exam (AWS: one badge per certification, Microsoft: one badge
+per level, every other exam: its vendor's logo). `npx tsx scripts/logo-sql.ts https://<project-ref>.supabase.co` prints
+the SQL that sets all the links. Upload new files from the Storage page of the dashboard.
+
 ## Tests
 ```bash
 npm test                            # Vitest: import validation + shipped question banks

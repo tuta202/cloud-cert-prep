@@ -17,7 +17,7 @@ export async function getExams(): Promise<Exam[]> {
   });
   const { data, error } = await db
     .from("exams")
-    .select("id, code, provider, title, question_count, default_duration_min, default_question_total, pass_percent")
+    .select("id, code, provider, title, question_count, logo_url, default_duration_min, default_question_total, pass_percent")
     .order("provider")
     .order("title");
   if (error) throw new Error(`Could not load exams: ${error.message}`);
