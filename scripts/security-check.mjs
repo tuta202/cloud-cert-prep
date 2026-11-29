@@ -5,7 +5,7 @@
 // Every attempt to read questions/answers of an exam the user was not granted, to escalate, or to tamper with an
 // attempt must fail. Run it after any change to a migration (RLS, grants, functions).
 //
-// Test accounts are created in the local database and deleted at the end. It refuses to run against anything
+// Test accounts are created in the local database (Admin API) and deleted at the end. It refuses to run against anything
 // but localhost, so it can never create accounts on the cloud project.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -48,10 +48,18 @@ function check(name, ok, detail) {
 const PATCH = { Prefer: "return=representation" };
 const NIL = "00000000-0000-0000-0000-000000000000";
 
+// Self sign-up is switched off, so test accounts are created the way an admin's server does it: through the Admin API
+// with the local service key (never printed, and the script refuses to run against anything but localhost).
+const SERVICE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
 async function signUp(prefix) {
-  const r = await call("POST", "/auth/v1/signup", { body: { email: `${prefix}-${Date.now()}@example.test`, password: "Test-pass-12345" } });
-  if (!r.json.access_token) throw new Error(`sign-up failed: ${short(r)}`);
-  return { token: r.json.access_token, uid: r.json.user.id };
+  if (!SERVICE_KEY) throw new Error("SUPABASE_SERVICE_ROLE_KEY (local) is needed in .env.local to create test accounts.");
+  const email = `${prefix}-${Date.now()}@example.test`;
+  const password = "Test-pass-12345";
+  const made = await call("POST", "/auth/v1/admin/users", { token: SERVICE_KEY, body: { email, password, email_confirm: true } });
+  if (!made.json.id) throw new Error(`could not create test account: ${short(made)}`);
+  const login = await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } });
+  if (!login.json.access_token) throw new Error(`test account could not sign in: ${short(login)}`);
+  return { token: login.json.access_token, uid: made.json.id };
 }
 
 const created = [];
@@ -73,6 +81,9 @@ try {
     r = await call("POST", `/rest/v1/rpc/${fn}`, { body });
     check(`rpc ${fn}: refused`, denied(r), r);
   }
+
+  r = await call("POST", "/auth/v1/signup", { body: { email: `selfsignup-${Date.now()}@example.test`, password: "Test-pass-12345" } });
+  check("self sign-up is refused (accounts are created by an admin)", r.status >= 400 && r.json?.error_code === "signup_disabled", r);
 
   // ---------------------------------------------------------------- account without access
   const A = await signUp("nobody");

@@ -18,7 +18,7 @@ diện: dù ai gọi thẳng API Supabase bằng khoá công khai cũng không v
 
 | # | Điểm hay | Ở đâu |
 |---|---|---|
-| 1 | **Bảo mật dồn vào DB, không dựa vào UI.** RLS theo từng exam; cột `correct_answers` và `explanation` không ai đọc trực tiếp được, chỉ qua RPC; bộ test `npm run check:security` đóng vai kẻ tấn công thật (số phép thử: xem kết quả khi chạy). | [security.md](security.md) |
+| 1 | **Bảo mật dồn vào DB, không dựa vào UI.** RLS theo từng exam; cột `correct_answers` và `explanation` không ai đọc trực tiếp được, chỉ qua RPC; bộ test `npm run check:security` đóng vai kẻ tấn công thật (59 phép thử). | [security.md](security.md) |
 | 2 | **Cấp quyền theo từng exam, admin tạo tài khoản.** Không có đăng ký công khai; thu hồi quyền có hiệu lực ngay, kể cả với bài đang làm dở. | [security.md](security.md) |
 | 3 | **Ít request, ít truy vấn:** mỗi màn hình dùng 1 RPC gộp (dashboard, trang exam, trạng thái bài làm) thay vì hàng chục truy vấn nhỏ; danh mục exam được cache dùng chung cho mọi người. | [performance.md](performance.md) |
 | 4 | **Trang tải rất nhanh:** khung trang dựng sẵn (Partial Prerendering) trả về sau ~35 ms, phần riêng của người dùng stream vào sau; JWT ký ES256 nên kiểm tra cục bộ, không gọi mạng. | [performance.md](performance.md) |

@@ -86,8 +86,8 @@ Kết luận của lần đánh giá ngày 2026-11-29: chưa tìm ra cách nào 
 
 ### 4.1 Test tấn công tự động: `npm run check:security`
 
-`scripts/security-check.mjs` chạy trên **Supabase local** (từ chối chạy nếu URL không phải localhost). Nó tạo tài khoản tạm, đóng vai: chưa đăng nhập; tài khoản không quyền;
-tài khoản có exam X muốn exam Y; rồi bị thu hồi quyền. Gồm nhiều phép thử, ví dụ: đọc `questions` / `correct_answers` / `explanation` trực tiếp, nhúng qua `exams` và qua ghi chú, GraphQL,
+`scripts/security-check.mjs` chạy trên **Supabase local** (từ chối chạy nếu URL không phải localhost). Nó tạo tài khoản tạm bằng Admin API (khoá service local, vì đăng ký công khai đã tắt), đóng vai: chưa đăng nhập; tài khoản không quyền;
+tài khoản có exam X muốn exam Y; rồi bị thu hồi quyền. Gồm 59 phép thử (kể cả kiểm tra đăng ký công khai bị từ chối), ví dụ: đọc `questions` / `correct_answers` / `explanation` trực tiếp, nhúng qua `exams` và qua ghi chú, GraphQL,
 gọi từng RPC, tự chèn `exam_access` / `admins`, PATCH `attempts`, đánh lừa bằng ghi chú/bookmark, token giả `service_role`, thu hồi quyền rồi gọi lại. **Chạy lại sau mỗi lần sửa migration.**
 
 ### 4.2 So khớp cấu hình cloud với local (phát hiện lệch)

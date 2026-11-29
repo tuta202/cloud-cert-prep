@@ -1,0 +1,120 @@
+# Vận hành: cài đặt, deploy, dữ liệu, kiểm thử, bẫy đã biết
+
+## 1. Biến môi trường
+
+| Biến | Dùng ở | Ghi chú |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | trình duyệt + server + script | URL dự án Supabase (local: `http://127.0.0.1:54321`) |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | trình duyệt + server | Khoá công khai (`sb_publishable_…` hoặc anon). An toàn khi lộ: mọi quyền do RLS/RPC giữ. |
+| `SUPABASE_SERVICE_ROLE_KEY` | **chỉ server** (action tạo tài khoản) + script import/test | **Bí mật**, bỏ qua mọi RLS. Vercel: **không** đặt tiền tố `NEXT_PUBLIC_`. Không commit, không dán vào chat. |
+
+`.env.local` bị git ignore; mẫu ở `.env.example`. `next.config.ts` đọc `NEXT_PUBLIC_SUPABASE_URL` để cho phép tối ưu ảnh logo từ đúng host.
+
+## 2. Chạy ở máy cá nhân
+
+Cần Docker.
+
+```bash
+npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,realtime,storage-api,postgres-meta,supavisor
+npx supabase status -o env        # chép API_URL, PUBLISHABLE/ANON key, SERVICE_ROLE key vào .env.local
+npm run import:questions -- ../data   # nạp đề (xem mục 4)
+npm run dev                        # http://localhost:3000
+```
+
+- Migration trong `supabase/migrations/` tự áp khi `supabase start`. Cấu hình ở `supabase/config.jsonc`; **sửa file này cần khởi động lại stack** (`npx supabase stop` rồi `start`).
+  `supabase stop` giữ nguyên dữ liệu (có backup), **không** dùng `--no-backup` nếu không muốn mất.
+- Local **không có Storage service** (đã loại khi `start`) nên ảnh logo trỏ về bucket cloud; `next.config.ts` cho phép `**.supabase.co` khi không ở production.
+- Đăng ký công khai đã tắt cả local. Tạo tài khoản đầu tiên bằng Admin API (khoá service local) rồi đặt admin, xem mục 5.
+
+## 3. Deploy: Vercel + Supabase cloud
+
+**Thứ tự an toàn khi có thay đổi DB:**
+
+1. Migration **cộng thêm** (bảng/cột/hàm mới, code cũ vẫn chạy) → áp lên cloud **trước**, rồi push code.
+2. Migration **xoá/đổi chữ ký** (thứ code cũ còn dùng) → push code mới và đợi Vercel chạy xong, **rồi** mới áp migration. (Bài học từ `20261128000500_cleanup_unused.sql`: hàm `save_answer` đổi chữ ký.)
+3. Sau khi áp migration đụng RLS/quyền/hàm: chạy `npm run check:security` ở local và so khớp băm cấu hình cloud↔local (xem [security.md](security.md) 4.2).
+
+**Áp migration lên cloud:** dán nội dung file vào Supabase → SQL Editor (hoặc `supabase link` + `supabase db push`). Dán theo đúng thứ tự tên file; kiểm tra "Success". Trình soạn thảo của Supabase
+có thể chặn câu lệnh "destructive" nhầm, hãy đọc kỹ rồi xác nhận.
+
+**Cài đặt Supabase cloud:**
+- Authentication → Sign In / Providers: Email bật; **tắt "Allow new users to sign up"**; mật khẩu tối thiểu 8.
+- Authentication → URL Configuration: Site URL là domain Vercel, thêm `https://<domain>/auth/callback` vào redirect URLs.
+- Storage: bucket công khai `exam-logos` (tạo bởi migration `…exam_logos.sql`).
+
+**Vercel:** 3 biến ở mục 1 (Production). Mỗi lần push `main`, Vercel tự build. Đổi biến môi trường cần **redeploy** mới có hiệu lực.
+
+**Push code:** `git push origin main` (xác thực bằng token GitHub của chủ dự án). Trạng thái build xem ở trang commit trên GitHub hoặc Vercel.
+
+## 4. Nạp / cập nhật đề
+
+File JSON nguồn nằm ngoài git (`data/` bị loại `*.json`). Quy trình chi tiết ở [data-model.md](data-model.md) mục 5.
+
+```bash
+npm run import:questions -- ../data --dry-run   # xem trước: số câu dùng được, số câu lỗi cho từng exam
+npm run import:questions -- ../data             # ghi thật (cần SUPABASE_SERVICE_ROLE_KEY của ĐÚNG môi trường)
+```
+
+- Nạp lên cloud: đổi `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` sang của cloud **chỉ trong shell của bạn**, chạy, rồi đổi lại. Không gửi khoá cho ai (kể cả công cụ AI).
+- Sau import, danh mục exam được cache tới ~10 phút; cần ngay thì gọi `revalidateTag("exams")`.
+- Thêm exam mới: khai báo tên file → mã/tiêu đề/hãng trong `scripts/lib/catalog.ts`, logo trong `scripts/lib/logos.ts`, thêm hãng mới vào `src/lib/providers.ts`.
+- Cập nhật logo trong DB: `npx tsx scripts/logo-sql.ts <url-dự-án>` in `UPDATE` để dán vào SQL editor; tải ảnh lên bucket `exam-logos` (tên tệp mới nếu thay ảnh).
+
+## 5. Tài khoản và quyền
+
+- **Tạo tài khoản:** đăng nhập admin → Users → **Add user**: nhập email, nhập hoặc bấm **Generate** để sinh mật khẩu (14 ký tự, bỏ ký tự dễ nhầm), **Copy** rồi gửi cho người dùng. Sau khi tạo, trang chuyển sang bước tick exam.
+  Nếu chưa cấu hình `SUPABASE_SERVICE_ROLE_KEY` ở Vercel thì form báo "not set up on this server". Cách thay thế: Supabase → Authentication → Users → Add user (tick Auto Confirm).
+- **Cấp quyền:** `/admin/users/[id]` → tick exam (có nút chọn cả hãng) → Save access; có hiệu lực ngay.
+- **Tạo admin đầu tiên / thêm admin:** tạo tài khoản rồi chạy trong SQL editor (local: `docker exec -i supabase_db_cloud-cert-prep psql -U postgres`):
+  ```sql
+  insert into public.admins (user_id) select id from auth.users where email = 'admin@example.com';
+  ```
+- **Tạo tài khoản đầu tiên ở local (không có đăng ký):**
+  ```bash
+  node --env-file=.env.local -e 'require("@supabase/supabase-js").createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY).auth.admin.createUser({email:"you@example.com",password:"mat-khau-dai",email_confirm:true}).then(r=>console.log(r.error??"ok"))'
+  ```
+- **Chưa có** đổi/đặt lại mật khẩu: quên mật khẩu = xoá tài khoản trong Supabase rồi tạo lại (mất lịch sử làm bài của tài khoản đó). Đây là việc nên làm tiếp (nút "đặt lại mật khẩu" cho admin).
+
+## 6. Kiểm thử
+
+```bash
+npm test                # Vitest: validate import, câu hỏi nhóm, validate form đăng nhập (24 test)
+npm run lint && npx tsc --noEmit
+npm run build           # bắt lỗi server-only, cache component…
+npm run check:security  # tấn công thử API local như người ngoài (59 phép thử); cần `supabase start`
+```
+
+`check:security` tạo tài khoản tạm bằng Admin API (khoá service local), xoá sau khi chạy, và từ chối chạy nếu URL không phải localhost. Nếu bị ngắt giữa chừng có thể để lại tài khoản `*@example.test`;
+xoá bằng `delete from auth.users where email like '%@example.test'` ở DB local (cẩn thận nếu bạn tự có tài khoản thử trùng đuôi này).
+
+## 7. Vấn đề đã biết
+
+**Câu hỏi bị ẩn (772 / 29.925, lý do ở dữ liệu nguồn):** 587 câu rỗng (không có nội dung hoặc đáp án); 58 câu SIMULATION chỉ có chữ (cần thao tác trên giao diện mô phỏng nên không làm được dạng trắc nghiệm);
+122 câu có đáp án nhưng không có lựa chọn; 3 câu có đáp án nằm ngoài các lựa chọn; 2 câu nhóm có đáp án không khớp. Danh sách chi tiết xuất bằng `--dry-run`.
+
+**Khác:**
+- Một số giải thích có ký tự thừa `\ \` (định dạng của dữ liệu nguồn). Có thể làm sạch khi import.
+- Ảnh trong câu hỏi dùng URL ngoài; có 14 câu có ảnh (SAA-C03 và GCP-PCA); ảnh của GCP-PCA #125 hiện lỗi 404/400.
+- 5 exam Microsoft dùng logo chung vì chưa xác định được cấp độ chứng chỉ.
+- Cỡ chữ, giao diện Sáng/Tối, đáp án đã gạch lưu ở `localStorage` (theo từng trình duyệt/thiết bị, không theo tài khoản).
+- Cloud đang `mailer_autoconfirm = true` (email không cần xác nhận).
+
+## 8. Bẫy khi sửa code
+
+- **Next.js 16 khác bản cũ:** đọc `node_modules/next/dist/docs/` trước (xem `AGENTS.md`). Middleware nay là `proxy.ts`; có Cache Components, nên dữ liệu động phải nằm trong `<Suspense>` sau `await connection()`.
+- **Server Component không được import module có hook** (vd. `useSyncExternalStore`): vì vậy `theme-init.ts` (script thuần) tách khỏi `theme.ts` (hook).
+- **`cn()` không gộp class Tailwind xung đột** (khác `tailwind-merge`): đừng truyền `absolute` vào component đã có `relative`; bọc thêm một `<div>` hoặc dùng prop kích cỡ có sẵn. Class tuỳ ý (arbitrary) phải viết nguyên văn, không nối chuỗi động.
+- **Token dark mode khai báo hai lần** trong `globals.css` (media query + `[data-theme="dark"]`): giữ hai khối giống hệt nhau.
+- **`typography` margin:** muốn bỏ margin đoạn văn trong Markdown dùng `[&_p]:my-0`; `Badge` tự đặt `display` nên muốn ẩn phải bọc trong thẻ khác.
+- **Câu hỏi nhóm** dùng chung cột với câu thường (`group1:… | a, b`); mọi chỗ hiển thị câu hỏi phải gọi `parseGroups` (UI làm bài, xem câu qua ghi chú, kết quả).
+- **Thay đổi cấu hình `next.config.ts`** (header, ảnh) cần chạy lại `next dev`; `supabase/config.jsonc` cần khởi động lại stack local.
+- **Đừng để client đọc `correct_answers`/`explanation`:** không `select("*")` trên `questions`; dùng `QUESTION_COLUMNS`.
+- **Mọi RPC mới** phải: `revoke execute … from public, anon`, tự kiểm tra quyền, đặt `search_path`; bảng mới phải bật RLS. Rồi thêm phép thử vào `scripts/security-check.mjs`.
+
+## 9. Gợi ý việc tiếp theo
+
+1. Nút đặt lại mật khẩu cho admin (dùng `auth.admin.updateUserById` trong một server action có kiểm tra admin).
+2. Bật MFA (TOTP) cho tài khoản admin; cân nhắc CAPTCHA/giới hạn tốc độ nếu mở đăng ký lại.
+3. Lưu cỡ chữ và giao diện theo tài khoản (bảng `user_settings` + migration), vẫn dùng `localStorage` để áp dụng tức thì không nháy.
+4. Đo LCP/FCP thật (Speed Insights) và kiểm tra vùng Supabase so với Vercel.
+5. Làm sạch ký tự `\ \` trong giải thích khi import; xử lý ảnh lỗi của GCP-PCA #125.

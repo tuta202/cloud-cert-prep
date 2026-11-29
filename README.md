@@ -63,7 +63,7 @@ npm run lint && npx tsc --noEmit
 npm run check:security              # attacks the LOCAL API as outsiders; needs `supabase start`
 ```
 
-`check:security` signs up throwaway accounts (deleted afterwards) and tries to read questions and answers of
+`check:security` creates throwaway accounts through the local Admin API (deleted afterwards) and tries to read questions and answers of
 exams they were not granted, to grant themselves access, and to tamper with attempts, using only the public key.
 Run it after every change to a migration (RLS, grants, functions). It refuses to run against anything but localhost.
 
