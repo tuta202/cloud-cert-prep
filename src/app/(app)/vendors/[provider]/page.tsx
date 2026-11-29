@@ -34,7 +34,7 @@ export default function VendorPage(props: { params: Promise<{ provider: string }
         <div className="space-y-6" aria-busy="true" aria-label="Loading exams">
           <PageHeader title="Exams" />
           <div className={EXAM_GRID}>
-            {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-48 rounded-2xl" />)}
+            {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-64 rounded-2xl" />)}
           </div>
         </div>
       }

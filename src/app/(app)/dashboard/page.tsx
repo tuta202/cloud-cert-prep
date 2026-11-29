@@ -180,7 +180,7 @@ async function Sessions() {
 function CardsSkeleton() {
   return (
     <div className={EXAM_GRID} aria-busy="true" aria-label="Loading exams">
-      {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-48 rounded-2xl" />)}
+      {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-64 rounded-2xl" />)}
     </div>
   );
 }
