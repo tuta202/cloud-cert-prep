@@ -94,6 +94,12 @@ export default function Home({ searchParams }: PageProps<"/">) {
             No account yet? Accounts are created by the administrator. Ask them to set one up for you.
           </p>
         </div>
+
+        {/* Fixed year on purpose: reading the clock in a statically rendered page is not allowed with Cache Components. */}
+        <footer className="absolute inset-x-0 bottom-5 flex flex-col items-center gap-1 px-5 text-center text-label text-fg-muted">
+          <span aria-hidden className="mb-2 h-px w-10 bg-border" />
+          <p>© 2026 Tran Anh Tu. All rights reserved.</p>
+        </footer>
       </section>
     </main>
   );
