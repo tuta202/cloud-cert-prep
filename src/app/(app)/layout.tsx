@@ -3,6 +3,9 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/shell/app-shell";
+import { getExams } from "@/lib/exams";
+import { allowedExams, getMyAccess } from "@/lib/access";
+import { vendorsOf } from "@/lib/providers";
 import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 
 async function AuthedShell({ children }: { children: React.ReactNode }) {
@@ -16,8 +19,11 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
   const email = claims.email ?? "";
   const name = meta.full_name ?? meta.name ?? email ?? "Account";
 
+  const [exams, access] = await Promise.all([getExams(), getMyAccess()]);
+  const vendors = vendorsOf(allowedExams(access, exams));
+
   return (
-    <AppShell user={{ name, email }}>
+    <AppShell vendors={vendors} isAdmin={access.isAdmin} user={{ name, email }}>
       {children}
     </AppShell>
   );

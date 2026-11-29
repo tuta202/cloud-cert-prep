@@ -5,11 +5,12 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { ToastProvider } from "@/components/ui/toast";
-import { IconCap, IconChevronRight, IconClose, IconDashboard, IconMenu, IconNote, IconSearch, IconSignOut } from "@/components/ui/icons";
+import { IconCap, IconChevronRight, IconClose, IconDashboard, IconMenu, IconNote, IconSearch, IconSignOut, IconUsers } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
+import { providerLabel, type Vendor } from "@/lib/providers";
 
 type User = { name: string; email: string };
-type Props = { user: User; children: React.ReactNode };
+type Props = { vendors: Vendor[]; isAdmin: boolean; user: User; children: React.ReactNode };
 
 type Variant = "rail" | "drawer";
 
@@ -53,7 +54,7 @@ function NavItem({
   );
 }
 
-function NavList({ variant, onNavigate }: { variant: Variant; onNavigate?: () => void }) {
+function NavList({ vendors, isAdmin, variant, onNavigate }: { vendors: Vendor[]; isAdmin: boolean; variant: Variant; onNavigate?: () => void }) {
   const pathname = usePathname();
   const drawer = variant === "drawer";
   return (
@@ -61,6 +62,31 @@ function NavList({ variant, onNavigate }: { variant: Variant; onNavigate?: () =>
       <NavItem href="/dashboard" label="Dashboard" active={pathname === "/dashboard"} icon={<IconDashboard className="size-5" />} variant={variant} onNavigate={onNavigate} />
       <NavItem href="/notes" label="My notes" active={pathname.startsWith("/notes") || pathname.startsWith("/questions")} icon={<IconNote className="size-5" />} variant={variant} onNavigate={onNavigate} />
 
+
+      {isAdmin && (
+        <NavItem href="/admin/users" label="Users" active={pathname.startsWith("/admin")} icon={<IconUsers className="size-5" />} variant={variant} onNavigate={onNavigate} />
+      )}
+
+      {vendors.length > 0 && (
+        <>
+          {drawer ? (
+            <p className="mt-4 px-3 pb-1 text-label font-medium uppercase tracking-wide text-sidebar-muted">Exams by vendor</p>
+          ) : (
+            <span className="my-1 h-px w-6 bg-white/10" aria-hidden />
+          )}
+          {vendors.map((v) => (
+            <NavItem
+              key={v.slug}
+              href={`/vendors/${v.slug}`}
+              label={`${v.label} · ${v.count} ${v.count === 1 ? "exam" : "exams"}`}
+              active={pathname === `/vendors/${v.slug}`}
+              variant={variant}
+              onNavigate={onNavigate}
+              icon={<span className={cn("font-semibold tracking-tight", drawer ? "text-meta" : "text-label")}>{v.short}</span>}
+            />
+          ))}
+        </>
+      )}
     </nav>
   );
 }
@@ -105,8 +131,12 @@ function Breadcrumbs() {
   const seg = pathname.split("/").filter(Boolean);
   const crumbs: { label: string; href?: string }[] = [{ label: "Dashboard", href: "/dashboard" }];
 
-  if (seg[0] === "exams" && seg[1]) crumbs.push({ label: decodeURIComponent(seg[1]) });
-  else if (seg[0] === "notes") crumbs.push({ label: "My notes" });
+  if (seg[0] === "vendors" && seg[1]) crumbs.push({ label: providerLabel(decodeURIComponent(seg[1])) });
+  else if (seg[0] === "exams" && seg[1]) crumbs.push({ label: decodeURIComponent(seg[1]) });
+  else if (seg[0] === "admin") {
+    if (seg[2]) crumbs.push({ label: "Users", href: "/admin/users" }, { label: "Access" });
+    else crumbs.push({ label: "Users" });
+  } else if (seg[0] === "notes") crumbs.push({ label: "My notes" });
   else if (seg[0] === "questions") crumbs.push({ label: "My notes", href: "/notes" }, { label: "Question" });
   // The exam session shows its own breadcrumb inside the runner's header row, to save a line.
   else if (seg[0] === "attempts" && seg[2] === "result") crumbs.push({ label: "Results" });
@@ -130,7 +160,7 @@ function Breadcrumbs() {
   );
 }
 
-export function AppShell({ user, children }: Props) {
+export function AppShell({ vendors, isAdmin, user, children }: Props) {
   const pathname = usePathname();
   // The drawer is tied to the route it was opened on, so any navigation closes it.
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
@@ -147,8 +177,9 @@ export function AppShell({ user, children }: Props) {
           <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-[72px] shrink-0 self-start lg:block">
             <div className="flex h-full flex-col items-center rounded-[22px] bg-sidebar py-5 shadow-xl shadow-slate-900/10">
               <Logo />
-              <div className="mt-6 flex-1">
-                <NavList variant="rail" />
+              {/* On short screens the list scrolls (its hover labels are clipped there, the links keep their aria-labels). */}
+              <div className="mt-6 min-h-0 flex-1 [scrollbar-width:none] [@media(max-height:720px)]:overflow-y-auto [&::-webkit-scrollbar]:hidden">
+                <NavList vendors={vendors} isAdmin={isAdmin} variant="rail" />
               </div>
               <SignOut variant="rail" />
             </div>
@@ -167,7 +198,7 @@ export function AppShell({ user, children }: Props) {
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto">
-                <NavList variant="drawer" onNavigate={() => setDrawer(false)} />
+                <NavList vendors={vendors} isAdmin={isAdmin} variant="drawer" onNavigate={() => setDrawer(false)} />
               </div>
               <div className="mt-4 border-t border-white/10 pt-3">
                 <p className="truncate px-3 pb-2 text-label text-sidebar-muted">{user.email || user.name}</p>

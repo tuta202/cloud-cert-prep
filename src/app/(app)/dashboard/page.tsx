@@ -4,12 +4,13 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getDashboard } from "@/lib/dashboard";
 import { getExams } from "@/lib/exams";
-import { TINT_BG, tintFor } from "@/lib/tint";
+import { allowedExams, getMyAccess } from "@/lib/access";
 import { providerLabel, providerRank } from "@/lib/providers";
+import { ExamGrid } from "@/components/exam-card";
 import { ActivityChart } from "@/components/ui/activity-chart";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { IconArrowUpRight, IconClock, IconCloud, IconPlay, IconTarget } from "@/components/ui/icons";
+import { IconArrowUpRight, IconClock, IconPlay, IconTarget } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -20,7 +21,8 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day
 async function Hero() {
   await connection();
   const supabase = await createClient();
-  const [{ data: auth }, dash, exams] = await Promise.all([supabase.auth.getClaims(), getDashboard(), getExams()]);
+  const [{ data: auth }, dash, allExams, access] = await Promise.all([supabase.auth.getClaims(), getDashboard(), getExams(), getMyAccess()]);
+  const exams = allowedExams(access, allExams);
   const open = dash.open[0];
   const firstExam = exams[0];
   const meta = (auth?.claims?.user_metadata ?? {}) as { full_name?: string; name?: string };
@@ -47,7 +49,7 @@ async function ExamCards() {
   await connection();
   let list;
   try {
-    list = await getExams();
+    list = allowedExams(await getMyAccess(), await getExams());
   } catch (e) {
     return <p role="alert" className="rounded-xl bg-danger-subtle p-3 text-meta text-danger-fg">{e instanceof Error ? e.message : "Could not load exams"}</p>;
   }
@@ -55,7 +57,7 @@ async function ExamCards() {
     return (
       <Card className="p-8 text-center">
         <p className="text-card font-semibold">No exams available yet</p>
-        <p className="mt-1 text-meta text-fg-muted">Import a question bank to get started (see the README).</p>
+        <p className="mt-1 text-meta text-fg-muted">You do not have access to any exam yet. Ask the administrator to give you access.</p>
       </Card>
     );
   }
@@ -69,35 +71,10 @@ async function ExamCards() {
       {sections.map(([provider, exams]) => (
         <section key={provider} aria-labelledby={`vendor-${provider}`}>
           <h3 id={`vendor-${provider}`} className="mb-3 flex items-baseline gap-2 text-card font-semibold">
-            {providerLabel(provider)}
+            <Link href={`/vendors/${provider}`} className="hover:underline underline-offset-2">{providerLabel(provider)}</Link>
             <span className="text-meta font-normal text-fg-muted">{exams.length} {exams.length === 1 ? "exam" : "exams"}</span>
           </h3>
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {exams.map((exam, i) => (
-              <li key={exam.id}>
-                <Link
-                  href={`/exams/${exam.code}`}
-                  className={cn("group flex h-full min-h-44 flex-col rounded-2xl p-5 transition-shadow duration-150 hover:shadow-lg", TINT_BG[tintFor(exam.provider, i)])}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-surface/70 text-fg" aria-hidden>
-                      <IconCloud />
-                    </span>
-                    <span className="inline-flex size-8 items-center justify-center rounded-full bg-surface/70 text-fg opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden>
-                      <IconArrowUpRight className="size-4" />
-                    </span>
-                  </div>
-
-                  <div className="mt-auto pt-8">
-                    <h4 className="text-card font-semibold leading-snug text-fg">{exam.title}</h4>
-                    <p className="mt-0.5 text-label text-fg/80">
-                      {providerLabel(exam.provider)} · {exam.code}
-                    </p>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <ExamGrid exams={exams} />
         </section>
       ))}
     </div>
@@ -213,8 +190,6 @@ export default function DashboardPage() {
     <div className="space-y-8">
       <Suspense fallback={<PageHeader title="Progress" />}><Hero /></Suspense>
 
-      <Suspense fallback={<CardsSkeleton />}><ExamCards /></Suspense>
-
       <div className="grid gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <section className="space-y-4">
           <h2 className="flex items-center gap-2 text-section font-semibold tracking-tight">
@@ -226,6 +201,11 @@ export default function DashboardPage() {
 
         <Suspense fallback={<Skeleton className="h-80 rounded-2xl" />}><Sessions /></Suspense>
       </div>
+
+      <section className="space-y-5">
+        <h2 className="text-section font-semibold tracking-tight">Exams</h2>
+        <Suspense fallback={<CardsSkeleton />}><ExamCards /></Suspense>
+      </section>
     </div>
   );
 }

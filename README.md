@@ -34,6 +34,15 @@ npm run dev
 ```
 Sign up with any email on the local site; the local Supabase does not require email confirmation.
 
+## Accounts and access
+Anyone can sign up, but a new account sees **no exams** until an admin grants access (Users in the sidebar → Manage).
+Admins can use every exam and manage everyone else. The admin flag is set by hand, once, in the SQL editor
+(local: `docker exec -i <supabase_db> psql -U postgres`), never from the app:
+```sql
+insert into public.admins (user_id) select id from auth.users where email = 'you@example.com';
+```
+The rule is enforced in the database (RLS on `questions`, checks inside the attempt/answer functions), not just hidden in the UI.
+
 ## Tests
 ```bash
 npm test                            # Vitest: import validation + shipped question banks

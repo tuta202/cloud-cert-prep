@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getExams } from "@/lib/exams";
+import { getMyAccess } from "@/lib/access";
 import { TimedSetup } from "@/components/exam-runner/timed-setup";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -54,6 +55,17 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
   const { error } = await searchParams;
   const exam = (await getExams()).find((e) => e.code === decodeURIComponent(code));
   if (!exam) notFound();
+  if (!(await getMyAccess()).examIds.has(exam.id)) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title={exam.title} description={exam.code} />
+        <Card className="p-8 text-center">
+          <p className="text-card font-semibold">You do not have access to this exam</p>
+          <p className="mt-1 text-meta text-fg-muted">Ask the administrator to give you access.</p>
+        </Card>
+      </div>
+    );
+  }
 
   // One call for the counts, pools, open sessions and recent sessions.
   const supabase = await createClient();

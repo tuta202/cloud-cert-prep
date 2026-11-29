@@ -16,7 +16,7 @@ export function ShellSkeleton() {
                 <span key={i} className="size-11 rounded-xl bg-white/10" />
               ))}
               <span className="my-1 h-px w-6 bg-white/10" />
-              {[0, 1].map((i) => (
+              {[0, 1, 2, 3, 4, 5].map((i) => (
                 <span key={i} className="size-11 rounded-xl bg-white/5" />
               ))}
             </div>
