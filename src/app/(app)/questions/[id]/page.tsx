@@ -29,11 +29,11 @@ async function QuestionPage({ params }: { params: Promise<{ id: string }> }) {
       initialNote={note?.content ?? ""}
       questionNode={<Markdown className="prose-lg leading-8 text-fg">{question.question_text}</Markdown>}
       optionNodes={groups ? [] : question.options.map((opt, i) => (
-        <Markdown key={i} className="prose-p:my-0 prose-p:leading-7">{opt}</Markdown>
+        <Markdown key={i} className="[&_p]:my-0 prose-p:leading-7">{opt}</Markdown>
       ))}
       groups={groups?.map((g) => ({
         id: g.id,
-        promptNode: g.prompt && !/^blank\d*$/i.test(g.prompt) ? <Markdown className="prose-p:my-0 prose-p:leading-7">{g.prompt}</Markdown> : null,
+        promptNode: g.prompt && !/^blank\d*$/i.test(g.prompt) ? <Markdown className="[&_p]:my-0 prose-p:leading-7">{g.prompt}</Markdown> : null,
         choices: g.choices,
       }))}
     />

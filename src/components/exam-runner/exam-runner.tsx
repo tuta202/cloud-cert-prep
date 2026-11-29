@@ -745,8 +745,8 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
             </div>
           )}
 
-          <article className="rounded-2xl border border-border bg-surface p-3 sm:p-7">
-            <header className="mb-4 flex items-start justify-between gap-3 border-b border-border-subtle pb-3 sm:mb-5 sm:pb-4">
+          <article className="rounded-2xl border border-border bg-surface p-3 sm:p-5">
+            <header className="mb-3 flex items-start justify-between gap-3 border-b border-border-subtle pb-3">
               <div className="space-y-1.5">
                 <p className="text-meta font-medium text-fg-muted tabular-nums">
                   Question {index + 1} of {total}
@@ -798,14 +798,14 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
               <>
                 <Markdown className={`prose-base leading-relaxed text-fg ${FS_BASE} ${FS_LG}`}>{q.question_text}</Markdown>
                 {groups ? (
-                  <div role="group" aria-label="Answer each row" className="mt-6 space-y-3">
+                  <div role="group" aria-label="Answer each row" className="mt-4 space-y-2">
                     {groups.map((g) => {
                       const picked = valueOfRow(selected, g.id);
                       const right = result ? valueOfRow(result.correct_answers, g.id) : undefined;
                       const showPrompt = g.prompt !== "" && !/^blank\d*$/i.test(g.prompt);
                       return (
-                        <div key={g.id} role="radiogroup" aria-label={`Row ${g.id}`} className="rounded-lg border border-border p-3 sm:p-4">
-                          {showPrompt && <Markdown className={`prose-p:my-0 prose-p:leading-relaxed ${FS_BASE}`}>{g.prompt}</Markdown>}
+                        <div key={g.id} role="radiogroup" aria-label={`Row ${g.id}`} className="rounded-lg border border-border p-3">
+                          {showPrompt && <Markdown className={`[&_p]:my-0 prose-p:leading-relaxed ${FS_BASE}`}>{g.prompt}</Markdown>}
                           <div className={`flex flex-wrap gap-2 ${showPrompt ? "mt-3" : ""}`}>
                             {g.choices.map((c) => {
                               const on = picked === c;
@@ -841,7 +841,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                     })}
                   </div>
                 ) : (
-                <div role={required === 1 ? "radiogroup" : "group"} aria-label="Answer options" className="mt-6 space-y-2.5">
+                <div role={required === 1 ? "radiogroup" : "group"} aria-label="Answer options" className="mt-4 space-y-1.5 sm:space-y-2">
                   {q.options.map((opt, i) => {
                     const l = letter(i);
                     const on = selected.includes(l);
@@ -865,17 +865,17 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                           onClick={() => toggle(i)}
                           aria-pressed={on}
                           disabled={locked}
-                          className={`flex min-h-12 w-full items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors duration-150 sm:gap-3 sm:p-3.5 ${locked ? "" : "pr-11 sm:pr-14"} ${style}`}
+                          className={`flex min-h-11 w-full items-start gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors duration-150 sm:gap-3 sm:px-3.5 sm:py-2.5 ${locked ? "" : "pr-11 sm:pr-14"} ${style}`}
                         >
                           <span
-                            className={`flex size-6 shrink-0 items-center justify-center text-label font-semibold sm:size-7 sm:text-meta ${required > 1 ? "rounded-md" : "rounded-full"} ${
+                            className={`flex size-6 shrink-0 items-center justify-center text-label font-semibold ${required > 1 ? "rounded-md" : "rounded-full"} ${
                               locked && isRight ? "bg-success-solid text-white" : locked && on ? "bg-danger-solid text-white" : on ? "bg-brand text-on-brand" : "bg-surface-2 text-fg ring-1 ring-border"
                             }`}
                           >
                             {l}
                           </span>
                           <span className={`min-w-0 flex-1 ${crossed ? "line-through decoration-fg-muted" : ""}`}>
-                            <Markdown zoom={false} className={`prose-p:my-0 prose-p:leading-normal sm:prose-p:leading-relaxed ${FS_BASE}`}>{opt}</Markdown>
+                            <Markdown zoom={false} className={`[&_p]:my-0 prose-p:leading-normal sm:prose-p:leading-relaxed ${FS_BASE}`}>{opt}</Markdown>
                           </span>
                           {locked && isRight && <IconCheck className="mt-1 size-5 shrink-0 text-success-fg" />}
                           {locked && on && !isRight && <IconX className="mt-1 size-5 shrink-0 text-danger-fg" />}
@@ -887,7 +887,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                             aria-pressed={crossed}
                             aria-label={`Cross out option ${l}`}
                             title={crossed ? "Bring this option back" : "Cross out this option"}
-                            className={`absolute right-1.5 top-1.5 flex size-8 items-center justify-center rounded-md transition-colors sm:right-2 sm:top-2 ${
+                            className={`absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md transition-colors sm:right-2 ${
                               crossed ? "bg-surface-2 text-fg" : "text-fg-subtle hover:bg-surface-2 hover:text-fg"
                             }`}
                           >
@@ -899,32 +899,34 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                   })}
                 </div>
                 )}
-                {practicing && !locked && selected.length !== required && (
-                  <p className="mt-3 text-label text-fg-muted" aria-live="polite">
-                    {groups
-                      ? `Answer every row to check (${selected.length} of ${required} done).`
-                      : required > 1
-                        ? `Select ${required - selected.length} more answer${required - selected.length === 1 ? "" : "s"} to check.`
-                        : "Choose an answer to check it."}
-                  </p>
-                )}
                 {practicing && !locked && (
-                  <button
-                    type="button"
-                    onClick={showAnswer}
-                    disabled={!q || checking}
-                    className="mt-4 text-meta font-medium text-fg-muted underline-offset-4 transition-colors hover:text-fg hover:underline disabled:opacity-50"
-                  >
-                    I don&apos;t know · show the answer
-                  </button>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                    <p className="text-label text-fg-muted" aria-live="polite">
+                      {selected.length === required
+                        ? ""
+                        : groups
+                          ? `Answer every row to check (${selected.length} of ${required} done).`
+                          : required > 1
+                            ? `Select ${required - selected.length} more answer${required - selected.length === 1 ? "" : "s"} to check.`
+                            : "Choose an answer to check it."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={showAnswer}
+                      disabled={!q || checking}
+                      className="text-meta font-medium text-fg-muted underline-offset-4 transition-colors hover:text-fg hover:underline disabled:opacity-50"
+                    >
+                      I don&apos;t know · show the answer
+                    </button>
+                  </div>
                 )}
               </>
             )}
 
-            <div className="mt-7 hidden border-t border-border-subtle pt-5 xl:block">{actionBar}</div>
+            <div className="mt-4 hidden border-t border-border-subtle pt-4 xl:block">{actionBar}</div>
 
             {result && (
-              <section ref={resultRef} aria-live="polite" className="mt-6 scroll-mb-24 space-y-3 rounded-lg border border-border bg-surface-2 p-4 sm:p-5">
+              <section ref={resultRef} aria-live="polite" className="mt-4 scroll-mb-24 space-y-2 rounded-lg border border-border bg-surface-2 p-3 sm:p-4">
                 <p className={`flex items-center gap-2 text-card font-semibold ${result.isCorrect ? "text-success-fg" : "text-danger-fg"}`}>
                   {result.isCorrect ? <IconCheck className="size-5" /> : <IconX className="size-5" />}
                   {result.isCorrect
