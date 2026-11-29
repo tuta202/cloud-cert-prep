@@ -107,7 +107,7 @@ xoá bằng `delete from auth.users where email like '%@example.test'` ở DB lo
 - **Token dark mode khai báo hai lần** trong `globals.css` (media query + `[data-theme="dark"]`): giữ hai khối giống hệt nhau.
 - **`typography` margin:** muốn bỏ margin đoạn văn trong Markdown dùng `[&_p]:my-0`; `Badge` tự đặt `display` nên muốn ẩn phải bọc trong thẻ khác.
 - **Câu hỏi nhóm** dùng chung cột với câu thường (`group1:… | a, b`); mọi chỗ hiển thị câu hỏi phải gọi `parseGroups` (UI làm bài, xem câu qua ghi chú, kết quả).
-- **Thay đổi cấu hình `next.config.ts`** (header, ảnh) cần chạy lại `next dev`; `supabase/config.jsonc` cần khởi động lại stack local.
+- **Đổi `next.config.ts`** (header, ảnh): `next dev` tự khởi động lại; **đổi `supabase/config.jsonc`** thì phải khởi động lại stack Supabase local.
 - **Đừng để client đọc `correct_answers`/`explanation`:** không `select("*")` trên `questions`; dùng `QUESTION_COLUMNS`.
 - **Mọi RPC mới** phải: `revoke execute … from public, anon`, tự kiểm tra quyền, đặt `search_path`; bảng mới phải bật RLS. Rồi thêm phép thử vào `scripts/security-check.mjs`.
 
