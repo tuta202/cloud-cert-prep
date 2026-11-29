@@ -1,12 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { IconEye, IconEyeOff } from "@/components/ui/icons";
 import { Field, Input } from "@/components/ui/input";
+import { MIN_PASSWORD, authErrorMessage, confirmError, emailError, normalizeEmail, passwordError, type Mode } from "@/lib/auth-validation";
 
-type Mode = "signin" | "signup";
+type FieldName = "email" | "password" | "confirm";
+
+function FieldError({ id, message }: { id: string; message: string | null }) {
+  if (!message) return null;
+  return (
+    <span id={id} className="block text-label text-danger-fg">
+      {message}
+    </span>
+  );
+}
 
 export function EmailAuthForm() {
   const router = useRouter();
@@ -14,28 +25,58 @@ export function EmailAuthForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({});
+  const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLInputElement>(null);
 
-  const mismatch = mode === "signup" && confirm.length > 0 && confirm !== password;
+  const problems: Record<FieldName, string | null> = {
+    email: emailError(email),
+    password: passwordError(password, mode),
+    confirm: mode === "signup" ? confirmError(password, confirm) : null,
+  };
+  // A message shows once the person has left the field (or tried to submit), never while they are still typing the first time.
+  const shown = (f: FieldName) => (touched[f] || submitted ? problems[f] : null);
+  const touch = (f: FieldName) => setTouched((t) => (t[f] ? t : { ...t, [f]: true }));
+  const aria = (f: FieldName) => ({ "aria-invalid": shown(f) ? true : undefined, "aria-describedby": shown(f) ? `${f}-error` : undefined });
+
+  function switchMode() {
+    setMode(mode === "signin" ? "signup" : "signin");
+    setConfirm("");
+    setTouched({});
+    setSubmitted(false);
+    setError(null);
+    setNotice(null);
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (mode === "signup" && password !== confirm) {
-      setError("Passwords do not match.");
-      return;
-    }
-    setBusy(true);
+    if (busy) return;
+    setSubmitted(true);
     setError(null);
     setNotice(null);
+    const firstBad = (["email", "password", "confirm"] as FieldName[]).find((f) => problems[f]);
+    if (firstBad) {
+      ({ email: emailRef, password: passwordRef, confirm: confirmRef })[firstBad].current?.focus();
+      return;
+    }
+
+    setBusy(true);
     const supabase = createClient();
+    const address = normalizeEmail(email);
 
     if (mode === "signin") {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await supabase.auth.signInWithPassword({ email: address, password });
       if (error) {
-        setError(error.message);
+        setError(authErrorMessage(error));
+        setPassword("");
         setBusy(false);
+        passwordRef.current?.focus();
         return;
       }
       router.replace("/dashboard");
@@ -44,12 +85,12 @@ export function EmailAuthForm() {
     }
 
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: address,
       password,
       options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
     });
     if (error) {
-      setError(error.message);
+      setError(authErrorMessage(error));
       setBusy(false);
       return;
     }
@@ -63,43 +104,72 @@ export function EmailAuthForm() {
     setMode("signin");
     setPassword("");
     setConfirm("");
+    setTouched({});
+    setSubmitted(false);
     setBusy(false);
   }
 
+  const passwordType = showPassword ? "text" : "password";
+
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
       <Field label="Email">
-        <Input type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!error} />
-      </Field>
-      <Field label="Password" hint={mode === "signup" ? "At least 8 characters." : undefined}>
         <Input
-          type="password"
-          required
-          minLength={8}
-          autoComplete={mode === "signin" ? "current-password" : "new-password"}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          aria-invalid={!!error}
+          ref={emailRef}
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={254}
+          placeholder="you@example.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          onBlur={() => touch("email")}
+          {...aria("email")}
         />
+        <FieldError id="email-error" message={shown("email")} />
+      </Field>
+
+      <Field label="Password" hint={mode === "signup" && !shown("password") ? `At least ${MIN_PASSWORD} characters.` : undefined}>
+        <div className="relative">
+          <Input
+            ref={passwordRef}
+            type={passwordType}
+            autoComplete={mode === "signin" ? "current-password" : "new-password"}
+            maxLength={128}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onBlur={() => touch("password")}
+            className="pr-11"
+            {...aria("password")}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((s) => !s)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
+            className="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+          >
+            {showPassword ? <IconEyeOff className="size-4" /> : <IconEye className="size-4" />}
+          </button>
+        </div>
+        <FieldError id="password-error" message={shown("password")} />
       </Field>
 
       {mode === "signup" && (
-        <Field label="Confirm password" hint={mismatch ? undefined : "Re-enter your password."}>
+        <Field label="Confirm password">
           <Input
-            type="password"
-            required
-            minLength={8}
+            ref={confirmRef}
+            type={passwordType}
             autoComplete="new-password"
+            maxLength={128}
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
-            aria-invalid={mismatch}
-            aria-describedby={mismatch ? "confirm-error" : undefined}
+            onBlur={() => touch("confirm")}
+            {...aria("confirm")}
           />
-          {mismatch && (
-            <span id="confirm-error" className="block text-label text-danger-fg">
-              Passwords do not match.
-            </span>
-          )}
+          <FieldError id="confirm-error" message={shown("confirm")} />
         </Field>
       )}
 
@@ -118,16 +188,7 @@ export function EmailAuthForm() {
         {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
       </Button>
 
-      <button
-        type="button"
-        onClick={() => {
-          setMode(mode === "signin" ? "signup" : "signin");
-          setConfirm("");
-          setError(null);
-          setNotice(null);
-        }}
-        className="w-full text-center text-meta text-fg-muted transition-colors hover:text-fg"
-      >
+      <button type="button" onClick={switchMode} className="w-full text-center text-meta text-fg-muted transition-colors hover:text-fg">
         {mode === "signin" ? (
           <>
             New here? <span className="font-medium text-brand-fg">Create an account</span>
