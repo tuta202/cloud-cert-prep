@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/input";
 import { IconNote } from "@/components/ui/icons";
 
@@ -17,13 +16,19 @@ const LABEL: Record<Status, string> = {
 
 /**
  * Per-user, per-question note with debounced autosave. Remount with key={questionId}.
- * The saved text comes from the runner (it loads every note of the attempt in one call), so opening a question
- * costs no request; only edits do.
+ * The saved text is handed in by the page, so opening a question costs no request; only edits do.
+ * `persist` stores the text (empty text means "delete the note") and returns an error message, or null when it worked.
+ * Taking it as a prop keeps this component independent of how the page talks to the database.
  */
 export function NoteEditor({
-  questionId, initial, loaded, onSaved,
-}: { questionId: string; initial: string; loaded: boolean; onSaved: (id: string, content: string | null) => void }) {
-  const supabase = useMemo(() => createClient(), []);
+  questionId, initial, loaded, onSaved, persist,
+}: {
+  questionId: string;
+  initial: string;
+  loaded: boolean;
+  onSaved: (id: string, content: string | null) => void;
+  persist: (questionId: string, content: string) => Promise<string | null>;
+}) {
   const [text, setText] = useState(initial);
   const [status, setStatus] = useState<Status>(loaded ? "idle" : "loading");
   const textRef = useRef(initial);
@@ -38,18 +43,14 @@ export function NoteEditor({
     const content = textRef.current;
     const empty = content.trim() === "";
     onSaved(questionId, empty ? null : content); // keep the runner's copy current so revisiting shows the latest text
-    const { error } = empty
-      ? await supabase.from("question_notes").delete().eq("question_id", questionId)
-      : await supabase
-          .from("question_notes")
-          .upsert({ question_id: questionId, content, updated_at: new Date().toISOString() }, { onConflict: "user_id,question_id" });
+    const error = await persist(questionId, empty ? "" : content);
     if (error) {
       dirty.current = true;
       setStatus("error");
       return;
     }
     setStatus(dirty.current ? "dirty" : "saved");
-  }, [supabase, questionId, onSaved]);
+  }, [questionId, onSaved, persist]);
 
   // Flush pending edits when leaving the question.
   useEffect(

@@ -1,23 +1,37 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Markdown } from "@/components/markdown";
+import dynamic from "next/dynamic";
+import { useState } from "react";
+import { revealQuestion, saveQuestionNote } from "@/app/(app)/questions/[id]/actions";
 import { NoteEditor } from "@/components/exam-runner/note-editor";
 import { Button } from "@/components/ui/button";
 import { IconCheck } from "@/components/ui/icons";
-import { createClient } from "@/lib/supabase/client";
-import { letter, type Question } from "@/types/db";
+import { letter } from "@/types/db";
 
 type Reveal = { correct_answers: string[]; explanation: string };
 
+// Only the explanation is rendered in the browser, and only after "Show answer": load the Markdown code on demand.
+const Markdown = dynamic(() => import("@/components/markdown").then((m) => m.Markdown), { ssr: false });
+
 /**
- * A question on its own, opened from a note. Nothing about answering is recorded: there are no
- * options to pick and no session; "Show answer" only reads the solution. The note stays editable.
+ * A question on its own, opened from a note. Nothing about answering is recorded: there are no options to pick
+ * and no session; "Show answer" only reads the solution. The note stays editable.
+ *
+ * The question text and the options are rendered on the server and arrive as ready-made nodes, so the Markdown
+ * library and the database client never ship to the browser for this page; the database is reached through
+ * server actions instead.
  */
 export function QuestionPreview({
-  question, examTitle, examCode, initialNote,
-}: { question: Question; examTitle: string; examCode: string; initialNote: string }) {
-  const supabase = useMemo(() => createClient(), []);
+  questionId, number, examTitle, examCode, initialNote, questionNode, optionNodes,
+}: {
+  questionId: string;
+  number: number;
+  examTitle: string;
+  examCode: string;
+  initialNote: string;
+  questionNode: React.ReactNode;
+  optionNodes: React.ReactNode[];
+}) {
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,10 +39,9 @@ export function QuestionPreview({
   async function show() {
     setLoading(true);
     setError(null);
-    const { data, error } = await supabase.rpc("reveal_question", { p_question_id: question.id });
+    const r = await revealQuestion(questionId);
     setLoading(false);
-    const r = data?.[0];
-    if (error || !r) return setError("The answer is not available for this question.");
+    if (!r) return setError("The answer is not available for this question.");
     setReveal(r);
   }
 
@@ -39,13 +52,13 @@ export function QuestionPreview({
           <p className="text-meta font-medium text-fg-muted">
             {examCode} · {examTitle}
           </p>
-          <p className="text-meta text-fg-muted tabular-nums">Question #{question.number}</p>
+          <p className="text-meta text-fg-muted tabular-nums">Question #{number}</p>
         </header>
 
-        <Markdown className="prose-lg leading-8 text-fg">{question.question_text}</Markdown>
+        {questionNode}
 
         <ul className="mt-6 space-y-2.5" aria-label="Answer options">
-          {question.options.map((opt, i) => {
+          {optionNodes.map((node, i) => {
             const l = letter(i);
             const right = reveal?.correct_answers.includes(l);
             return (
@@ -62,9 +75,7 @@ export function QuestionPreview({
                 >
                   {l}
                 </span>
-                <span className="min-w-0 flex-1">
-                  <Markdown className="prose-p:my-0 prose-p:leading-7">{opt}</Markdown>
-                </span>
+                <span className="min-w-0 flex-1">{node}</span>
                 {right && <IconCheck className="mt-1 size-5 shrink-0 text-success-fg" />}
               </li>
             );
@@ -88,7 +99,7 @@ export function QuestionPreview({
 
       {/* On wide screens the note sits beside the question and takes all the remaining width, with a taller box to write in. */}
       <aside className="xl:sticky xl:top-6 xl:[&_textarea]:min-h-80" aria-label="My note">
-        <NoteEditor questionId={question.id} initial={initialNote} loaded onSaved={() => {}} />
+        <NoteEditor questionId={questionId} initial={initialNote} loaded onSaved={() => {}} persist={saveQuestionNote} />
       </aside>
     </div>
   );

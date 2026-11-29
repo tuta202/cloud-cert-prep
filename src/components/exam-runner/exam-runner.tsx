@@ -52,9 +52,10 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const [questions, setQuestions] = useState<Record<string, Question>>({});
   const [answers, setAnswers] = useState<Record<string, AnswerState>>({});
   const [bookmarks, setBookmarks] = useState<Set<string>>(new Set());
+  // Which questions have a note (known up front) and the text of the notes loaded so far (fetched with the question window).
+  const [noted, setNoted] = useState<Set<string>>(new Set());
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [stateLoaded, setStateLoaded] = useState(false);
-  const noted = useMemo(() => new Set(Object.keys(notes)), [notes]);
   const [drafts, setDrafts] = useState<Record<string, string[]>>({});
   const [results, setResults] = useState<Record<string, Result>>({});
   const [checking, setChecking] = useState(false);
@@ -80,6 +81,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   // Bookmarks belong to the user and the question, in every mode (they are also the "Bookmarked" practice pool).
   const bookmarkCount = bookmarks.size;
   const page = gridPage ?? Math.floor(index / GRID_PAGE_SIZE);
+  const noteReady = stateLoaded && (!noted.has(qid) || notes[qid] !== undefined);
 
   // Initial load: this attempt's answers plus its bookmarks and notes, in a single call.
   useEffect(() => {
@@ -94,11 +96,12 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       const st = data as {
         answers: { question_id: string; selected: string[]; is_correct: boolean | null }[];
         bookmarks: string[];
-        notes: { question_id: string; content: string }[];
+        notes: (string | { question_id: string; content: string })[]; // ids only; older servers also sent the text
       };
       setAnswers(Object.fromEntries(st.answers.map((a) => [a.question_id, { selected: a.selected, isCorrect: a.is_correct }])));
       setBookmarks(new Set(st.bookmarks));
-      setNotes(Object.fromEntries(st.notes.map((n) => [n.question_id, n.content])));
+      setNoted(new Set(st.notes.map((n) => (typeof n === "string" ? n : n.question_id))));
+      setNotes(Object.fromEntries(st.notes.filter((n) => typeof n !== "string").map((n) => [n.question_id, n.content])));
       setStateLoaded(true);
     })();
     return () => {
@@ -119,6 +122,21 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
         setQuestions((prev) => ({ ...prev, ...Object.fromEntries((data as Question[]).map((x) => [x.id, x])) }));
       });
   }, [supabase, questionIds, index, questions]);
+
+  // Note text for the same window of questions, fetched only for the ones that have a note.
+  useEffect(() => {
+    if (!stateLoaded) return;
+    const want = questionIds.slice(Math.max(0, index - 1), index + 5).filter((id) => noted.has(id) && notes[id] === undefined);
+    if (want.length === 0) return;
+    supabase
+      .from("question_notes")
+      .select("question_id, content")
+      .in("question_id", want)
+      .then(({ data, error }) => {
+        if (error) return setError(error.message);
+        setNotes((prev) => ({ ...prev, ...Object.fromEntries((data ?? []).map((n) => [n.question_id, n.content as string])) }));
+      });
+  }, [supabase, questionIds, index, stateLoaded, noted, notes]);
 
   // Re-show the solution for questions that were already checked.
   useEffect(() => {
@@ -307,7 +325,25 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       }
       return prev[id] === content ? prev : { ...prev, [id]: content };
     });
+    setNoted((prev) => {
+      if (prev.has(id) === (content !== null)) return prev;
+      const n = new Set(prev);
+      if (content === null) n.delete(id);
+      else n.add(id);
+      return n;
+    });
   }, []);
+
+  const persistNote = useCallback(
+    async (questionId: string, content: string) => {
+      const { error } =
+        content === ""
+          ? await supabase.from("question_notes").delete().eq("question_id", questionId)
+          : await supabase.from("question_notes").upsert({ question_id: questionId, content, updated_at: new Date().toISOString() }, { onConflict: "user_id,question_id" });
+      return error ? error.message : null;
+    },
+    [supabase],
+  );
 
   // Keyboard shortcuts (A–F choose, Enter check/next, ←/→ navigate). Handler kept fresh via ref.
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -553,7 +589,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
             )}
           </article>
 
-          <NoteEditor key={`${qid}:${stateLoaded}`} questionId={qid} initial={notes[qid] ?? ""} loaded={stateLoaded} onSaved={onNoteSaved} />
+          <NoteEditor key={`${qid}:${noteReady}`} questionId={qid} initial={notes[qid] ?? ""} loaded={noteReady} onSaved={onNoteSaved} persist={persistNote} />
           <p className="hidden text-label text-fg-muted xl:block">Shortcuts: A–F choose an answer · Enter check / next · ← → navigate</p>
         </div>
 

@@ -8,9 +8,11 @@ const jakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+// Only the exam timer uses it, so it is not preloaded on every page.
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false,
 });
 
 export const metadata: Metadata = {
