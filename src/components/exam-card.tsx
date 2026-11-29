@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { TINT_BG, tintFor } from "@/lib/tint";
 import { providerLabel } from "@/lib/providers";
@@ -13,9 +14,8 @@ function LogoPanel({ url }: { url: string | null }) {
   return (
     <div className="relative flex h-28 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-black/5 sm:h-36" aria-hidden>
       {url ? (
-        // Small static files from our own storage bucket: no need for the image optimizer.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" width={112} height={112} loading="lazy" decoding="async" className="size-20 object-contain sm:size-28" />
+        // Shown at 80px on a phone and 112px from `sm` up; the optimizer serves the smallest WebP that is sharp at that size.
+        <Image src={url} alt="" width={112} height={112} quality={70} sizes="(min-width: 640px) 112px, 80px" className="size-20 object-contain sm:size-28" />
       ) : (
         <IconCloud className="size-10 text-fg-subtle" />
       )}
