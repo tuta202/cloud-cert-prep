@@ -1,0 +1,106 @@
+# Mô hình dữ liệu, hàm RPC và quy trình import
+
+Nguồn sự thật là thư mục `supabase/migrations/` (14 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
+
+## 1. Bảng (schema `public`)
+
+```mermaid
+erDiagram
+  exams ||--o{ questions : "có"
+  exams ||--o{ attempts : "được làm"
+  exams ||--o{ exam_access : "cấp quyền"
+  questions ||--o{ attempt_answers : ""
+  attempts ||--o{ attempt_answers : "có"
+  auth_users ||--o{ attempts : "sở hữu"
+  auth_users ||--o{ exam_access : "được cấp"
+  auth_users ||--o| admins : "là admin"
+  auth_users ||--o{ question_notes : ""
+  auth_users ||--o{ question_bookmarks : ""
+  auth_users ||--o{ user_question_progress : ""
+```
+
+| Bảng | Nội dung chính |
+|---|---|
+| `exams` | `code` (duy nhất, vd. `SAA-C03`), `provider` (aws, gcp, microsoft, comptia, pmi, scrum, istqb, nvidia, claude), `title`, `question_count` (**số câu dùng được**, không tính câu bị ẩn), `default_duration_min`, `default_question_total`, `pass_percent`, `is_published`, `logo_url`. |
+| `questions` | `exam_id`, `source_id` (id trong file JSON), `number` (vị trí 1..n trong đề), `question_text` và `explanation` (Markdown), `options` (jsonb mảng chuỗi), `correct_answers` (text[]), `answer_count` (cột sinh tự động = số đáp án đúng), `content_hash`, `is_active`, `needs_review`. Duy nhất `(exam_id, source_id)`. |
+| `attempts` | Một lần làm bài: `mode` (`practice` / `timed`), `config` (jsonb: `source`, `from`, `to`, `count`, `shuffleQ`, `durationSec`, `showAnswer`), `question_ids` (uuid[], **thứ tự cố định lúc tạo**), `status` (`in_progress` / `submitted` / `expired`), `deadline_at`, `current_index`, `flagged` (uuid[]), `correct_count`, `score_percent`. |
+| `attempt_answers` | `(attempt_id, question_id)` → `selected` (text[]), `is_correct`. **Chỉ hàm RPC được ghi.** |
+| `user_question_progress` | Câu nào người dùng đã làm và lúc nào (`updated_at`) — để lọc "chưa làm" và thống kê. |
+| `question_notes` | Ghi chú riêng (`content` tối đa 5000 ký tự). |
+| `question_bookmarks` | Câu đã đánh dấu. |
+| `admins` | Danh sách admin (chỉ `user_id`). Không ai đọc được qua API. |
+| `exam_access` | `(user_id, exam_id)` + `granted_by`: người này được dùng exam này. |
+
+Chỉ mục: `questions(exam_id, number)`, `attempts(user_id, exam_id, status)`, `exam_access(exam_id)`, `user_question_progress(user_id, updated_at)`, cộng các khoá chính
+kép `(user_id, question_id)`. Không có trigger nào trong schema `public`.
+
+## 2. Hai cấp "ẩn" của một câu hỏi
+
+| Cờ | Ý nghĩa | Ai đặt |
+|---|---|---|
+| `needs_review = true` | Dữ liệu nguồn không hợp lệ (xem 5). RLS ẩn câu này khỏi người học. | Script import |
+| `is_active = false` | Câu từng có nhưng đã bị bỏ khỏi file nguồn. Không xoá để giữ lịch sử làm bài. | Script import |
+
+`exams.question_count` luôn là số câu **đang dùng được** (`is_active` và không `needs_review`).
+
+## 3. Mô hình câu hỏi
+
+**Câu thường:** `options = ["A. …", "B. …"]`, đáp án là chữ cái (`["A"]`, hoặc nhiều chữ cho câu chọn nhiều). Chữ cái = vị trí trong `options`.
+
+**Câu nhóm (HOTSPOT / DRAG DROP):** mỗi hàng có tập lựa chọn riêng, lưu trong cùng các cột:
+
+```text
+options          ["group1:<mệnh đề> | Yes, No", "group2:<mệnh đề> | Yes, No", …]
+correct_answers  ["group1:No", "group2:Yes", …]            (mỗi hàng một đáp án)
+```
+
+Chấm điểm vẫn là phép so sánh **mảng đã sắp xếp** giống câu thường, nên các hàm `check_answer` / `submit_attempt` không cần biết đó là câu nhóm. Việc phân tích
+nằm ở `src/lib/grouped.ts` (dùng chung cho UI và script import). Một câu chỉ coi là nhóm khi **mọi** option đều khớp mẫu `groupN:… | …`.
+
+## 4. Hàm RPC (schema `public`, gọi qua `supabase.rpc`)
+
+Tất cả bị thu hồi quyền với `anon`; chỉ `authenticated` gọi được, và mỗi hàm tự kiểm tra thêm.
+
+| Hàm | Loại | Việc làm |
+|---|---|---|
+| `get_my_access()` | security definer | `{is_admin, exam_ids}` của người gọi. |
+| `is_admin()`, `my_exam_ids()` | security definer | Admin → mọi exam đã publish; còn lại → exam trong `exam_access`. Dùng trong RLS. |
+| `create_attempt(exam, mode, config)` | security definer | Kiểm tra quyền exam, chọn câu (nguồn: tất cả / chưa làm / đã đánh dấu / có ghi chú; khoảng số câu; số lượng; xáo trộn), đặt hạn giờ cho thi thử. |
+| `start_practice(exam, config)` | security definer | Tạo phiên luyện tập **và** đóng phiên luyện tập cũ trong cùng một transaction (chọn rỗng thì phiên cũ còn nguyên). |
+| `save_answer(attempt, question, selected)` | security definer | Lưu đáp án (không chấm). Từ chối khi bài đã đóng hoặc quá hạn + 5 s. |
+| `check_answer(…)` | security definer | Chấm một câu và trả `correct_answers` + `explanation`. Chỉ khi bài cho phép lộ đáp án (xem `private.can_reveal`). |
+| `reveal_answer(attempt, question)` | security definer | Trả lại đáp án + giải thích của câu thuộc bài (dùng khi mở lại câu đã kiểm tra). |
+| `reveal_question(question)` | security definer | Đáp án của một câu **chỉ khi người gọi có ghi chú trên câu đó và có quyền exam**. |
+| `submit_attempt(attempt)` | security definer | Chấm cả bài, tính điểm, ghi tiến độ; bài nộp trễ quá 5 s hạn thành `expired`. |
+| `discard_attempt(attempt)` | security definer | Xoá một bài thi thử đang chạy (không chấm, không ghi tiến độ). |
+| `settle_expired_attempts()` | security definer | Chấm các bài thi thử đã hết giờ mà chưa ai nộp. Được gọi khi mở dashboard / trang exam, **không cần scheduler**. |
+| `get_dashboard()`, `get_exam_overview(exam)`, `get_attempt_state(attempt)` | **security invoker** | Một lần gọi cho cả màn hình; RLS vẫn quyết định người dùng thấy gì. |
+| `admin_list_users()`, `admin_get_user(id)`, `admin_set_user_access(id, exam_ids)` | security definer | Chỉ admin. Đọc `auth.users`; ghi `exam_access`. |
+| `private.can_reveal(attempt)` | schema `private` | Đáp án lộ khi bài đã đóng, hoặc khi `config.showAnswer` (mặc định `true` cho luyện tập). Schema `private` không mở cho API. |
+
+Các hàm security definer đều có `search_path` cố định (`public` hoặc rỗng) để không bị đánh tráo đối tượng.
+
+## 5. Quy trình import dữ liệu đề
+
+File nguồn nằm ngoài git (thư mục `data/`, `.gitignore` loại `*.json`). Mỗi file là mảng `{id, question_number?, question_text, options, correct_answers, explanation}`.
+
+```bash
+npm run import:questions -- ../data --dry-run      # một thư mục (mọi *.json) hoặc một file; --dry-run chỉ báo cáo
+npm run import:questions -- ../data
+```
+
+- **Mã exam, tên, hãng** lấy từ `scripts/lib/catalog.ts`, khoá theo tên file (123 exam). Logo theo `scripts/lib/logos.ts`.
+- **Idempotent:** so khớp theo `(exam, source_id)`, chỉ ghi khi `content_hash` đổi hoặc câu đang bị ẩn; ghi theo lô (upsert).
+- **Câu bỏ khỏi file → `is_active = false`**, không xoá.
+- **Kiểm tra từng câu** (`scripts/lib/questions.ts`): trùng id, thiếu đáp án, câu thường chỉ có < 2 lựa chọn, đáp án nằm ngoài các lựa chọn; câu nhóm thì đáp án phải phủ đủ mọi hàng
+  và là một trong các lựa chọn. Câu lỗi vẫn được lưu nhưng `needs_review = true` (người học không thấy).
+- **Số câu mặc định của đề thi thử** = min(mặc định, số câu dùng được).
+- Script cần `NEXT_PUBLIC_SUPABASE_URL` và `SUPABASE_SERVICE_ROLE_KEY` trong `.env.local`; chỉ chạy trên máy của chủ dự án.
+
+## 6. Logo exam
+
+- Tệp ảnh trong bucket công khai `exam-logos` (giới hạn 256 KB, PNG/SVG/WebP/JPEG); `exams.logo_url` trỏ tới tệp.
+- AWS và Google Cloud: huy hiệu riêng từng chứng chỉ; Microsoft: huy hiệu cấp độ (Fundamentals / Associate / Expert) hoặc huy hiệu chính thức nếu có; hãng khác: logo hãng
+  (`vendor-<hãng>.png`). Ánh xạ nằm ở `scripts/lib/logos.ts`.
+- `npx tsx scripts/logo-sql.ts <url-dự-án>` in ra các câu `UPDATE` để dán vào SQL editor.
+- Hiển thị qua `next/image` (xem [performance.md](performance.md)). Muốn thay logo: **dùng tên tệp mới** (ảnh cũ có thể còn trong cache tới 30 ngày).

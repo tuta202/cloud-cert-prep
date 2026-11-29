@@ -1,0 +1,131 @@
+# Kiến trúc hệ thống
+
+## 1. Bức tranh tổng thể
+
+```mermaid
+flowchart LR
+  B[Trình duyệt] -->|HTML + RSC stream| V[Vercel<br/>Next.js 16 App Router]
+  B -->|PostgREST / RPC bằng JWT của người dùng| S
+  V -->|PostgREST / RPC bằng JWT của người dùng<br/>qua cookie phiên| S[(Supabase<br/>Postgres 17 + Auth + Storage)]
+  V -.->|service_role, chỉ khi admin tạo tài khoản| S
+  B -->|/_next/image| V
+  V -->|lấy logo gốc| ST[(Storage bucket exam-logos)]
+  S --- ST
+```
+
+- **Next.js 16.4.6 + React 19.3**, App Router, Tailwind v4, TypeScript. Không có backend riêng: phần "server" là Server Component và Server Action của Next.
+- **Supabase** cung cấp Postgres 17 (dữ liệu + RLS + hàm), Auth (email + mật khẩu), Storage (bucket công khai `exam-logos`).
+- Có **hai đường** tới database: Server Component / Server Action dùng client có cookie phiên; màn làm bài chạy trong trình duyệt dùng chính JWT của người
+  dùng gọi thẳng PostgREST. Cả hai đều chịu RLS như nhau, nên không có "đường tắt" nào bỏ qua quy tắc.
+- Khoá `service_role` (bỏ qua mọi RLS) chỉ có ở **một chỗ trong web**: `src/lib/supabase/admin.ts` (có `import "server-only"`), dùng trong action tạo tài khoản
+  sau khi đã kiểm tra người gọi là admin. Ngoài ra chỉ script import dữ liệu chạy trên máy của chủ dự án mới dùng nó.
+
+## 2. Luồng một request có đăng nhập
+
+```mermaid
+sequenceDiagram
+  participant B as Trình duyệt
+  participant P as proxy.ts (Next)
+  participant L as (app)/layout
+  participant S as Supabase
+  B->>P: GET /dashboard (cookie phiên)
+  P->>P: getClaims(): kiểm tra JWT ES256 bằng JWKS, không gọi mạng
+  alt chưa đăng nhập
+    P-->>B: redirect về /
+  end
+  P-->>B: khung trang đã dựng sẵn (PPR, ~35 ms)
+  L->>S: get_my_access() + getExams() (cache)
+  L-->>B: stream vỏ ứng dụng (thanh bên, tên)
+  Note over L,S: trang gọi thêm 1 RPC gộp (vd. get_dashboard)
+  L-->>B: stream phần nội dung riêng của người dùng
+```
+
+- `src/proxy.ts` (tên mới của middleware trong Next 16) làm hai việc: làm mới cookie phiên Supabase và chuyển người chưa đăng nhập về `/`.
+  Chỉ `/` và `/auth/*` là công khai.
+- `src/app/(app)/layout.tsx` kiểm tra lại claims (`redirect("/")` nếu mất phiên), nạp danh sách exam + quyền, và dựng `AppShell`.
+  Mọi thứ phụ thuộc người dùng nằm trong `<Suspense>` sau `await connection()`.
+
+## 3. Chiến lược render (Cache Components + Partial Prerendering)
+
+`next.config.ts` bật `cacheComponents` và `partialPrefetching`. Quy ước xuyên suốt:
+
+| Việc | Cách làm | Lý do |
+|---|---|---|
+| Khung trang, skeleton | Prerender tĩnh, phát từ edge | TTFB ~35 ms |
+| Dữ liệu riêng của người dùng | Component async bọc `<Suspense>`, bắt đầu bằng `await connection()` | Đọc cookie/đồng hồ → phải chạy lúc request, stream vào khung |
+| Danh mục exam | `getExams()` dùng `"use cache"`, `cacheLife({stale 300s, revalidate 600s, expire 3600s})`, tag `exams` | Giống nhau cho mọi người, hiếm khi đổi |
+| Dữ liệu dùng lại trong cùng 1 request | `React.cache` (`getMyAccess`, `getDashboard`) | Layout và trang cùng cần, chỉ gọi DB 1 lần |
+| Logo | `next/image` (tối ưu, cache 30 ngày) | Xem [performance.md](performance.md) |
+
+Danh mục exam đọc được **không cần đăng nhập** (bảng `exams` cho role `anon` đọc) chính là để cache dùng chung được; danh mục chỉ gồm tên, mã, số câu,
+mức đạt, logo.
+
+## 4. Các trang (route)
+
+| Route | Vai trò |
+|---|---|
+| `/` | Trang đăng nhập (hai khung: thương hiệu + form). Chỉ đăng nhập, không có đăng ký. |
+| `/dashboard` | Thống kê, bài đang làm dở, hoạt động 14 ngày, danh sách exam nhóm theo hãng (1 RPC `get_dashboard`). |
+| `/vendors/[provider]` | Các exam của một hãng. |
+| `/exams/[code]` | Tổng quan exam (1 RPC `get_exam_overview`): luyện tập theo nhóm câu (tất cả / chưa làm / đã đánh dấu / có ghi chú / khoảng số câu) hoặc thi thử bấm giờ. |
+| `/attempts/[id]` | Màn làm bài (`ExamRunner`). |
+| `/attempts/[id]/result` | Kết quả: điểm, đạt/không đạt, lưới câu đúng/sai, xem lại. |
+| `/notes`, `/questions/[id]` | Ghi chú cá nhân và xem một câu cùng đáp án (chỉ khi câu đó có ghi chú). |
+| `/admin/users`, `/admin/users/new`, `/admin/users/[id]` | Admin: danh sách tài khoản, tạo tài khoản, cấp quyền theo exam. Người không phải admin thấy 404. |
+| `/auth/signout`, `/auth/callback` | Đăng xuất; đổi `code` lấy phiên (chỉ cho chuyển hướng nội bộ). |
+
+## 5. Cấu trúc thư mục
+
+```
+src/
+  proxy.ts                     làm mới phiên + chặn người chưa đăng nhập
+  app/                         các route ở bảng trên ((app) = khu vực sau đăng nhập)
+  components/
+    exam-runner/               màn làm bài: runner, lưới câu, giải thích, ghi chú, cỡ chữ, thiết lập thi thử
+    shell/                     vỏ ứng dụng: thanh bên, breadcrumb, skeleton
+    admin/                     form cấp quyền, form tạo tài khoản
+    ui/                        nút, input, dialog, toast, icon… (không dùng thư viện UI ngoài)
+  lib/
+    supabase/{client,server,proxy,admin}.ts   bốn kiểu client (trình duyệt / server / proxy / service_role)
+    access.ts                  getMyAccess, allowedExams, requireAdmin
+    exams.ts, dashboard.ts     truy vấn có cache
+    grouped.ts                 phân tích câu hỏi dạng nhóm
+    auth-validation.ts         kiểm tra form đăng nhập + việc thông báo lỗi Auth
+    theme*.ts, reading-scale.ts   giao diện Sáng/Tối, cỡ chữ (localStorage)
+scripts/                       import dữ liệu, logo, kiểm thử bảo mật
+supabase/migrations/           14 file SQL, áp dụng theo thứ tự tên
+tests/                         Vitest: validate import, câu nhóm, validate form
+```
+
+## 6. Thiết kế màn làm bài (`ExamRunner`)
+
+Đây là phần phức tạp nhất phía client; mục tiêu là **không mất đáp án** và **ít request**.
+
+- **Nạp dữ liệu:** 1 lần gọi `get_attempt_state` (đáp án đã chọn + id các câu đã đánh dấu/có ghi chú). Nội dung câu hỏi nạp theo **cửa sổ** quanh câu hiện tại
+  (từ câu trước đến 5 câu sau) bằng một truy vấn `in (…)`; chỉ chọn cột không có đáp án (`QUESTION_COLUMNS`). Ghi chú chỉ tải cho các câu *có* ghi chú.
+- **Chấm và lộ đáp án:** luyện tập gọi RPC `check_answer` (chấm + trả đáp án + giải thích); thi bấm giờ chỉ `save_answer` (không lộ gì), đến khi nộp mới
+  `submit_attempt` chấm toàn bộ. Quy tắc nằm trong DB (xem [security.md](security.md)).
+- **Lưu đáp án thi thử:** hàng đợi `unsaved` (Map) gửi lần lượt qua `save_answer`; lỗi mạng thì thử lại với độ trễ tăng dần (1,5 s → tối đa 15 s); lỗi do server từ chối
+  (vd. hết giờ) thì bỏ, báo lỗi. Có chỉ báo "Saved / Saving / Not saved · retrying", tự gửi lại khi mạng về hoặc tab hiện lại, và hộp cảnh báo `beforeunload`
+  nếu còn đáp án chưa lưu. Nút nộp bài đợi hàng đợi rỗng.
+- **Vị trí đang làm:** ghi `current_index` tối đa mỗi 8 s, cộng 1 lần khi ẩn tab/rời trang (không ghi mỗi lần bấm Next).
+- **Hết giờ:** hạn chót (`deadline_at`) do server giữ, đồng hồ phía client chỉ để hiển thị; nộp trễ quá 5 s thì bài bị tính `expired`. Mở một bài đã quá hạn sẽ tự
+  chấm rồi chuyển sang kết quả.
+- **Đồng hồ và cảnh báo:** thanh thời gian, cảnh báo còn 10/5/1 phút (vùng aria-live), chỉ báo nhịp độ (ahead / on / behind) so với tiến độ.
+- **Xem lại trước khi nộp (thi thử):** hộp thoại liệt kê câu chưa làm, thiếu lựa chọn, đã đánh cờ; nhảy tới từng câu. Cờ lưu trong cột `attempts.flagged`.
+- **Tiện ích:** phím tắt (A–F chọn, Enter kiểm tra/tiếp, ←/→), nút "I don't know · show the answer", gạch đáp án (lưu `localStorage` theo từng bài),
+  phóng to ảnh trong câu hỏi, cỡ chữ A−/A+ (0,9 / 1 / 1,15 / 1,3; `localStorage`), giải thích gập gọn khi dài, bố cục riêng cho điện thoại.
+
+## 7. Giao diện Sáng / Tối / Hệ thống
+
+- Thuộc tính `data-theme` trên `<html>`; token màu là biến CSS trong `globals.css`. Khối token tối được khai báo **hai lần giống hệt nhau** (một cho
+  `prefers-color-scheme` khi không ép sáng, một cho `data-theme="dark"`): sửa một nơi phải sửa cả hai.
+- Một script nhỏ trong `<head>` đặt `data-theme` trước khi React chạy nên không bị nháy; `<html>` có `suppressHydrationWarning`.
+- Lựa chọn lưu trong `localStorage` (`theme`; "Hệ thống" = không có khoá). Cỡ chữ cũng vậy (`examTextScale`). Chúng **theo từng trình duyệt**, không theo tài khoản.
+- `theme-init.ts` (script thuần) tách khỏi `theme.ts` (hook): layout gốc là Server Component, không được import module có `useSyncExternalStore`.
+
+## 8. Tài khoản và quyền (tóm tắt, chi tiết ở security.md)
+
+- Đăng nhập bằng email + mật khẩu (Supabase Auth). **Không có đăng ký công khai** (đã tắt trên cloud và local).
+- Admin tạo tài khoản ở `/admin/users/new` (đặt hoặc sinh mật khẩu, gửi cho người đó), rồi tick exam được dùng ở `/admin/users/[id]`.
+- Cờ admin là một dòng trong bảng `admins`, đặt tay một lần bằng SQL, **không bao giờ từ giao diện**.
