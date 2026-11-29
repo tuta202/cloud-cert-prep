@@ -9,7 +9,7 @@ export const TINT_BG: Record<Tint, string> = {
   purple: "bg-tint-purple",
 };
 
-const BY_PROVIDER: Record<string, Tint> = { aws: "yellow", gcp: "blue", azure: "purple" };
+const BY_PROVIDER: Record<string, Tint> = { aws: "yellow", gcp: "blue", microsoft: "purple", comptia: "pink", pmi: "green", scrum: "yellow", istqb: "blue", nvidia: "green", claude: "pink" };
 const ROTATION: Tint[] = ["yellow", "green", "blue", "pink", "purple"];
 
 export function tintFor(provider: string, index = 0): Tint {

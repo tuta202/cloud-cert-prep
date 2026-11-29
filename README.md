@@ -4,10 +4,9 @@ Next.js 16 · TypeScript · Tailwind v4 · Supabase (Auth + Postgres).
 
 ## Setup
 1. Create a Supabase project; copy the project URL and publishable (anon) key into `.env.local` (see `.env.example`).
-2. Google Cloud Console → APIs & Services → Credentials → OAuth client (Web). Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`.
-3. Supabase → Authentication → Providers → Google: paste the client ID and secret.
-4. Supabase → Authentication → URL Configuration: Site URL `http://localhost:3000`; add redirect URL `http://localhost:3000/auth/callback` (and your production URL later).
-5. `npm install && npm run dev`.
+2. Supabase → Authentication → Providers: keep Email enabled (sign-in and sign-up use email + password).
+3. Supabase → Authentication → URL Configuration: Site URL `http://localhost:3000`; add redirect URL `http://localhost:3000/auth/callback` (and your production URL later).
+4. `npm install && npm run dev`.
 
 See `../PLAN.md` for the full roadmap.
 
@@ -33,7 +32,7 @@ npm run import:questions -- data/gcp/pca.json
 npm run import:questions -- data/aws/saa-c03.json
 npm run dev
 ```
-Google sign-in needs a real Google OAuth client; for local testing create an email user through the Auth admin API instead.
+Sign up with any email on the local site; the local Supabase does not require email confirmation.
 
 ## Tests
 ```bash
@@ -45,4 +44,4 @@ npm run lint && npx tsc --noEmit
 1. Create the Supabase project, run `supabase link --project-ref <ref>` then `supabase db push`.
 2. Import the questions once with the cloud URL and service-role key (never put the service-role key in Vercel).
 3. In Vercel set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-4. Supabase → Auth → URL Configuration: set Site URL to the Vercel domain and add `https://<domain>/auth/callback` to redirect URLs; add the Supabase callback URL to the Google OAuth client.
+4. Supabase → Auth → URL Configuration: set Site URL to the Vercel domain and add `https://<domain>/auth/callback` to redirect URLs.

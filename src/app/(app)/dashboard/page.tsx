@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getDashboard } from "@/lib/dashboard";
 import { getExams } from "@/lib/exams";
 import { TINT_BG, tintFor } from "@/lib/tint";
-import type { Provider } from "@/types/db";
+import { providerLabel, providerRank } from "@/lib/providers";
 import { ActivityChart } from "@/components/ui/activity-chart";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,7 +15,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatTile } from "@/components/ui/stat-tile";
 import { cn } from "@/lib/cn";
 
-const PROVIDER_LABEL: Record<Provider, string> = { aws: "AWS", gcp: "Google Cloud", azure: "Microsoft Azure" };
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 async function Hero() {
@@ -60,35 +59,48 @@ async function ExamCards() {
       </Card>
     );
   }
-  const rows = list.map((e, i) => ({ exam: e, tint: tintFor(e.provider, i) }));
+  // One section per vendor, in a fixed order; exams inside are already sorted by title.
+  const groups = new Map<string, typeof list>();
+  for (const e of list) groups.set(e.provider, [...(groups.get(e.provider) ?? []), e]);
+  const sections = [...groups].sort(([a], [b]) => providerRank(a) - providerRank(b) || a.localeCompare(b));
 
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {rows.map(({ exam, tint }) => (
-          <li key={exam.id}>
-            <Link
-              href={`/exams/${exam.code}`}
-              className={cn("group flex h-full min-h-44 flex-col rounded-2xl p-5 transition-shadow duration-150 hover:shadow-lg", TINT_BG[tint])}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-surface/70 text-fg" aria-hidden>
-                  <IconCloud />
-                </span>
-                <span className="inline-flex size-8 items-center justify-center rounded-full bg-surface/70 text-fg opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden>
-                  <IconArrowUpRight className="size-4" />
-                </span>
-              </div>
+    <div className="space-y-8">
+      {sections.map(([provider, exams]) => (
+        <section key={provider} aria-labelledby={`vendor-${provider}`}>
+          <h3 id={`vendor-${provider}`} className="mb-3 flex items-baseline gap-2 text-card font-semibold">
+            {providerLabel(provider)}
+            <span className="text-meta font-normal text-fg-muted">{exams.length} {exams.length === 1 ? "exam" : "exams"}</span>
+          </h3>
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {exams.map((exam, i) => (
+              <li key={exam.id}>
+                <Link
+                  href={`/exams/${exam.code}`}
+                  className={cn("group flex h-full min-h-44 flex-col rounded-2xl p-5 transition-shadow duration-150 hover:shadow-lg", TINT_BG[tintFor(exam.provider, i)])}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="flex size-10 items-center justify-center rounded-xl bg-surface/70 text-fg" aria-hidden>
+                      <IconCloud />
+                    </span>
+                    <span className="inline-flex size-8 items-center justify-center rounded-full bg-surface/70 text-fg opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden>
+                      <IconArrowUpRight className="size-4" />
+                    </span>
+                  </div>
 
-              <div className="mt-auto pt-8">
-                <h3 className="text-card font-semibold leading-snug text-fg">{exam.title}</h3>
-                <p className="mt-0.5 text-label text-fg/80">
-                  {PROVIDER_LABEL[exam.provider]} · {exam.code}
-                </p>
-              </div>
-            </Link>
-          </li>
+                  <div className="mt-auto pt-8">
+                    <h4 className="text-card font-semibold leading-snug text-fg">{exam.title}</h4>
+                    <p className="mt-0.5 text-label text-fg/80">
+                      {providerLabel(exam.provider)} · {exam.code}
+                    </p>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   );
 }
 

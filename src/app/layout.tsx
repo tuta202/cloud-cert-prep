@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "CloudCert Prep",
-  description: "Practice AWS, GCP and Azure certification questions",
+  description: "Practice certification exam questions: cloud, security, project management and more",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

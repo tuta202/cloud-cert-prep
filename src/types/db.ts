@@ -1,9 +1,7 @@
-export type Provider = "aws" | "gcp" | "azure";
-
 export type Exam = {
   id: string;
   code: string;
-  provider: Provider;
+  provider: string;
   title: string;
   question_count: number;
   default_duration_min: number;

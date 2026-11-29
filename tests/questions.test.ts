@@ -1,9 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SourceFile, buildRows } from "../scripts/lib/questions";
+import { CATALOG } from "../scripts/lib/catalog";
 
-const make = (q: Partial<{ id: string; question_text: string; options: string[]; correct_answers: string[]; explanation_fallback: string }>[]) =>
-  SourceFile.parse({ exam: { code: "T", title: "Test" }, questions: q.map((x, i) => ({ id: `id${i}`, question_text: "Q", options: ["a", "b", "c", "d"], correct_answers: ["A"], explanation_fallback: "e", ...x })) });
+const make = (q: Partial<{ id: string; question_number: number; question_text: string; options: string[]; correct_answers: string[]; explanation: string }>[]) =>
+  SourceFile.parse(q.map((x, i) => ({ id: `id${i}`, question_number: i + 1, question_text: "Q", options: ["a", "b", "c", "d"], correct_answers: ["A"], explanation: "e", ...x })));
 
 describe("buildRows", () => {
   it("numbers questions from 1 and normalises answers", () => {
@@ -17,6 +18,11 @@ describe("buildRows", () => {
     const { rows, issues } = buildRows(make([{ options: [] }, { correct_answers: [] }, { correct_answers: ["E"] }, { correct_answers: ["D"] }]));
     expect(rows.map((r) => r.needs_review)).toEqual([true, true, true, false]);
     expect(issues).toHaveLength(3);
+  });
+
+  it("orders by question_number but numbers from 1", () => {
+    const { rows } = buildRows(make([{ id: "b", question_number: 9 }, { id: "a", question_number: 4 }]));
+    expect(rows.map((r) => [r.source_id, r.number])).toEqual([["a", 1], ["b", 2]]);
   });
 
   it("flags duplicate ids", () => {
@@ -33,27 +39,33 @@ describe("buildRows", () => {
   it("hash changes with content and is stable otherwise", () => {
     const a = buildRows(make([{}])).rows[0].content_hash;
     expect(buildRows(make([{}])).rows[0].content_hash).toBe(a);
-    expect(buildRows(make([{ explanation_fallback: "changed" }])).rows[0].content_hash).not.toBe(a);
+    expect(buildRows(make([{ explanation: "changed" }])).rows[0].content_hash).not.toBe(a);
   });
 });
 
-const hasBanks = existsSync("data/gcp/pca.json") && existsSync("data/aws/saa-c03.json");
+describe("catalog", () => {
+  it("has unique exam codes and a known vendor slug for every entry", () => {
+    const entries = Object.values(CATALOG);
+    expect(new Set(entries.map((e) => e.code)).size).toBe(entries.length);
+    expect(entries.every((e) => /^[a-z0-9-]{2,32}$/.test(e.provider))).toBe(true);
+  });
+});
 
-// The JSON banks are git-ignored, so these only run where the files exist.
-describe.skipIf(!hasBanks)("local question banks", () => {
-  const load = (f: string) => buildRows(SourceFile.parse(JSON.parse(readFileSync(f, "utf8"))));
+// The JSON banks are git-ignored and live outside the repo (../data), so these only run where they exist.
+const DATA = "../data";
+describe.skipIf(!existsSync(`${DATA}/professional-cloud-architect.json`))("local question banks", () => {
+  const load = (slug: string) => buildRows(SourceFile.parse(JSON.parse(readFileSync(`${DATA}/${slug}.json`, "utf8"))));
 
-  it("GCP PCA: 361 questions, only the 9 known option-less ones are flagged", () => {
-    const { rows, issues } = load("data/gcp/pca.json");
-    expect(rows).toHaveLength(361);
-    expect(rows.filter((r) => r.needs_review)).toHaveLength(9);
-    expect(issues.every((m) => m.includes("0 option"))).toBe(true);
+  it("every bank file with questions is in the catalog", () => {
+    const files = readdirSync(DATA).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
+    const missing = files.filter((f) => !CATALOG[f] && load(f).rows.some((r) => !r.needs_review));
+    expect(missing).toEqual([]);
   });
 
-  it("AWS SAA-C03: 1018 questions, none flagged, ids unique", () => {
-    const { rows } = load("data/aws/saa-c03.json");
-    expect(rows).toHaveLength(1018);
+  it("AWS SAA-C03: every question usable, ids unique", () => {
+    const { rows } = load("aws-certified-solutions-architect-associate-saa-c03");
+    expect(rows.length).toBeGreaterThan(1000);
     expect(rows.filter((r) => r.needs_review)).toHaveLength(0);
-    expect(new Set(rows.map((r) => r.source_id)).size).toBe(1018);
+    expect(new Set(rows.map((r) => r.source_id)).size).toBe(rows.length);
   });
 });

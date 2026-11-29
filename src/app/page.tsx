@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import { EmailAuthForm } from "@/components/email-auth-form";
 import { Card } from "@/components/ui/card";
 
@@ -25,7 +24,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
           </span>
           <div className="space-y-1.5">
             <h1 className="text-balance text-2xl font-semibold tracking-tight">Sign in to CloudCert Prep</h1>
-            <p className="text-meta text-fg-muted">Practice for AWS, Google Cloud and Azure certification exams.</p>
+            <p className="text-meta text-fg-muted">Practice for cloud, security, project management and testing certification exams.</p>
           </div>
         </div>
 
@@ -33,12 +32,6 @@ export default function Home({ searchParams }: PageProps<"/">) {
           <Suspense>
             <AuthError searchParams={searchParams} />
           </Suspense>
-          <GoogleSignInButton />
-          <div className="flex items-center gap-3 text-label uppercase tracking-wide text-fg-muted" aria-hidden>
-            <span className="h-px flex-1 bg-border" />
-            or
-            <span className="h-px flex-1 bg-border" />
-          </div>
           <EmailAuthForm />
         </Card>
 

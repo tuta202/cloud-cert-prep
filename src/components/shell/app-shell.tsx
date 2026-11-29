@@ -8,12 +8,8 @@ import { ToastProvider } from "@/components/ui/toast";
 import { IconCap, IconChevronRight, IconClose, IconDashboard, IconMenu, IconNote, IconSearch, IconSignOut } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 
-export type ShellExam = { code: string; title: string; provider: "aws" | "gcp" | "azure" };
 type User = { name: string; email: string };
-type Props = { exams: ShellExam[]; user: User; children: React.ReactNode };
-
-/** "SAA-C03" -> "SAA", "GCP-PCA" -> "PCA": a short label for the icon rail. */
-const shortCode = (code: string) => code.replace(/^(AWS|GCP|AZ)-/i, "").split("-")[0].slice(0, 4);
+type Props = { user: User; children: React.ReactNode };
 
 type Variant = "rail" | "drawer";
 
@@ -57,7 +53,7 @@ function NavItem({
   );
 }
 
-function NavList({ exams, variant, onNavigate }: { exams: ShellExam[]; variant: Variant; onNavigate?: () => void }) {
+function NavList({ variant, onNavigate }: { variant: Variant; onNavigate?: () => void }) {
   const pathname = usePathname();
   const drawer = variant === "drawer";
   return (
@@ -65,26 +61,6 @@ function NavList({ exams, variant, onNavigate }: { exams: ShellExam[]; variant: 
       <NavItem href="/dashboard" label="Dashboard" active={pathname === "/dashboard"} icon={<IconDashboard className="size-5" />} variant={variant} onNavigate={onNavigate} />
       <NavItem href="/notes" label="My notes" active={pathname.startsWith("/notes") || pathname.startsWith("/questions")} icon={<IconNote className="size-5" />} variant={variant} onNavigate={onNavigate} />
 
-      {exams.length > 0 && (
-        <>
-          {drawer ? (
-            <p className="mt-4 px-3 pb-1 text-label font-medium uppercase tracking-wide text-sidebar-muted">Exams</p>
-          ) : (
-            <span className="my-1 h-px w-6 bg-white/10" aria-hidden />
-          )}
-          {exams.map((e) => (
-            <NavItem
-              key={e.code}
-              href={`/exams/${e.code}`}
-              label={drawer ? `${e.code} · ${e.title}` : `${e.code} · ${e.title}`}
-              active={pathname === `/exams/${e.code}`}
-              variant={variant}
-              onNavigate={onNavigate}
-              icon={<span className={cn("font-semibold tracking-tight", drawer ? "text-meta" : "text-label")}>{shortCode(e.code)}</span>}
-            />
-          ))}
-        </>
-      )}
     </nav>
   );
 }
@@ -154,7 +130,7 @@ function Breadcrumbs() {
   );
 }
 
-export function AppShell({ exams, user, children }: Props) {
+export function AppShell({ user, children }: Props) {
   const pathname = usePathname();
   // The drawer is tied to the route it was opened on, so any navigation closes it.
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
@@ -172,7 +148,7 @@ export function AppShell({ exams, user, children }: Props) {
             <div className="flex h-full flex-col items-center rounded-[22px] bg-sidebar py-5 shadow-xl shadow-slate-900/10">
               <Logo />
               <div className="mt-6 flex-1">
-                <NavList exams={exams} variant="rail" />
+                <NavList variant="rail" />
               </div>
               <SignOut variant="rail" />
             </div>
@@ -191,7 +167,7 @@ export function AppShell({ exams, user, children }: Props) {
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto">
-                <NavList exams={exams} variant="drawer" onNavigate={() => setDrawer(false)} />
+                <NavList variant="drawer" onNavigate={() => setDrawer(false)} />
               </div>
               <div className="mt-4 border-t border-white/10 pt-3">
                 <p className="truncate px-3 pb-2 text-label text-sidebar-muted">{user.email || user.name}</p>

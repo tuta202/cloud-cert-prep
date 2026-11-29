@@ -1,18 +1,17 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-export const SourceFile = z.object({
-  exam: z.object({ code: z.string().min(1), title: z.string().min(1) }),
-  questions: z.array(
-    z.object({
-      id: z.string().min(1),
-      question_text: z.string(),
-      options: z.array(z.string()),
-      correct_answers: z.array(z.string()),
-      explanation_fallback: z.string().optional().default(""),
-    }),
-  ),
-});
+/** One question bank file = a plain array of these (extra fields such as topic, exam_id are ignored). */
+export const SourceFile = z.array(
+  z.object({
+    id: z.string().min(1),
+    question_number: z.number().optional(),
+    question_text: z.string(),
+    options: z.array(z.string()),
+    correct_answers: z.array(z.string()),
+    explanation: z.string().optional().default(""),
+  }),
+);
 
 export type Row = {
   source_id: string;
@@ -31,7 +30,9 @@ const clean = (s: string) => s.replace(/\u00a0/g, " ").trim();
 export function buildRows(src: z.infer<typeof SourceFile>) {
   const seen = new Set<string>();
   const issues: string[] = [];
-  const rows: Row[] = src.questions.map((q, i) => {
+  // Keep the exam's own order; the stored number is the position in that order (1, 2, 3, ...).
+  const ordered = [...src].sort((a, b) => (a.question_number ?? 0) - (b.question_number ?? 0));
+  const rows: Row[] = ordered.map((q, i) => {
     const number = i + 1;
     const options = q.options.map(clean);
     const answers = [...new Set(q.correct_answers.map((a) => a.trim().toUpperCase()))].sort();
@@ -45,7 +46,7 @@ export function buildRows(src: z.infer<typeof SourceFile>) {
     }
     if (problems.length) issues.push(`#${number} (${q.id}): ${problems.join("; ")}`);
     const question_text = clean(q.question_text);
-    const explanation = clean(q.explanation_fallback);
+    const explanation = clean(q.explanation);
     const content_hash = createHash("sha256")
       .update(JSON.stringify([question_text, options, answers, explanation, number]))
       .digest("hex");
