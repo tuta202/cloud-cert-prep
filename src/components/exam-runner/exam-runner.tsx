@@ -9,7 +9,7 @@ import { describeAnswers, groupAnswer, parseGroups, valueOfRow } from "@/lib/gro
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconChevronRight, IconClock, IconGrid, IconX } from "@/components/ui/icons";
+import { IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconChevronRight, IconClock, IconFlag, IconGrid, IconX } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { QUESTION_COLUMNS, letter, type AnswerState, type Question, type Reveal } from "@/types/db";
@@ -24,6 +24,8 @@ type Props = {
   examTitle: string;
   questionIds: string[];
   initialIndex: number;
+  /** Timed exams: the questions flagged to come back to (kept on the attempt). */
+  initialFlagged: string[];
   mode: "practice" | "timed";
   status: "in_progress" | "submitted" | "expired";
   deadlineAt: string | null;
@@ -39,7 +41,30 @@ function clock(sec: number) {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initialIndex, mode, status, deadlineAt, serverNow }: Props) {
+function JumpList({ title, positions, onPick }: { title: string; positions: number[]; onPick: (position: number) => void }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="text-meta font-semibold">
+        {title} <span className="font-normal text-fg-muted tabular-nums">({positions.length})</span>
+      </h3>
+      <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+        {positions.map((i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => onPick(i)}
+            aria-label={`Go to question ${i + 1}`}
+            className="h-9 min-w-9 rounded-lg border border-border bg-surface px-2 text-meta font-medium tabular-nums transition-colors hover:border-fg-subtle hover:bg-surface-2"
+          >
+            {i + 1}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initialIndex, initialFlagged, mode, status, deadlineAt, serverNow }: Props) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const { toast } = useToast();
@@ -53,6 +78,8 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const [questions, setQuestions] = useState<Record<string, Question>>({});
   const [answers, setAnswers] = useState<Record<string, AnswerState>>({});
   const [bookmarks, setBookmarks] = useState<Set<string>>(new Set());
+  const [flagged, setFlagged] = useState<Set<string>>(() => new Set(initialFlagged));
+  const flagChain = useRef<Promise<unknown>>(Promise.resolve());
   // Which questions have a note (known up front) and the text of the notes loaded so far (fetched with the question window).
   const [noted, setNoted] = useState<Set<string>>(new Set());
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -84,6 +111,15 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   // Bookmarks belong to the user and the question, in every mode (they are also the "Bookmarked" practice pool).
   const bookmarkCount = bookmarks.size;
   const page = gridPage ?? Math.floor(index / GRID_PAGE_SIZE);
+  // Review-before-submit lists (timed exam): positions in exam order.
+  const unansweredAt = questionIds.flatMap((id, i) => ((answers[id]?.selected.length ?? 0) > 0 ? [] : [i]));
+  // Started but not finished (e.g. 1 of 2 picks, or 1 of 3 rows): graded wrong, so worth a second look.
+  const incompleteAt = questionIds.flatMap((id, i) => {
+    const picked = answers[id]?.selected.length ?? 0;
+    const need = questions[id]?.answer_count;
+    return picked > 0 && need !== undefined && picked < need ? [i] : [];
+  });
+  const flaggedAt = questionIds.flatMap((id, i) => (flagged.has(id) ? [i] : []));
   const noteReady = stateLoaded && (!noted.has(qid) || notes[qid] !== undefined);
 
   // Initial load: this attempt's answers plus its bookmarks and notes, in a single call.
@@ -125,6 +161,23 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
         setQuestions((prev) => ({ ...prev, ...Object.fromEntries((data as Question[]).map((x) => [x.id, x])) }));
       });
   }, [supabase, questionIds, index, questions]);
+
+  // Timed exam: the review screen needs to know how many picks each answered question requires, including the ones answered
+  // before a reload, so load those questions too (in small batches to keep the request address short).
+  useEffect(() => {
+    if (!live || !stateLoaded) return;
+    const ids = Object.keys(answers).filter((id) => answers[id].selected.length > 0 && !questions[id]);
+    for (let i = 0; i < ids.length; i += 50) {
+      supabase
+        .from("questions")
+        .select(QUESTION_COLUMNS)
+        .in("id", ids.slice(i, i + 50))
+        .then(({ data, error }) => {
+          if (error) return setError(error.message);
+          setQuestions((prev) => ({ ...prev, ...Object.fromEntries((data as Question[]).map((x) => [x.id, x])) }));
+        });
+    }
+  }, [supabase, live, stateLoaded, answers, questions]);
 
   // Note text for the same window of questions, fetched only for the ones that have a note.
   useEffect(() => {
@@ -326,6 +379,19 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     }
   }
 
+  /** Timed exam: flag or un-flag this question. Writes are chained so they cannot arrive out of order. */
+  function toggleFlag() {
+    if (!live) return;
+    const next = new Set(flagged);
+    if (!next.delete(qid)) next.add(qid);
+    setFlagged(next);
+    const list = questionIds.filter((id) => next.has(id));
+    flagChain.current = flagChain.current.then(async () => {
+      const { error } = await supabase.from("attempts").update({ flagged: list }).eq("id", attemptId);
+      if (error) setError(`Could not save the flag: ${error.message}`);
+    });
+  }
+
   const onNoteSaved = useCallback((id: string, content: string | null) => {
     setNotes((prev) => {
       if (content === null) {
@@ -439,6 +505,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       page={page}
       answers={gridAnswers}
       bookmarks={bookmarks}
+      flagged={live ? flagged : undefined}
       noted={noted}
       onPage={setGridPage}
       onGo={go}
@@ -483,38 +550,59 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
           </div>
 
           {live && (
-            <div className="sticky top-16 z-10 flex items-center justify-between gap-3 rounded-2xl lg:top-4 border border-border bg-surface/95 px-4 py-2.5 backdrop-blur">
-              <div className="flex items-center gap-2.5">
+            <div className="sticky top-2 z-10 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface/95 px-3 py-1.5 backdrop-blur sm:rounded-2xl sm:px-4 sm:py-2.5 lg:top-4">
+              <div className="flex items-center gap-2 sm:gap-2.5">
                 <IconClock
-                  className={`size-5 ${remaining !== null && remaining <= 60 ? "text-danger-fg" : remaining !== null && remaining <= 600 ? "text-warning-fg" : "text-fg-muted"}`}
+                  className={`size-4 sm:size-5 ${remaining !== null && remaining <= 60 ? "text-danger-fg" : remaining !== null && remaining <= 600 ? "text-warning-fg" : "text-fg-muted"}`}
                 />
                 <div
                   role="timer"
                   aria-label="Time remaining"
-                  className={`font-mono text-xl font-semibold tabular-nums ${remaining !== null && remaining <= 60 ? "text-danger-fg" : remaining !== null && remaining <= 600 ? "text-warning-fg" : "text-fg"}`}
+                  className={`font-mono text-lg font-semibold tabular-nums sm:text-xl ${remaining !== null && remaining <= 60 ? "text-danger-fg" : remaining !== null && remaining <= 600 ? "text-warning-fg" : "text-fg"}`}
                 >
                   {remaining === null ? "--:--" : clock(remaining)}
                 </div>
+                <span className="text-label tabular-nums text-fg-muted sm:hidden">
+                  {answeredCount}/{total}
+                </span>
               </div>
-              <Button onClick={() => setConfirmOpen(true)} disabled={submitting}>
-                {submitting ? "Submitting…" : "Submit exam"}
+              <Button size="sm" onClick={() => setConfirmOpen(true)} disabled={submitting} className="sm:h-10 sm:px-4 sm:text-body">
+                {submitting ? "Submitting…" : "Review & submit"}
               </Button>
             </div>
           )}
 
-          <article className="rounded-2xl border border-border bg-surface p-4 sm:p-7">
-            <header className="mb-5 flex items-start justify-between gap-3 border-b border-border-subtle pb-4">
+          <article className="rounded-2xl border border-border bg-surface p-3 sm:p-7">
+            <header className="mb-4 flex items-start justify-between gap-3 border-b border-border-subtle pb-3 sm:mb-5 sm:pb-4">
               <div className="space-y-1.5">
                 <p className="text-meta font-medium text-fg-muted tabular-nums">
                   Question {index + 1} of {total}
                   {q && <span className="font-normal"> · #{q.number}</span>}
                 </p>
                 {groups ? (
-                  <Badge tone="warning">{required === 1 ? "Choose one" : `Answer all ${required} rows`}</Badge>
+                  <Badge tone={selected.length === required ? "success" : "warning"}>
+                    {required === 1 ? "Choose one" : selected.length === 0 ? `Answer all ${required} rows` : `${selected.length} of ${required} rows answered`}
+                  </Badge>
                 ) : (
-                  required > 1 && <Badge tone="warning">Select {required} answers</Badge>
+                  required > 1 && (
+                    <Badge tone={selected.length === required ? "success" : "warning"}>
+                      {selected.length === 0 ? `Select ${required} answers` : `${selected.length} of ${required} selected`}
+                    </Badge>
+                  )
                 )}
               </div>
+              <span className="flex shrink-0 items-center gap-2">
+              {live && (
+                <button
+                  onClick={toggleFlag}
+                  aria-pressed={flagged.has(qid)}
+                  className={`${toggleBtn} ${flagged.has(qid) ? "border-danger/40 bg-danger-subtle text-danger-fg" : toggleOff}`}
+                >
+                  <IconFlag filled={flagged.has(qid)} className="size-4" />
+                  <span className="hidden sm:inline">{flagged.has(qid) ? "Flagged" : "Flag for review"}</span>
+                  <span className="sm:hidden">{flagged.has(qid) ? "Flagged" : "Flag"}</span>
+                </button>
+              )}
               <button
                 onClick={toggleBookmark}
                 aria-pressed={bookmarks.has(qid)}
@@ -523,6 +611,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                 <IconBookmark filled={bookmarks.has(qid)} className="size-4" />
                 {bookmarks.has(qid) ? "Bookmarked" : "Bookmark"}
               </button>
+              </span>
             </header>
 
             {!q ? (
@@ -534,7 +623,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
               </div>
             ) : (
               <>
-                <Markdown className="prose-lg leading-8 text-fg">{q.question_text}</Markdown>
+                <Markdown className="prose-base leading-7 text-fg sm:prose-lg sm:leading-8">{q.question_text}</Markdown>
                 {groups ? (
                   <div role="group" aria-label="Answer each row" className="mt-6 space-y-3">
                     {groups.map((g) => {
@@ -600,17 +689,17 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                         onClick={() => toggle(i)}
                         aria-pressed={on}
                         disabled={locked}
-                        className={`flex min-h-12 w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors duration-150 sm:p-3.5 ${style}`}
+                        className={`flex min-h-12 w-full items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors duration-150 sm:gap-3 sm:p-3.5 ${style}`}
                       >
                         <span
-                          className={`flex size-7 shrink-0 items-center justify-center text-meta font-semibold ${required > 1 ? "rounded-md" : "rounded-full"} ${
+                          className={`flex size-6 shrink-0 items-center justify-center text-label font-semibold sm:size-7 sm:text-meta ${required > 1 ? "rounded-md" : "rounded-full"} ${
                             locked && isRight ? "bg-success text-white" : locked && on ? "bg-danger text-white" : on ? "bg-brand text-on-brand" : "bg-surface-2 text-fg ring-1 ring-border"
                           }`}
                         >
                           {l}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <Markdown className="prose-p:my-0 prose-p:leading-7">{opt}</Markdown>
+                          <Markdown className="prose-p:my-0 prose-p:leading-6 sm:prose-p:leading-7">{opt}</Markdown>
                         </span>
                         {locked && isRight && <IconCheck className="mt-1 size-5 shrink-0 text-success-fg" />}
                         {locked && on && !isRight && <IconX className="mt-1 size-5 shrink-0 text-danger-fg" />}
@@ -618,6 +707,15 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                     );
                   })}
                 </div>
+                )}
+                {practicing && !locked && selected.length !== required && (
+                  <p className="mt-3 text-label text-fg-muted" aria-live="polite">
+                    {groups
+                      ? `Answer every row to check (${selected.length} of ${required} done).`
+                      : required > 1
+                        ? `Select ${required - selected.length} more answer${required - selected.length === 1 ? "" : "s"} to check.`
+                        : "Choose an answer to check it."}
+                  </p>
                 )}
                 {practicing && !locked && (
                   <button
@@ -658,23 +756,55 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
         </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:left-24 xl:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:left-24 xl:hidden">
         {actionBar}
       </div>
 
       <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} label={practicing ? "Finish session" : "Submit exam"}>
         <div className="space-y-4 p-5">
-          <h2 className="text-section font-semibold">{practicing ? "Finish session?" : "Submit exam?"}</h2>
-          <p className="text-meta text-fg-muted">
-            {practicing
-              ? `${total - answeredCount} question(s) are not checked yet and will show as skipped.`
-              : (total - answeredCount > 0 ? `${total - answeredCount} unanswered question(s) will be marked wrong. ` : "All questions are answered. ") +
-                (bookmarkCount > 0 ? `${bookmarkCount} bookmarked. ` : "") +
-                "You cannot change answers after submitting."}
-          </p>
+          <h2 className="text-section font-semibold">{practicing ? "Finish session?" : "Review before you submit"}</h2>
+          {practicing ? (
+            <p className="text-meta text-fg-muted">{`${total - answeredCount} question(s) are not checked yet and will show as skipped.`}</p>
+          ) : (
+            <>
+              <p className="text-meta text-fg-muted">
+                {`${answeredCount - incompleteAt.length} of ${total} fully answered${incompleteAt.length ? ` · ${incompleteAt.length} incomplete` : ""}${unansweredAt.length ? ` · ${unansweredAt.length} unanswered` : ""}${flaggedAt.length ? ` · ${flaggedAt.length} flagged` : ""}. Incomplete and unanswered questions are marked wrong, and you cannot change answers after submitting.`}
+              </p>
+              {unansweredAt.length > 0 && (
+                <JumpList
+                  title="Unanswered"
+                  positions={unansweredAt}
+                  onPick={(i) => {
+                    setConfirmOpen(false);
+                    go(i);
+                  }}
+                />
+              )}
+              {incompleteAt.length > 0 && (
+                <JumpList
+                  title="Incomplete"
+                  positions={incompleteAt}
+                  onPick={(i) => {
+                    setConfirmOpen(false);
+                    go(i);
+                  }}
+                />
+              )}
+              {flaggedAt.length > 0 && (
+                <JumpList
+                  title="Flagged for review"
+                  positions={flaggedAt}
+                  onPick={(i) => {
+                    setConfirmOpen(false);
+                    go(i);
+                  }}
+                />
+              )}
+            </>
+          )}
           <div className="flex gap-2 pt-1">
             <Button variant="secondary" size="lg" onClick={() => setConfirmOpen(false)} className="flex-1">
-              Keep going
+              {practicing ? "Keep going" : "Back to exam"}
             </Button>
             <Button
               size="lg"

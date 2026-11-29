@@ -162,6 +162,7 @@ function Breadcrumbs() {
 
 export function AppShell({ vendors, isAdmin, user, children }: Props) {
   const pathname = usePathname();
+  const examPage = /^\/attempts\/[^/]+$/.test(pathname);
   // The drawer is tied to the route it was opened on, so any navigation closes it.
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const drawer = drawerPath === pathname;
@@ -208,7 +209,13 @@ export function AppShell({ vendors, isAdmin, user, children }: Props) {
           </Dialog>
 
           <div className="min-w-0 flex-1 lg:pr-5">
-            <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border-subtle bg-surface/90 px-4 backdrop-blur sm:px-6 lg:static lg:h-20 lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
+            <header
+              className={cn(
+                "z-20 flex h-16 items-center gap-3 px-4 sm:px-6 lg:static lg:h-20 lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none",
+                // On the exam page the timer bar is the sticky one: a second fixed bar would cover a quarter of a phone screen.
+                examPage ? "border-b border-transparent" : "sticky top-0 border-b border-border-subtle bg-surface/90 backdrop-blur",
+              )}
+            >
               <button onClick={() => setDrawer(true)} aria-label="Open navigation" className="-ml-1.5 flex size-10 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg lg:hidden">
                 <IconMenu />
               </button>

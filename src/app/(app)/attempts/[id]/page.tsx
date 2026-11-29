@@ -14,7 +14,7 @@ async function Attempt({ params, searchParams }: Params) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("attempts")
-    .select("id, mode, status, question_ids, current_index, deadline_at, exams(code, title)")
+    .select("id, mode, status, question_ids, current_index, flagged, deadline_at, exams(code, title)")
     .eq("id", id).maybeSingle();
   if (!data) notFound();
 
@@ -37,6 +37,7 @@ async function Attempt({ params, searchParams }: Params) {
       examTitle={exam.title}
       questionIds={ids}
       initialIndex={initialIndex}
+      initialFlagged={(data.flagged as string[] | null) ?? []}
       mode={data.mode as "practice" | "timed"}
       status={data.status as "in_progress" | "submitted" | "expired"}
       deadlineAt={data.deadline_at}

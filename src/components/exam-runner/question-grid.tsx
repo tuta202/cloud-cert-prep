@@ -15,6 +15,8 @@ type Props = {
   page: number;
   answers: Record<string, AnswerState>;
   bookmarks: Set<string>;
+  /** Timed exam only: questions flagged to come back to. */
+  flagged?: Set<string>;
   noted: Set<string>;
   onPage: (page: number) => void;
   onGo: (index: number) => void;
@@ -26,10 +28,11 @@ const LEGEND: { label: string; swatch: string }[] = [
   { label: "Correct", swatch: "bg-success-subtle border border-success" },
   { label: "Wrong", swatch: "bg-danger-subtle border border-danger" },
   { label: "Bookmarked", swatch: "ring-2 ring-warning" },
+  { label: "Flagged", swatch: "rounded-full bg-danger" },
   { label: "Has note", swatch: "rounded-full bg-info" },
 ];
 
-export function QuestionGrid({ questionIds, index, page, answers, bookmarks, noted, onPage, onGo }: Props) {
+export function QuestionGrid({ questionIds, index, page, answers, bookmarks, flagged, noted, onPage, onGo }: Props) {
   const total = questionIds.length;
   const pages = Math.max(1, Math.ceil(total / GRID_PAGE_SIZE));
   const start = page * GRID_PAGE_SIZE;
@@ -96,11 +99,12 @@ export function QuestionGrid({ questionIds, index, page, answers, bookmarks, not
                     ? "border-brand/40 bg-brand-subtle text-brand-fg"
                     : "border-border bg-surface text-fg-muted hover:border-fg-subtle hover:bg-surface-2";
           const marked = bookmarks.has(id);
+          const flag = flagged?.has(id) ?? false;
           return (
             <button
               key={id}
               onClick={() => onGo(i)}
-              aria-label={`Question ${i + 1}${state !== "none" ? `, ${state}` : ""}${marked ? ", bookmarked" : ""}${noted.has(id) ? ", has note" : ""}`}
+              aria-label={`Question ${i + 1}${state !== "none" ? `, ${state}` : ""}${marked ? ", bookmarked" : ""}${flag ? ", flagged for review" : ""}${noted.has(id) ? ", has note" : ""}`}
               aria-current={i === index ? "true" : undefined}
               className={cn(
                 "relative flex h-10 items-center justify-center rounded-lg border text-meta font-medium tabular-nums transition-colors duration-150",
@@ -110,13 +114,14 @@ export function QuestionGrid({ questionIds, index, page, answers, bookmarks, not
             >
               {i + 1}
               {noted.has(id) && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-info" />}
+              {flag && <span className="absolute left-1 top-1 size-1.5 rounded-full bg-danger" />}
             </button>
           );
         })}
       </div>
 
       <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-border-subtle pt-3 text-label text-fg-muted">
-        {LEGEND.map((l) => (
+        {LEGEND.filter((l) => l.label !== "Flagged" || flagged).map((l) => (
           <li key={l.label} className="flex items-center gap-1.5">
             <span className={cn("inline-block size-2.5 shrink-0 rounded-sm", l.swatch)} aria-hidden />
             {l.label}
