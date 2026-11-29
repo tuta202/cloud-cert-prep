@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Markdown } from "@/components/markdown";
 import { QuestionPreview } from "@/components/question-preview";
 import { Skeleton } from "@/components/ui/skeleton";
+import { parseGroups } from "@/lib/grouped";
 import { QUESTION_COLUMNS, type Question } from "@/types/db";
 
 async function QuestionPage({ params }: { params: Promise<{ id: string }> }) {
@@ -17,6 +18,8 @@ async function QuestionPage({ params }: { params: Promise<{ id: string }> }) {
   const exam = Array.isArray(exams) ? exams[0] : exams;
   const { data: note } = await supabase.from("question_notes").select("content").eq("question_id", id).maybeSingle();
 
+  const groups = parseGroups(question.options);
+
   return (
     <QuestionPreview
       questionId={question.id}
@@ -25,9 +28,14 @@ async function QuestionPage({ params }: { params: Promise<{ id: string }> }) {
       examCode={exam.code}
       initialNote={note?.content ?? ""}
       questionNode={<Markdown className="prose-lg leading-8 text-fg">{question.question_text}</Markdown>}
-      optionNodes={question.options.map((opt, i) => (
+      optionNodes={groups ? [] : question.options.map((opt, i) => (
         <Markdown key={i} className="prose-p:my-0 prose-p:leading-7">{opt}</Markdown>
       ))}
+      groups={groups?.map((g) => ({
+        id: g.id,
+        promptNode: g.prompt && !/^blank\d*$/i.test(g.prompt) ? <Markdown className="prose-p:my-0 prose-p:leading-7">{g.prompt}</Markdown> : null,
+        choices: g.choices,
+      }))}
     />
   );
 }

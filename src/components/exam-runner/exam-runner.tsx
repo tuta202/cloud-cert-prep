@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Markdown } from "@/components/markdown";
+import { describeAnswers, groupAnswer, parseGroups, valueOfRow } from "@/lib/grouped";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -76,6 +77,8 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const selected = live ? (saved?.selected ?? []) : (drafts[qid] ?? saved?.selected ?? []);
   const locked = reviewing || result !== null;
   const required = q?.answer_count ?? 1;
+  // HOTSPOT / DRAG DROP style: one row per statement, each with its own choices (see src/lib/grouped.ts).
+  const groups = q ? parseGroups(q.options) : null;
   const answeredCount = Object.values(answers).filter((a) => a.isCorrect !== null || (live && a.selected.length > 0)).length;
   const correctCount = Object.values(answers).filter((a) => a.isCorrect === true).length;
   // Bookmarks belong to the user and the question, in every mode (they are also the "Bookmarked" practice pool).
@@ -238,7 +241,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   }, [live, deadlineAt, serverNow]);
 
   function toggle(i: number) {
-    if (locked || !q || i >= q.options.length) return;
+    if (locked || !q || groups || i >= q.options.length) return;
     const l = letter(i);
     if (live) {
       const cur = answers[qid]?.selected ?? [];
@@ -252,6 +255,14 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       if (cur.includes(l)) return { ...prev, [qid]: cur.filter((x) => x !== l) };
       return cur.length >= required ? prev : { ...prev, [qid]: [...cur, l] };
     });
+  }
+
+  /** Grouped questions: choose the value of one row; the other rows keep their pick. */
+  function pickRow(rowId: string, choice: string) {
+    if (locked || !q || !groups) return;
+    const next = [...selected.filter((a) => !a.startsWith(`group${rowId}:`)), groupAnswer(rowId, choice)];
+    if (live) persist(next);
+    else setDrafts((prev) => ({ ...prev, [qid]: next }));
   }
 
   /** Grade `picked` on the server and show the solution. An empty pick is the "I don't know" case: it counts as wrong. */
@@ -498,7 +509,11 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                   Question {index + 1} of {total}
                   {q && <span className="font-normal"> · #{q.number}</span>}
                 </p>
-                {required > 1 && <Badge tone="warning">Select {required} answers</Badge>}
+                {groups ? (
+                  <Badge tone="warning">{required === 1 ? "Choose one" : `Answer all ${required} rows`}</Badge>
+                ) : (
+                  required > 1 && <Badge tone="warning">Select {required} answers</Badge>
+                )}
               </div>
               <button
                 onClick={toggleBookmark}
@@ -520,6 +535,50 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
             ) : (
               <>
                 <Markdown className="prose-lg leading-8 text-fg">{q.question_text}</Markdown>
+                {groups ? (
+                  <div role="group" aria-label="Answer each row" className="mt-6 space-y-3">
+                    {groups.map((g) => {
+                      const picked = valueOfRow(selected, g.id);
+                      const right = result ? valueOfRow(result.correct_answers, g.id) : undefined;
+                      const showPrompt = g.prompt !== "" && !/^blank\d*$/i.test(g.prompt);
+                      return (
+                        <div key={g.id} role="radiogroup" aria-label={`Row ${g.id}`} className="rounded-lg border border-border p-3 sm:p-4">
+                          {showPrompt && <Markdown className="prose-p:my-0 prose-p:leading-7">{g.prompt}</Markdown>}
+                          <div className={`flex flex-wrap gap-2 ${showPrompt ? "mt-3" : ""}`}>
+                            {g.choices.map((c) => {
+                              const on = picked === c;
+                              const isRight = locked && right === c;
+                              const style = locked
+                                ? isRight
+                                  ? "border-success bg-success-subtle text-success-fg ring-1 ring-success"
+                                  : on
+                                    ? "border-danger bg-danger-subtle text-danger-fg ring-1 ring-danger"
+                                    : "border-border opacity-60"
+                                : on
+                                  ? "border-brand bg-brand-subtle text-brand-fg ring-1 ring-brand"
+                                  : "border-border hover:border-fg-subtle hover:bg-surface-2";
+                              return (
+                                <button
+                                  key={c}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={on}
+                                  disabled={locked}
+                                  onClick={() => pickRow(g.id, c)}
+                                  className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-1.5 text-meta font-medium transition-colors duration-150 ${style}`}
+                                >
+                                  {c}
+                                  {isRight && <IconCheck className="size-4 shrink-0" />}
+                                  {locked && on && !isRight && <IconX className="size-4 shrink-0" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
                 <div role={required === 1 ? "radiogroup" : "group"} aria-label="Answer options" className="mt-6 space-y-2.5">
                   {q.options.map((opt, i) => {
                     const l = letter(i);
@@ -559,6 +618,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                     );
                   })}
                 </div>
+                )}
                 {practicing && !locked && (
                   <button
                     type="button"
@@ -581,8 +641,8 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                   {result.isCorrect
                     ? "Correct"
                     : selected.length === 0
-                      ? `Not answered. Correct answer: ${result.correct_answers.join(", ")}`
-                      : `Incorrect. Correct answer: ${result.correct_answers.join(", ")}`}
+                      ? `Not answered. Correct answer: ${groups ? describeAnswers(result.correct_answers) : result.correct_answers.join(", ")}`
+                      : `Incorrect. Correct answer: ${groups ? describeAnswers(result.correct_answers) : result.correct_answers.join(", ")}`}
                 </p>
                 {result.explanation && <Markdown className="prose-base">{result.explanation}</Markdown>}
               </section>

@@ -6,9 +6,13 @@ import { revealQuestion, saveQuestionNote } from "@/app/(app)/questions/[id]/act
 import { NoteEditor } from "@/components/exam-runner/note-editor";
 import { Button } from "@/components/ui/button";
 import { IconCheck } from "@/components/ui/icons";
+import { describeAnswers, valueOfRow } from "@/lib/grouped";
 import { letter } from "@/types/db";
 
 type Reveal = { correct_answers: string[]; explanation: string };
+
+/** A row of a grouped (HOTSPOT / DRAG DROP) question: its prompt is rendered on the server. */
+export type PreviewGroup = { id: string; promptNode: React.ReactNode | null; choices: string[] };
 
 // Only the explanation is rendered in the browser, and only after "Show answer": load the Markdown code on demand.
 const Markdown = dynamic(() => import("@/components/markdown").then((m) => m.Markdown), { ssr: false });
@@ -22,7 +26,7 @@ const Markdown = dynamic(() => import("@/components/markdown").then((m) => m.Mar
  * server actions instead.
  */
 export function QuestionPreview({
-  questionId, number, examTitle, examCode, initialNote, questionNode, optionNodes,
+  questionId, number, examTitle, examCode, initialNote, questionNode, optionNodes, groups,
 }: {
   questionId: string;
   number: number;
@@ -31,6 +35,7 @@ export function QuestionPreview({
   initialNote: string;
   questionNode: React.ReactNode;
   optionNodes: React.ReactNode[];
+  groups?: PreviewGroup[];
 }) {
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const [loading, setLoading] = useState(false);
@@ -57,6 +62,34 @@ export function QuestionPreview({
 
         {questionNode}
 
+        {groups ? (
+          <div className="mt-6 space-y-3" aria-label="Answer rows">
+            {groups.map((g) => {
+              const right = reveal ? valueOfRow(reveal.correct_answers, g.id) : undefined;
+              return (
+                <div key={g.id} className="rounded-lg border border-border p-3 sm:p-4">
+                  {g.promptNode}
+                  <ul className={`flex flex-wrap gap-2 ${g.promptNode ? "mt-3" : ""}`}>
+                    {g.choices.map((c) => {
+                      const isRight = right === c;
+                      return (
+                        <li
+                          key={c}
+                          className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-1.5 text-meta font-medium ${
+                            isRight ? "border-success bg-success-subtle text-success-fg ring-1 ring-success" : reveal ? "border-border opacity-60" : "border-border"
+                          }`}
+                        >
+                          {c}
+                          {isRight && <IconCheck className="size-4 shrink-0" />}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
         <ul className="mt-6 space-y-2.5" aria-label="Answer options">
           {optionNodes.map((node, i) => {
             const l = letter(i);
@@ -81,6 +114,7 @@ export function QuestionPreview({
             );
           })}
         </ul>
+        )}
 
         {!reveal ? (
           <div className="mt-5 flex items-center gap-3">
@@ -91,7 +125,7 @@ export function QuestionPreview({
           </div>
         ) : (
           <section aria-live="polite" className="mt-6 space-y-3 rounded-lg border border-border bg-surface-2 p-4 sm:p-5">
-            <p className="text-card font-semibold">Correct answer: {reveal.correct_answers.join(", ")}</p>
+            <p className="text-card font-semibold">Correct answer: {groups ? describeAnswers(reveal.correct_answers) : reveal.correct_answers.join(", ")}</p>
             {reveal.explanation && <Markdown className="prose-base">{reveal.explanation}</Markdown>}
           </section>
         )}

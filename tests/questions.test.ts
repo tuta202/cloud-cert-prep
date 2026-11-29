@@ -25,6 +25,27 @@ describe("buildRows", () => {
     expect(rows.map((r) => [r.source_id, r.number])).toEqual([["a", 1], ["b", 2]]);
   });
 
+  it("accepts grouped (hotspot / drag-drop) questions and keeps their answers as written", () => {
+    const { rows, issues } = buildRows(
+      make([{ options: ["group1:Statement one. | Yes, No", "group2:Statement two. | Yes, No"], correct_answers: ["group2:Yes", "group1:No"] }]),
+    );
+    expect(issues).toEqual([]);
+    expect(rows[0].needs_review).toBe(false);
+    expect(rows[0].correct_answers).toEqual(["group1:No", "group2:Yes"]);
+  });
+
+  it("flags grouped questions whose answers do not match their rows", () => {
+    const opts = ["group1:A | Yes, No", "group2:B | Yes, No"];
+    const { rows } = buildRows(
+      make([
+        { options: opts, correct_answers: ["group1:No"] }, // row 2 missing
+        { options: opts, correct_answers: ["group1:No", "group2:Maybe"] }, // not one of the choices
+        { options: opts, correct_answers: ["B"] }, // letter answer on a grouped question
+      ]),
+    );
+    expect(rows.map((r) => r.needs_review)).toEqual([true, true, true]);
+  });
+
   it("flags duplicate ids", () => {
     const { rows } = buildRows(make([{ id: "x" }, { id: "x" }]));
     expect(rows.map((r) => r.needs_review)).toEqual([false, true]);
