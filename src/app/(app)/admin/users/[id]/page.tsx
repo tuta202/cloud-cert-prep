@@ -15,11 +15,11 @@ type TargetUser = { id: string; email: string; created_at: string; last_sign_in_
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function Manage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string }> }) {
+async function Manage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string; created?: string }> }) {
   await connection();
   await requireAdmin();
   const { id } = await params;
-  const { saved, error } = await searchParams;
+  const { saved, error, created } = await searchParams;
   if (!UUID.test(id)) notFound();
 
   const supabase = await createClient();
@@ -32,6 +32,7 @@ async function Manage({ params, searchParams }: { params: Promise<{ id: string }
       <PageHeader title={u.email} description="Choose the exams this account can use." />
 
       {error && <FlashMessage message="Could not save. Please try again." />}
+      {created && <p role="status" className="rounded-lg bg-success-subtle p-3 text-meta text-success-fg">Account created. Choose the exams it can use, then save.</p>}
       {saved && <p role="status" className="rounded-lg bg-success-subtle p-3 text-meta text-success-fg">Access saved.</p>}
 
       {u.is_admin ? (
@@ -48,7 +49,7 @@ async function Manage({ params, searchParams }: { params: Promise<{ id: string }
   );
 }
 
-export default function ManageUserPage(props: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string }> }) {
+export default function ManageUserPage(props: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string; created?: string }> }) {
   return (
     <Suspense fallback={<div className="space-y-6" aria-busy="true"><PageHeader title="Access" /><Skeleton className="h-72 rounded-2xl" /></div>}>
       <Manage {...props} />

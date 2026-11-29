@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/access";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { IconPlus } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,7 +27,11 @@ async function UserList({ searchParams }: { searchParams: Promise<{ q?: string }
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Users" description={`${(data as UserRow[]).length} accounts. New accounts see no exams until you give them access.`} />
+      <PageHeader
+        title="Users"
+        description={`${(data as UserRow[]).length} accounts. New accounts see no exams until you give them access.`}
+        actions={<Link href="/admin/users/new" className={buttonClass({ size: "md" })}><IconPlus className="size-4" /> Add user</Link>}
+      />
 
       <form role="search" className="max-w-sm">
         <Input type="search" name="q" defaultValue={q} placeholder="Search by email" aria-label="Search users by email" />

@@ -4,7 +4,7 @@ Next.js 16 · TypeScript · Tailwind v4 · Supabase (Auth + Postgres).
 
 ## Setup
 1. Create a Supabase project; copy the project URL and publishable (anon) key into `.env.local` (see `.env.example`).
-2. Supabase → Authentication → Providers: keep Email enabled (sign-in and sign-up use email + password).
+2. Supabase → Authentication → Providers: keep Email enabled (sign-in uses email + password). Turn **off** "Allow new users to sign up": accounts are created by an admin inside the app (see Accounts and access).
 3. Supabase → Authentication → URL Configuration: Site URL `http://localhost:3000`; add redirect URL `http://localhost:3000/auth/callback` (and your production URL later).
 4. `npm install && npm run dev`.
 
@@ -32,10 +32,17 @@ npm run import:questions -- data/gcp/pca.json
 npm run import:questions -- data/aws/saa-c03.json
 npm run dev
 ```
-Sign up with any email on the local site; the local Supabase does not require email confirmation.
+Self sign-up is off locally too (`enable_signup = false` in `supabase/config.jsonc`, restart the stack to apply). Create the first account
+with the Admin API using the local service key, then make it an admin (next section):
+```bash
+node --env-file=.env.local -e 'require("@supabase/supabase-js").createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY).auth.admin.createUser({email:"you@example.com",password:"a-long-password",email_confirm:true}).then(r=>console.log(r.error??"ok"))'
+```
 
 ## Accounts and access
-Anyone can sign up, but a new account sees **no exams** until an admin grants access (Users in the sidebar → Manage).
+There is no public sign-up. An admin creates each account (Users → Add user: email + a password the admin sets or generates and
+sends to the person), then ticks the exams it may use (Manage). A new account sees **no exams** until then.
+Creating accounts uses the service-role key on the server only: set `SUPABASE_SERVICE_ROLE_KEY` in the host's environment
+(Vercel: no `NEXT_PUBLIC_` prefix). `src/lib/supabase/admin.ts` is `server-only` and the action refuses anyone who is not an admin.
 Admins can use every exam and manage everyone else. The admin flag is set by hand, once, in the SQL editor
 (local: `docker exec -i <supabase_db> psql -U postgres`), never from the app:
 ```sql

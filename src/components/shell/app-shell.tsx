@@ -135,7 +135,8 @@ function Breadcrumbs() {
   if (seg[0] === "vendors" && seg[1]) crumbs.push({ label: providerLabel(decodeURIComponent(seg[1])) });
   else if (seg[0] === "exams" && seg[1]) crumbs.push({ label: decodeURIComponent(seg[1]) });
   else if (seg[0] === "admin") {
-    if (seg[2]) crumbs.push({ label: "Users", href: "/admin/users" }, { label: "Access" });
+    if (seg[2] === "new") crumbs.push({ label: "Users", href: "/admin/users" }, { label: "New user" });
+    else if (seg[2]) crumbs.push({ label: "Users", href: "/admin/users" }, { label: "Access" });
     else crumbs.push({ label: "Users" });
   } else if (seg[0] === "notes") crumbs.push({ label: "My notes" });
   else if (seg[0] === "questions") crumbs.push({ label: "My notes", href: "/notes" }, { label: "Question" });
