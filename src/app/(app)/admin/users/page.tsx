@@ -9,8 +9,9 @@ import { IconPlus } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LocalDateTime } from "@/components/local-time";
 
-type UserRow = { id: string; email: string; created_at: string; last_sign_in_at: string | null; is_admin: boolean; exam_count: number };
+type UserRow = { id: string; email: string; created_at: string; last_active: string | null; is_admin: boolean; exam_count: number };
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Never");
 
@@ -45,7 +46,7 @@ async function UserList({ searchParams }: { searchParams: Promise<{ q?: string; 
         ) : (
           <ul className="divide-y divide-border-subtle">
             {users.map((u) => (
-              <li key={u.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:grid-cols-[minmax(0,2fr)_9rem_9rem_6rem_6rem] sm:px-5">
+              <li key={u.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:grid-cols-[minmax(0,2fr)_9rem_11rem_6rem_6rem] sm:px-5">
                 <div className="min-w-0">
                   <p className="truncate text-meta font-semibold">{u.email}</p>
                   <p className="text-label text-fg-muted sm:hidden">
@@ -53,7 +54,7 @@ async function UserList({ searchParams }: { searchParams: Promise<{ q?: string; 
                   </p>
                 </div>
                 <span className="hidden text-meta text-fg-muted sm:block">Joined {fmt(u.created_at)}</span>
-                <span className="hidden text-meta text-fg-muted sm:block">Seen {fmt(u.last_sign_in_at)}</span>
+                <span className="hidden text-meta text-fg-muted sm:block">Last active <LocalDateTime iso={u.last_active} hourOnly /></span>
                 <span className="hidden text-meta tabular-nums sm:block">
                   {u.is_admin ? <span className="font-semibold text-brand-fg">Admin</span> : `${u.exam_count} ${u.exam_count === 1 ? "exam" : "exams"}`}
                 </span>
