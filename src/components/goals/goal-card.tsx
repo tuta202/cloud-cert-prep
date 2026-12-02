@@ -5,7 +5,7 @@ import { IconCheck, IconFlame } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { countdownLabel, paceHint, streakLabel, todayLabel, todayPercent, type Goal } from "@/lib/goals";
 
-const weekday = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "narrow", timeZone: "UTC" });
+const weekday = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
 const longDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
 
 /** One exam's goal: countdown, today's progress against the daily target, the streak and the last seven days. */
@@ -47,27 +47,35 @@ export function GoalCard({ goal, onEdit }: { goal: Goal; onEdit: () => void }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div>
         <p className={cn("flex items-center gap-1.5 text-meta font-medium", goal.streak > 0 ? "text-fg" : "text-fg-muted")}>
           <IconFlame className={cn("size-4", goal.streak > 0 && "text-warning-fg")} />
           {streakLabel(goal.streak)}
         </p>
-        <ol className="flex items-center gap-1" aria-label="Last 7 days">
+        {/* Seven equal columns across the card. A day shows a tick when the target was reached, the number of answers when it was
+            not, and a dashed empty circle when there were none. Today is marked by a ring and the word "Today". */}
+        <ol className="mt-3 grid grid-cols-7 gap-1" aria-label="Last 7 days">
           {goal.last7.map((d, i) => {
             const isToday = i === goal.last7.length - 1;
             const what = d.met ? "target reached" : d.n > 0 ? `${d.n} answered` : "no answers";
             return (
-              <li key={d.day} title={`${longDay(d.day)}: ${what}`} className="flex flex-col items-center gap-0.5">
+              <li key={d.day} title={`${longDay(d.day)}: ${what}`} className="flex flex-col items-center gap-1.5">
                 <span
                   className={cn(
-                    "flex size-6 items-center justify-center rounded-full",
-                    d.met ? "bg-success-solid text-white" : d.n > 0 ? "bg-brand-subtle text-brand-fg" : "bg-surface-2 text-fg-subtle",
-                    isToday && "ring-2 ring-brand ring-offset-1 ring-offset-surface",
+                    "flex size-9 items-center justify-center rounded-full text-meta font-semibold tabular-nums",
+                    d.met
+                      ? "bg-success-solid text-white"
+                      : d.n > 0
+                        ? "bg-brand-subtle text-brand-fg"
+                        : "border border-dashed border-fg-subtle/60 text-fg-subtle",
+                    isToday && "ring-2 ring-brand/40 ring-offset-2 ring-offset-surface",
                   )}
                 >
-                  {d.met ? <IconCheck className="size-3.5" /> : null}
+                  {d.met ? <IconCheck className="size-4" /> : d.n > 0 ? d.n : null}
                 </span>
-                <span className="text-[10px] leading-none text-fg-muted" aria-hidden>{weekday(d.day)}</span>
+                <span className={cn("text-label leading-none", isToday ? "font-semibold text-fg" : "text-fg-muted")} aria-hidden>
+                  {isToday ? "Today" : weekday(d.day)}
+                </span>
                 <span className="sr-only">{longDay(d.day)}: {what}</span>
               </li>
             );
