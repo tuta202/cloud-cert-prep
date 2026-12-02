@@ -1,6 +1,6 @@
 # Mô hình dữ liệu, hàm RPC và quy trình import
 
-Nguồn sự thật là thư mục `supabase/migrations/` (23 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
+Nguồn sự thật là thư mục `supabase/migrations/` (24 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
 
 ## 1. Bảng (schema `public`)
 
@@ -85,6 +85,7 @@ Tất cả bị thu hồi quyền với `anon`; chỉ `authenticated` gọi đư
 | `discard_attempt(attempt)` | security definer | Xoá một bài thi thử đang chạy (không chấm, không ghi tiến độ). |
 | `settle_expired_attempts()` | security definer | Chấm các bài thi thử đã hết giờ mà chưa ai nộp. Được gọi khi mở dashboard / trang exam, **không cần scheduler**. |
 | `get_dashboard()`, `get_exam_overview(exam)`, `get_attempt_state(attempt)` | **security invoker** | Một lần gọi cho cả màn hình; RLS vẫn quyết định người dùng thấy gì. `get_dashboard` còn trả khoá `goals` (mục tiêu học, chuỗi ngày: mục 7). |
+| `my_notes_summary()`, `list_my_notes(exam_code, limit, offset)` | **security invoker** | Ghi chú theo exam (`/notes`, `/notes/[code]`). `my_notes_summary` trả mỗi exam có ghi chú của người gọi một dòng (mã, tên, hãng, logo, số ghi chú, lần sửa gần nhất), mới sửa nhất trước. `list_my_notes` trả một trang ghi chú của một exam theo **thứ tự câu hỏi**, kèm `total` (giống nhau ở mọi dòng; trang quá cuối thì không có dòng nào nên không có `total`); `limit` bị kẹp 1..50, `offset` âm thành 0. PostgREST không nhóm được và không sắp theo cột của bảng nối nên phải là hàm. RLS vẫn quyết định: ghi chú của exam đã bị thu hồi quyền không hiện (và hiện lại khi cấp lại). |
 | `set_exam_goal(exam, date, target, tz)`, `delete_exam_goal(exam)` | security definer | Đặt / sửa / xoá mục tiêu **của chính người gọi**. `set_exam_goal` kiểm tra: exam thuộc `my_exam_ids()`; `target` 1..500; múi giờ có trong `pg_timezone_names`; `exam_date` rỗng hoặc từ hôm nay (theo múi giờ đó) đến +3 năm; tối đa 5 mục tiêu (sửa mục tiêu đã có vẫn được khi đã đủ 5). |
 | `admin_list_users()`, `admin_get_user(id)`, `admin_set_user_access(id, exam_ids)` | security definer | Chỉ admin. Đọc `auth.users`; ghi `exam_access`. |
 | `admin_log(action, target_id, target_email, details)`, `admin_list_audit(limit)` | security definer | Chỉ admin. Ghi một dòng nhật ký (người thực hiện luôn là người gọi, không phải tham số) / đọc các dòng gần nhất. |

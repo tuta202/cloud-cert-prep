@@ -213,6 +213,7 @@ function Breadcrumbs() {
     else if (seg[2]) crumbs.push({ label: "Users", href: "/admin/users" }, { label: "Access" });
     else crumbs.push({ label: "Users" });
   } else if (seg[0] === "account") crumbs.push({ label: "Account" });
+  else if (seg[0] === "notes" && seg[1]) crumbs.push({ label: "My notes", href: "/notes" }, { label: decodeURIComponent(seg[1]) });
   else if (seg[0] === "notes") crumbs.push({ label: "My notes" });
   else if (seg[0] === "questions") crumbs.push({ label: "My notes", href: "/notes" }, { label: "Question" });
   // The exam session shows its own breadcrumb inside the runner's header row, to save a line.

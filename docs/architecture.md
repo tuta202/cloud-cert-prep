@@ -71,7 +71,9 @@ mức đạt, logo.
 | `/exams/[code]` | Tổng quan exam (1 RPC `get_exam_overview`): luyện tập theo nhóm câu (tất cả / chưa làm / đã đánh dấu / có ghi chú / khoảng số câu) hoặc thi thử bấm giờ. |
 | `/attempts/[id]` | Màn làm bài (`ExamRunner`). |
 | `/attempts/[id]/result` | Kết quả: điểm, đạt/không đạt, lưới câu đúng/sai, xem lại. |
-| `/notes`, `/questions/[id]` | Ghi chú cá nhân và xem một câu cùng đáp án (chỉ khi câu đó có ghi chú). |
+| `/notes` | **My notes**, cấp 1: các exam người dùng có ghi chú (thẻ có dải màu hãng và logo như danh mục exam; số ghi chú, lần sửa gần nhất), mới sửa nhất trước. Dữ liệu từ `my_notes_summary`. |
+| `/notes/[code]` | My notes, cấp 2: ghi chú của một exam theo thứ tự câu hỏi, 25 ghi chú mỗi trang (`?page=N`, trang quá cuối về trang cuối), nút **Open exam**. Dữ liệu từ `list_my_notes`. Exam không có ghi chú, không tồn tại hoặc không được cấp thì 404. |
+| `/questions/[id]` | Xem một câu cùng đáp án (chỉ khi người gọi có ghi chú trên câu đó). |
 | `/account` | Đổi mật khẩu của chính mình (nhập mật khẩu hiện tại). Khi admin vừa tạo/đặt lại mật khẩu, đây là trang duy nhất dùng được cho tới khi đổi xong. |
 | `/admin/users`, `/admin/users/new`, `/admin/users/[id]` | Admin: danh sách tài khoản + nhật ký thao tác gần đây, tạo tài khoản, và trên trang từng người: cấp quyền theo exam, sửa email, đặt lại mật khẩu, xoá tài khoản. Người không phải admin thấy 404. |
 | `/reports` | Người học: **My reports**: các câu mình đã báo, trạng thái (đang chờ / đã xử lý / không đổi) và ghi chú của admin. Badge ở menu đếm phản hồi chưa đọc; mở trang là đánh dấu đã đọc (server action `markReportsSeen`). Không trả đề, đáp án hay giải thích. |
@@ -103,7 +105,7 @@ src/
     goals.ts                   mục tiêu học: luật form (khớp DB), nhãn đếm ngược / chuỗi / nhịp độ (thuần, có test)
     theme*.ts, reading-scale.ts   giao diện Sáng/Tối, cỡ chữ (localStorage)
 scripts/                       import dữ liệu, logo, kiểm thử bảo mật
-supabase/migrations/           23 file SQL, áp dụng theo thứ tự tên
+supabase/migrations/           24 file SQL, áp dụng theo thứ tự tên
 tests/                         Vitest: validate import, câu nhóm, validate form, mục tiêu học
 ```
 

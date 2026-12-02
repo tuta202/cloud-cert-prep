@@ -97,6 +97,8 @@ try {
     ["set_exam_goal", { p_exam_id: X, p_exam_date: null, p_daily_target: 3, p_timezone: "UTC" }],
     ["delete_exam_goal", { p_exam_id: X }],
     ["get_dashboard", {}],
+    ["my_notes_summary", {}],
+    ["list_my_notes", { p_exam_code: "X" }],
   ]) {
     r = await call("POST", `/rest/v1/rpc/${fn}`, { body });
     check(`rpc ${fn}: refused`, denied(r), r);
@@ -534,6 +536,63 @@ try {
     check("and it cannot be changed any more", denied(r), r);
   } else {
     console.log("SKIP  streak checks: the first exam has fewer than 14 usable questions");
+  }
+
+  // ---------------------------------------------------------------- my notes by exam
+  console.log("\n== My notes by exam ==");
+  const E = await signUp("notes");
+  created.push(E.uid);
+  sql(`insert into public.exam_access(user_id, exam_id) values ('${E.uid}','${X}')`);
+  const e = (m, p2, o = {}) => call(m, p2, { token: E.token, ...o });
+  const xCode2 = sql(`select code from public.exams where id='${X}'`);
+  const yCode2 = sql(`select code from public.exams where id='${Y}'`);
+
+  r = await e("POST", "/rest/v1/rpc/my_notes_summary", { body: {} });
+  check("no notes: the summary is empty", r.status === 200 && r.json.length === 0, r);
+  r = await e("POST", "/rest/v1/rpc/list_my_notes", { body: { p_exam_code: xCode2 } });
+  check("no notes: the list is empty", r.status === 200 && r.json.length === 0, r);
+
+  // Three notes in X written out of order, and one in Y (an exam E was never granted; planted straight in the table).
+  const nq = sql(`select id from public.questions where exam_id='${X}' and is_active and not needs_review order by number limit 3`).split("\n");
+  const yq = sql(`select id from public.questions where exam_id='${Y}' and is_active and not needs_review order by number limit 1`);
+  if (nq.length === 3) {
+    [[2, "third"], [0, "first"], [1, "second"]].forEach(([k, text], i) => {
+      sql(`insert into public.question_notes(user_id, question_id, content, updated_at) values ('${E.uid}','${nq[k]}','${text}', now() - interval '${3 - i} hours')`);
+    });
+    sql(`insert into public.question_notes(user_id, question_id, content) values ('${E.uid}','${yq}','note on an exam I cannot use')`);
+
+    r = await e("POST", "/rest/v1/rpc/my_notes_summary", { body: {} });
+    check("the summary has one row, for the exam I may use, with the number of its notes", r.status === 200 && r.json.length === 1 && r.json[0].code === xCode2 && Number(r.json[0].note_count) === 3, r);
+    check("a note on an exam I cannot use is neither listed nor counted", !JSON.stringify(r.json).includes(yCode2) || yCode2 === xCode2, r);
+    r = await e("POST", "/rest/v1/rpc/list_my_notes", { body: { p_exam_code: xCode2, p_limit: 25, p_offset: 0 } });
+    check("the list is in question order, with the total on every row", r.status === 200 && r.json.length === 3 && r.json.map((n) => n.content).join() === "first,second,third" && r.json.every((n) => Number(n.total) === 3) && r.json[0].number <= r.json[1].number && r.json[1].number <= r.json[2].number, r);
+    r = await e("POST", "/rest/v1/rpc/list_my_notes", { body: { p_exam_code: xCode2, p_limit: 2, p_offset: 0 } });
+    check("page 1 of 2 has two notes and the total of three", r.status === 200 && r.json.length === 2 && Number(r.json[0].total) === 3, r);
+    r = await e("POST", "/rest/v1/rpc/list_my_notes", { body: { p_exam_code: xCode2, p_limit: 2, p_offset: 2 } });
+    check("page 2 of 2 has the last note", r.status === 200 && r.json.length === 1 && r.json[0].content === "third", r);
+    r = await e("POST", "/rest/v1/rpc/list_my_notes", { body: { p_exam_code: xCode2, p_limit: 2, p_offset: 40 } });
+    check("a page past the end is empty", r.status === 200 && r.json.length === 0, r);
+    r = await e("POST", "/rest/v1/rpc/list_my_notes", { body: { p_exam_code: xCode2, p_limit: 100000, p_offset: -5 } });
+    check("an absurd limit and a negative offset are tamed, not an error", r.status === 200 && r.json.length === 3, r);
+    r = await e("POST", "/rest/v1/rpc/list_my_notes", { body: { p_exam_code: yCode2 } });
+    check("the list of an exam I cannot use is empty", r.status === 200 && r.json.length === 0, r);
+    r = await e("POST", "/rest/v1/rpc/list_my_notes", { body: { p_exam_code: "NO-SUCH-EXAM" } });
+    check("the list of an unknown exam is empty", r.status === 200 && r.json.length === 0, r);
+
+    r = await a("POST", "/rest/v1/rpc/my_notes_summary", { body: {} });
+    check("another person sees none of these notes in the summary", r.status === 200 && r.json.length === 0, r);
+    r = await a("POST", "/rest/v1/rpc/list_my_notes", { body: { p_exam_code: xCode2 } });
+    check("another person sees none of these notes in the list", r.status === 200 && r.json.length === 0, r);
+    r = await c("POST", "/rest/v1/rpc/list_my_notes", { body: { p_exam_code: xCode2 } });
+    check("not even an admin sees another person's notes", r.status === 200 && r.json.length === 0, r);
+
+    sql(`delete from public.exam_access where user_id='${E.uid}'`);
+    r = await e("POST", "/rest/v1/rpc/my_notes_summary", { body: {} });
+    check("after access is revoked the exam drops out of the summary", r.status === 200 && r.json.length === 0, r);
+    r = await e("POST", "/rest/v1/rpc/list_my_notes", { body: { p_exam_code: xCode2 } });
+    check("and its notes drop out of the list", r.status === 200 && r.json.length === 0, r);
+  } else {
+    console.log("SKIP  notes checks: the first exam has fewer than 3 usable questions");
   }
 
   console.log("\n== Access revoked ==");

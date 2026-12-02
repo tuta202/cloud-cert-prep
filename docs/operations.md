@@ -69,7 +69,7 @@ npm run import:questions -- ../data             # ghi thật (cần SUPABASE_SER
 - **Câu đã sửa trong app thuộc về DB:** `npm run import:questions` bỏ qua nó (không ghi, không ẩn) và in "kept N edited in the app"; `exams.question_count` được tính lại từ DB. File JSON gốc **không** tự cập nhật. Muốn cho file ghi đè lại một câu: `update public.questions set edited_at = null where id = '…'` rồi import.
 - **Hoàn tác:** `/admin/questions/[id]` → **History (n)**: mỗi lần sửa hiện trước / sau; **Restore the version before this edit** đưa câu về như trước lần sửa đó (và bỏ các lần sửa sau nó). Khôi phục cũng là một lần sửa mới nên có thể hoàn tác tiếp; lịch sử chia trang (20 lần mỗi trang) nên xem và khôi phục được cả các lần sửa cũ. Bản cũ không hợp lệ thì không khôi phục được, dùng Edit question.
 - Câu đang bị ẩn vì lỗi nguồn (`needs_review`, xem mục 7) sửa được bằng chính form này: lưu hợp lệ thì hiện lại và số câu của exam tăng theo.
-- Migration `20261203000100_question_reports.sql`, `20261203000200_question_editing.sql`, `20261203000300_question_revision_history.sql` và `20261204000100_report_followup.sql`, `20261204000200_shell_state.sql` và `20261205000100_study_goals.sql` chỉ **thêm** bảng/cột/hàm nên áp lên cloud **trước** khi push code. Sau khi code mới chạy, `scripts/import-questions.ts` mới (bỏ qua câu đã sửa) phải là bản dùng để import, vì bản cũ sẽ ghi đè câu đã sửa.
+- Migration `20261203000100_question_reports.sql`, `20261203000200_question_editing.sql`, `20261203000300_question_revision_history.sql` và `20261204000100_report_followup.sql`, `20261204000200_shell_state.sql` `20261205000100_study_goals.sql` và `20261206000100_notes_by_exam.sql` chỉ **thêm** bảng/cột/hàm nên áp lên cloud **trước** khi push code. Sau khi code mới chạy, `scripts/import-questions.ts` mới (bỏ qua câu đã sửa) phải là bản dùng để import, vì bản cũ sẽ ghi đè câu đã sửa.
 
 ## 5. Tài khoản và quyền
 
@@ -95,10 +95,10 @@ npm run import:questions -- ../data             # ghi thật (cần SUPABASE_SER
 ## 6. Kiểm thử
 
 ```bash
-npm test                # Vitest: validate import, câu hỏi nhóm, validate form đăng nhập, danh mục báo lỗi, mục tiêu học (78 test)
+npm test                # Vitest: validate import, câu hỏi nhóm, validate form đăng nhập, danh mục báo lỗi, mục tiêu học, ghi chú theo exam (86 test)
 npm run lint && npx tsc --noEmit
 npm run build           # bắt lỗi server-only, cache component…
-npm run check:security  # tấn công thử API local như người ngoài (198 phép thử); cần `supabase start` **và đã áp mọi migration** trong `supabase/migrations/` (nếu thiếu, script dừng sớm với lỗi kiểu `relation ... does not exist`)
+npm run check:security  # tấn công thử API local như người ngoài (216 phép thử); cần `supabase start` **và đã áp mọi migration** trong `supabase/migrations/` (nếu thiếu, script dừng sớm với lỗi kiểu `relation ... does not exist`)
 ```
 
 `check:security` tạo tài khoản tạm bằng Admin API (khoá service local), xoá sau khi chạy, và từ chối chạy nếu URL không phải localhost. Nếu bị ngắt giữa chừng có thể để lại tài khoản `*@example.test`;
