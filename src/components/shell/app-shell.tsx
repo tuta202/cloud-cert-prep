@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { ToastProvider } from "@/components/ui/toast";
-import { IconAlert, IconCap, IconChevronRight, IconClose, IconDashboard, IconGrid, IconInbox, IconMenu, IconNote, IconSearch, IconSignOut, IconUsers } from "@/components/ui/icons";
+import { IconAlert, IconCap, IconChevronRight, IconClose, IconDashboard, IconGrid, IconInbox, IconMenu, IconNote, IconSignOut, IconUsers } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { ThemeMenu } from "@/components/theme-menu";
 import { providerLabel, type Vendor } from "@/lib/providers";
@@ -244,7 +244,6 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const drawer = drawerPath === pathname;
   const setDrawer = (open: boolean) => setDrawerPath(open ? pathname : null);
-  const query = useSearchParams().get("q") ?? "";
   const initial = (user.name || user.email).trim().slice(0, 1).toUpperCase();
 
   return (
@@ -296,18 +295,6 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
               <button onClick={() => setDrawer(true)} aria-label="Open navigation" className="-ml-1.5 flex size-10 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg lg:hidden">
                 <IconMenu />
               </button>
-              <form action="/notes" role="search" className="relative min-w-0 flex-1 sm:max-w-sm">
-                <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
-                <input
-                  key={pathname.startsWith("/notes") ? query : ""}
-                  name="q"
-                  defaultValue={pathname.startsWith("/notes") ? query : ""}
-                  type="search"
-                  placeholder="Search my notes"
-                  aria-label="Search my notes"
-                  className="h-10 w-full rounded-xl bg-surface-2 pl-10 pr-3 text-meta text-fg placeholder:text-fg-muted transition-colors duration-150 hover:bg-border-subtle focus-visible:bg-surface focus-visible:outline-2 focus-visible:outline-offset-0"
-                />
-              </form>
               <div className="ml-auto flex items-center gap-2.5">
                 <ThemeMenu />
                 <span className="hidden max-w-48 truncate text-meta font-medium text-fg-muted sm:block">{user.name}</span>

@@ -17,39 +17,23 @@ type NoteRow = {
 
 const plain = (md: string) => md.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/[*_`#>]/g, "").replace(/\s+/g, " ").trim();
 
-async function Notes({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+async function Notes() {
   await connection();
-  const { q } = await searchParams;
-  const term = (q ?? "").trim().slice(0, 100);
   const supabase = await createClient();
 
-  let query = supabase
+  const { data, error } = await supabase
     .from("question_notes")
     .select("question_id, content, updated_at, questions!inner(number, question_text, exams!inner(code, title))")
     .order("updated_at", { ascending: false }).limit(100);
-  if (term) query = query.ilike("content", `%${term.replace(/[\\%_]/g, "\\$&")}%`);
-  const { data, error } = await query;
   if (error) return <p role="alert" className="rounded-lg bg-danger-subtle p-3 text-meta text-danger-fg">Could not load notes: {error.message}</p>;
   const notes = (data ?? []) as unknown as NoteRow[];
 
   return (
     <div className="space-y-5">
-      {term && (
-        <div className="flex flex-wrap items-center gap-3 text-meta">
-          <span className="text-fg-muted">
-            {notes.length} {notes.length === 1 ? "note" : "notes"} matching
-          </span>
-          <span className="rounded-full bg-surface-2 px-3 py-1 font-medium">{term}</span>
-          <Link href="/notes" className="font-medium text-fg underline underline-offset-4 hover:no-underline">Clear search</Link>
-        </div>
-      )}
-
       {notes.length === 0 ? (
         <Card className="p-10 text-center">
-          <p className="text-card font-semibold">{term ? "No notes match your search" : "No notes yet"}</p>
-          <p className="mt-1 text-meta text-fg-muted">
-            {term ? "Try a different keyword." : "Write a note under any question while practicing and it will show up here."}
-          </p>
+          <p className="text-card font-semibold">No notes yet</p>
+          <p className="mt-1 text-meta text-fg-muted">Write a note under any question while practicing and it will show up here.</p>
         </Card>
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">
@@ -89,12 +73,12 @@ function NotesSkeleton() {
   );
 }
 
-export default function NotesPage(props: { searchParams: Promise<{ q?: string }> }) {
+export default function NotesPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="My notes" description="Everything you have written down while studying, in one place." />
       <Suspense fallback={<NotesSkeleton />}>
-        <Notes {...props} />
+        <Notes />
       </Suspense>
     </div>
   );
