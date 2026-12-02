@@ -1,6 +1,6 @@
 # Mô hình dữ liệu, hàm RPC và quy trình import
 
-Nguồn sự thật là thư mục `supabase/migrations/` (16 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
+Nguồn sự thật là thư mục `supabase/migrations/` (20 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
 
 ## 1. Bảng (schema `public`)
 
@@ -17,12 +17,14 @@ erDiagram
   auth_users ||--o{ question_notes : ""
   auth_users ||--o{ question_bookmarks : ""
   auth_users ||--o{ user_question_progress : ""
+  questions ||--o{ question_reports : "bị báo lỗi"
+  auth_users ||--o{ question_reports : "gửi"
 ```
 
 | Bảng | Nội dung chính |
 |---|---|
 | `exams` | `code` (duy nhất, vd. `SAA-C03`), `provider` (aws, gcp, microsoft, comptia, pmi, scrum, istqb, nvidia, claude), `title`, `question_count` (**số câu dùng được**, không tính câu bị ẩn), `default_duration_min`, `default_question_total`, `pass_percent`, `is_published`, `logo_url`. |
-| `questions` | `exam_id`, `source_id` (id trong file JSON), `number` (vị trí 1..n trong đề), `question_text` và `explanation` (Markdown), `options` (jsonb mảng chuỗi), `correct_answers` (text[]), `answer_count` (cột sinh tự động = số đáp án đúng), `content_hash`, `is_active`, `needs_review`. Duy nhất `(exam_id, source_id)`. |
+| `questions` | `exam_id`, `source_id` (id trong file JSON), `number` (vị trí 1..n trong đề), `question_text` và `explanation` (Markdown), `options` (jsonb mảng chuỗi), `correct_answers` (text[]), `answer_count` (cột sinh tự động = số đáp án đúng), `content_hash`, `is_active`, `needs_review`, `edited_at` (có giá trị = admin đã **sửa tay trong app**; import không được đụng tới câu này, xem mục 5; cột không cấp SELECT cho client). Duy nhất `(exam_id, source_id)`. |
 | `attempts` | Một lần làm bài: `mode` (`practice` / `timed`), `config` (jsonb: `source`, `from`, `to`, `count`, `shuffleQ`, `durationSec`, `showAnswer`), `question_ids` (uuid[], **thứ tự cố định lúc tạo**), `status` (`in_progress` / `submitted` / `expired`), `deadline_at`, `current_index`, `flagged` (uuid[]), `correct_count`, `score_percent`. |
 | `attempt_answers` | `(attempt_id, question_id)` → `selected` (text[]), `is_correct`. **Chỉ hàm RPC được ghi.** |
 | `user_question_progress` | Câu nào người dùng đã làm và lúc nào (`updated_at`) — để lọc "chưa làm" và thống kê. |
@@ -31,6 +33,8 @@ erDiagram
 | `admins` | Danh sách admin (chỉ `user_id`). Không ai đọc được qua API. |
 | `exam_access` | `(user_id, exam_id)` + `granted_by`: người này được dùng exam này. |
 | `admin_audit` | Nhật ký thao tác của admin (append-only): `actor_email`, `action` (`user_created`, `password_reset`, `email_changed`, `user_deleted`, `access_changed`), `target_email`, `details`. **Không có khoá ngoại** để dòng nhật ký còn lại sau khi tài khoản bị xoá. Không ai đọc/ghi trực tiếp được; chỉ qua hàm bên dưới. |
+| `question_revisions` | Lịch sử sửa câu hỏi của admin: `question_id` (cascade), `edited_by` / `editor_email`, `edited_at`, `before` và `after` (jsonb: đề, lựa chọn, đáp án, giải thích, `needs_review`). Không ai đọc/ghi trực tiếp được; chỉ `admin_update_question` ghi; `admin_get_question_for_edit` (số lần sửa, người sửa gần nhất) và `admin_list_question_revisions` (50 lần sửa gần nhất, kèm nội dung trước/sau) đọc. |
+| `question_reports` | Người học báo lỗi một câu: `question_id`, `reporter_id` (`SET NULL` khi xoá tài khoản, report vẫn còn), `category` (`wrong_answer`, `wrong_explanation`, `wrong_question`, `wrong_option`, `typo`, `image`, `other`), `message` (≤ 1000 ký tự), `status` (`open` / `resolved` / `dismissed`), `admin_note`. Ngữ cảnh do server điền từ `attempt_id`: `mode`, `selected` (đáp án người đó đã chọn) và `content_hash` của câu lúc báo (để admin biết câu đã đổi sau đó chưa). Mỗi người chỉ có **một report mở cho mỗi câu** (báo lại = sửa report cũ). Không ai đọc/ghi trực tiếp được; chỉ qua các hàm `report_question`, `admin_*`. |
 
 Chỉ mục: `questions(exam_id, number)`, `attempts(user_id, exam_id, status)`, `exam_access(exam_id)`, `user_question_progress(user_id, updated_at)`, cộng các khoá chính
 kép `(user_id, question_id)`. Không có trigger nào trong schema `public`.
@@ -81,6 +85,11 @@ Tất cả bị thu hồi quyền với `anon`; chỉ `authenticated` gọi đư
 | `admin_list_users()`, `admin_get_user(id)`, `admin_set_user_access(id, exam_ids)` | security definer | Chỉ admin. Đọc `auth.users`; ghi `exam_access`. |
 | `admin_log(action, target_id, target_email, details)`, `admin_list_audit(limit)` | security definer | Chỉ admin. Ghi một dòng nhật ký (người thực hiện luôn là người gọi, không phải tham số) / đọc các dòng gần nhất. |
 | `admin_revoke_sessions(user)` | security definer | Chỉ admin; xoá `auth.sessions` của người đó (không dùng cho admin khác). Dùng sau khi đặt lại mật khẩu / đổi email. |
+| `report_question(question, category, message, attempt)` | security definer | Báo lỗi một câu thuộc exam người gọi được dùng. Nếu có `attempt` thì phải là bài của chính họ và chứa câu đó (đáp án đã chọn và chế độ lấy từ DB, không tin client). Báo `wrong_answer` / `wrong_explanation` bị từ chối khi bài thi bấm giờ còn đang chạy (người đó chưa thấy đáp án để mà đánh giá). Tối đa 30 report mới / người / ngày; báo lại cùng câu thì sửa report đang mở. |
+| `my_reported_question_ids()` | security definer | Các câu người gọi đang có report mở (để nút hiện "Reported"). |
+| `admin_get_question_for_edit(question)`, `admin_update_question(question, text, options, correct, explanation)` | security definer | Chỉ admin. Đọc một câu **kèm đáp án** để sửa; lưu bản sửa: kiểm tra cấu trúc (đề không rỗng ≤ 20000 ký tự, 1..26 lựa chọn không rỗng, câu thường ≥ 2 lựa chọn và đáp án là chữ cái trong phạm vi, câu nhóm đáp án dạng `groupN:…`), cập nhật `content_hash`, đặt `edited_at`, **xoá `needs_review`**, ghi `question_revisions`, tính lại `exams.question_count`. Câu đã bị bỏ khỏi file (`is_active = false`) vẫn ẩn. Bài **đã nộp** giữ điểm cũ; bài đang làm dở chấm theo đáp án mới. |
+| `admin_list_question_revisions(question)` | security definer | Chỉ admin. 50 lần sửa gần nhất của một câu (mới nhất trước): `id`, `edited_at`, `editor_email`, `before`, `after`. Trang lịch sử dùng nó; **khôi phục không có hàm ghi riêng**: app gọi `admin_update_question` với nội dung cũ, nên mỗi lần khôi phục cũng là một lần sửa mới và lịch sử chỉ dài thêm. |
+| `admin_list_reported_questions(status)`, `admin_get_reported_question(question)`, `admin_resolve_reports(question, status, note)`, `admin_open_report_count()` | security definer | Chỉ admin. Danh sách câu bị báo (gom theo câu), một câu kèm **đáp án đúng, giải thích, `source_id`** và mọi report, đóng các report mở (`resolved` / `dismissed`), số câu có report mở (badge ở menu). |
 | `private.can_reveal(attempt)` | schema `private` | Đáp án lộ khi bài đã đóng, hoặc khi `config.showAnswer` (mặc định `true` cho luyện tập). Schema `private` không mở cho API. |
 
 Các hàm security definer đều có `search_path` cố định (`public` hoặc rỗng) để không bị đánh tráo đối tượng.

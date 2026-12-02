@@ -73,6 +73,9 @@ mức đạt, logo.
 | `/notes`, `/questions/[id]` | Ghi chú cá nhân và xem một câu cùng đáp án (chỉ khi câu đó có ghi chú). |
 | `/account` | Đổi mật khẩu của chính mình (nhập mật khẩu hiện tại). Khi admin vừa tạo/đặt lại mật khẩu, đây là trang duy nhất dùng được cho tới khi đổi xong. |
 | `/admin/users`, `/admin/users/new`, `/admin/users/[id]` | Admin: danh sách tài khoản + nhật ký thao tác gần đây, tạo tài khoản, và trên trang từng người: cấp quyền theo exam, sửa email, đặt lại mật khẩu, xoá tài khoản. Người không phải admin thấy 404. |
+| `/admin/reports`, `/admin/reports/[questionId]` | Admin: hàng đợi câu hỏi bị người học báo lỗi (Open / Closed, kèm badge số câu đang mở ở menu). Trang từng câu hiện câu hỏi, **đáp án đúng**, giải thích, `source_id`, từng report (loại lỗi, ghi chú, người báo, đáp án họ đã chọn), nút **Edit question** và nút đóng report (Resolved / Dismiss). |
+| `/admin/questions/[id]` | Admin: **sửa một câu hỏi ngay trên giao diện** (`QuestionEditor`): đề, lựa chọn, đáp án đúng, giải thích, xem trước Markdown; lưu qua RPC `admin_update_question`. Câu đã sửa bị khoá khỏi import. Admin cũng có link tới đây trong màn làm bài. |
+| `/admin/questions/[id]/history` | Admin: lịch sử sửa của một câu (mới nhất trước), mỗi lần sửa hiện **trước / sau** từng phần đã đổi (đề, lựa chọn, đáp án, giải thích) và nút **Restore the version before this edit** (có hộp xác nhận). |
 | `/auth/signout`, `/auth/callback` | Đăng xuất; đổi `code` lấy phiên (chỉ cho chuyển hướng nội bộ). |
 
 ## 5. Cấu trúc thư mục
@@ -95,7 +98,7 @@ src/
     auth-validation.ts         kiểm tra form đăng nhập + việc thông báo lỗi Auth
     theme*.ts, reading-scale.ts   giao diện Sáng/Tối, cỡ chữ (localStorage)
 scripts/                       import dữ liệu, logo, kiểm thử bảo mật
-supabase/migrations/           16 file SQL, áp dụng theo thứ tự tên
+supabase/migrations/           20 file SQL, áp dụng theo thứ tự tên
 tests/                         Vitest: validate import, câu nhóm, validate form
 ```
 
@@ -115,6 +118,9 @@ tests/                         Vitest: validate import, câu nhóm, validate for
   chấm rồi chuyển sang kết quả.
 - **Đồng hồ và cảnh báo:** thanh thời gian, cảnh báo còn 10/5/1 phút (vùng aria-live), chỉ báo nhịp độ (ahead / on / behind) so với tiến độ.
 - **Xem lại trước khi nộp (thi thử):** hộp thoại liệt kê câu chưa làm, thiếu lựa chọn, đã đánh cờ; nhảy tới từng câu. Cờ lưu trong cột `attempts.flagged`.
+- **Báo lỗi câu hỏi:** nút **Report** cạnh Bookmark (mọi chế độ, kể cả khi xem lại bài đã nộp) mở `ReportDialog`: chọn loại lỗi + ghi chú tuỳ chọn, gửi bằng RPC `report_question` kèm `attempt_id`.
+  Khi thi bấm giờ còn đang chạy chỉ hiện các loại không cần đáp án (đề, lựa chọn, lỗi chính tả, ảnh). Lúc mở bài, 1 request `my_reported_question_ids` cho biết câu nào đã báo (nút đổi thành "Reported").
+  Danh mục loại lỗi và thông báo lỗi ở `src/lib/reports.ts`.
 - **Tiện ích:** phím tắt (A–F chọn, Enter kiểm tra/tiếp, ←/→), nút "I don't know · show the answer", gạch đáp án (lưu `localStorage` theo từng bài),
   phóng to ảnh trong câu hỏi, cỡ chữ A−/A+ (0,9 / 1 / 1,15 / 1,3; `localStorage`), giải thích gập gọn khi dài, bố cục riêng cho điện thoại.
 

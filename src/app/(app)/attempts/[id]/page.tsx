@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getMyAccess } from "@/lib/access";
 import { ExamRunner } from "@/components/exam-runner/exam-runner";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -25,6 +26,7 @@ async function Attempt({ params, searchParams }: Params) {
     redirect(`/attempts/${id}/result`);
   }
 
+  const { isAdmin } = await getMyAccess();
   const exam = (Array.isArray(data.exams) ? data.exams[0] : data.exams) as { code: string; title: string };
   const ids = data.question_ids as string[];
   const wanted = q ? Number(q) - 1 : data.current_index;
@@ -43,6 +45,7 @@ async function Attempt({ params, searchParams }: Params) {
       deadlineAt={data.deadline_at}
       startedAt={data.started_at}
       serverNow={new Date(now).toISOString()}
+      isAdmin={isAdmin}
     />
   );
 }

@@ -83,21 +83,25 @@ async function main() {
     }
 
     // 2. Diff against what is stored.
-    const existing = new Map<string, { hash: string; active: boolean }>();
+    // A question an admin edited by hand in the app (edited_at is set) belongs to the database from then on: the file
+    // is not allowed to overwrite it or hide it, otherwise the next import would quietly undo the fix.
+    const existing = new Map<string, { hash: string; active: boolean; edited: boolean }>();
     for (let from = 0; ; from += 1000) {
       const { data, error } = await db
-        .from("questions").select("source_id, content_hash, is_active")
+        .from("questions").select("source_id, content_hash, is_active, edited_at")
         .eq("exam_id", examId).range(from, from + 999);
       if (error) throw error;
-      data.forEach((r) => existing.set(r.source_id, { hash: r.content_hash, active: r.is_active }));
+      data.forEach((r) => existing.set(r.source_id, { hash: r.content_hash, active: r.is_active, edited: r.edited_at !== null }));
       if (data.length < 1000) break;
     }
     const inFile = new Set(rows.map((r) => r.source_id));
+    const kept = [...existing].filter(([, e]) => e.edited).length;
     const toWrite = rows.filter((r) => {
       const e = existing.get(r.source_id);
+      if (e?.edited) return false;
       return !e || e.hash !== r.content_hash || !e.active;
     });
-    const toHide = [...existing].filter(([id, e]) => e.active && !inFile.has(id)).map(([id]) => id);
+    const toHide = [...existing].filter(([id, e]) => e.active && !e.edited && !inFile.has(id)).map(([id]) => id);
 
     // 3. Write in batches.
     for (let i = 0; i < toWrite.length; i += 500) {
@@ -110,7 +114,20 @@ async function main() {
         .eq("exam_id", examId).in("source_id", toHide.slice(i, i + 200));
       if (error) throw error;
     }
-    console.log(`- ${meta.code}: ${usable} usable, ${issues.length} flagged · wrote ${toWrite.length}, hid ${toHide.length}`);
+    // The number the app shows is what learners can actually see now, which includes questions fixed in the app
+    // and leaves out the ones the file would have shown but that are still hidden.
+    const { count, error: eCount } = await db
+      .from("questions").select("id", { count: "exact", head: true })
+      .eq("exam_id", examId).eq("is_active", true).eq("needs_review", false);
+    if (eCount) throw eCount;
+    if (count !== null) {
+      const { error } = await db.from("exams").update({ question_count: count }).eq("id", examId);
+      if (error) throw error;
+    }
+    console.log(
+      `- ${meta.code}: ${usable} usable in the file, ${issues.length} flagged · wrote ${toWrite.length}, hid ${toHide.length}` +
+        (kept ? ` · kept ${kept} edited in the app` : ""),
+    );
   }
   console.log(`\n${totals.exams} exams, ${totals.questions} usable questions, ${totals.flagged} flagged needs_review, ${totals.skipped} file(s) skipped.`);
 }

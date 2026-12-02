@@ -10,13 +10,15 @@ import { useTextScale } from "@/lib/reading-scale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconChevronRight, IconClock, IconFlag, IconGrid, IconStrike, IconX } from "@/components/ui/icons";
+import { IconAlert, IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconChevronRight, IconClock, IconFlag, IconGrid, IconStrike, IconX } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { QUESTION_COLUMNS, letter, type AnswerState, type Question, type Reveal } from "@/types/db";
 import { GRID_PAGE_SIZE, QuestionGrid } from "./question-grid";
 import { NoteEditor } from "./note-editor";
 import { Explanation } from "./explanation";
+import { ReportDialog } from "./report-dialog";
+import { reportError, type ReportCategory } from "@/lib/reports";
 import { TextSizeControl } from "./text-size-control";
 
 type Result = Reveal & { isCorrect: boolean };
@@ -34,6 +36,8 @@ type Props = {
   deadlineAt: string | null;
   startedAt: string | null;
   serverNow: string;
+  /** Administrators get a link to edit the question on screen. */
+  isAdmin?: boolean;
 };
 
 // Reading size: --exam-scale is set on the runner; these full class names must stay literal so Tailwind finds them.
@@ -75,7 +79,7 @@ function JumpList({ title, positions, onPick }: { title: string; positions: numb
   );
 }
 
-export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initialIndex, initialFlagged, mode, status, deadlineAt, startedAt, serverNow }: Props) {
+export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initialIndex, initialFlagged, mode, status, deadlineAt, startedAt, serverNow, isAdmin = false }: Props) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const { toast } = useToast();
@@ -89,6 +93,9 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const [questions, setQuestions] = useState<Record<string, Question>>({});
   const [answers, setAnswers] = useState<Record<string, AnswerState>>({});
   const [bookmarks, setBookmarks] = useState<Set<string>>(new Set());
+  // Questions this person has an open report on, and whether the report dialog is showing.
+  const [reported, setReported] = useState<Set<string>>(new Set());
+  const [reportOpen, setReportOpen] = useState(false);
   const [flagged, setFlagged] = useState<Set<string>>(() => new Set(initialFlagged));
   const flagChain = useRef<Promise<unknown>>(Promise.resolve());
   // Which questions have a note (known up front) and the text of the notes loaded so far (fetched with the question window).
@@ -235,6 +242,13 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
         setNotes((prev) => ({ ...prev, ...Object.fromEntries((data ?? []).map((n) => [n.question_id, n.content as string])) }));
       });
   }, [supabase, questionIds, index, stateLoaded, noted, notes]);
+
+  // Which questions already have an open report from this person (one small request when the session opens).
+  useEffect(() => {
+    supabase.rpc("my_reported_question_ids").then(({ data }) => {
+      if (Array.isArray(data)) setReported(new Set(data as string[]));
+    });
+  }, [supabase]);
 
   // Re-show the solution for questions that were already checked.
   useEffect(() => {
@@ -524,6 +538,16 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     }
   }
 
+  /** Send a report about the question on screen. Returns a message to show, or null when it was sent. */
+  async function sendReport(category: ReportCategory, message: string): Promise<string | null> {
+    const id = qid;
+    const { error } = await supabase.rpc("report_question", { p_question_id: id, p_category: category, p_message: message, p_attempt_id: attemptId });
+    if (error) return reportError(error);
+    setReported((prev) => new Set(prev).add(id));
+    toast("Thanks, your report was sent.", "success");
+    return null;
+  }
+
   /** Timed exam: flag or un-flag this question. Writes are chained so they cannot arrive out of order. */
   function toggleFlag() {
     if (!live) return;
@@ -764,7 +788,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                   )
                 )}
               </div>
-              <span className="flex shrink-0 items-center gap-2">
+              <span className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {live && (
                 <button
                   onClick={toggleFlag}
@@ -784,8 +808,29 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                 <IconBookmark filled={bookmarks.has(qid)} className="size-4" />
                 {bookmarks.has(qid) ? "Bookmarked" : "Bookmark"}
               </button>
+              <button
+                onClick={() => setReportOpen(true)}
+                disabled={!q}
+                aria-haspopup="dialog"
+                aria-label={reported.has(qid) ? "You reported this question. Edit your report" : "Report a problem with this question"}
+                title="Report a problem with this question"
+                className={`inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-meta font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 sm:w-auto sm:px-3 ${reported.has(qid) ? toggleOn : toggleOff}`}
+              >
+                <IconAlert className="size-4" />
+                <span className="hidden sm:inline">{reported.has(qid) ? "Reported" : "Report"}</span>
+              </button>
               </span>
             </header>
+
+            {isAdmin && q && (
+              <p className="-mt-1 text-label text-fg-muted">
+                Administrator:{" "}
+                <Link href={`/admin/questions/${qid}`} target="_blank" className="font-medium text-fg underline underline-offset-4 hover:text-fg-muted">
+                  Edit this question
+                </Link>{" "}
+                (opens in a new tab; reload here to see the change)
+              </p>
+            )}
 
             {!q ? (
               <div className="space-y-3" aria-busy="true" aria-label="Loading question">
@@ -1023,6 +1068,15 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
           {grid}
         </div>
       </Dialog>
+
+      <ReportDialog
+        key={qid}
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        onSubmit={sendReport}
+        canReportSolution={!live}
+        alreadyReported={reported.has(qid)}
+      />
     </div>
   );
 }

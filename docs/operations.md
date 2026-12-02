@@ -60,6 +60,15 @@ npm run import:questions -- ../data             # ghi thật (cần SUPABASE_SER
 - Thêm exam mới: khai báo tên file → mã/tiêu đề/hãng trong `scripts/lib/catalog.ts`, logo trong `scripts/lib/logos.ts`, thêm hãng mới vào `src/lib/providers.ts`.
 - Cập nhật logo trong DB: `npx tsx scripts/logo-sql.ts <url-dự-án>` in `UPDATE` để dán vào SQL editor; tải ảnh lên bucket `exam-logos` (tên tệp mới nếu thay ảnh).
 
+**Xử lý câu hỏi bị báo lỗi:** người học bấm **Report** trên câu hỏi; admin thấy badge ở mục **Reports** trong menu.
+1. `/admin/reports` → mở một câu: xem câu hỏi, đáp án đúng, giải thích, các report (loại lỗi, ghi chú, đáp án người đó đã chọn).
+2. Bấm **Edit question**: sửa đề, lựa chọn (thêm / xoá / đổi thứ tự, đáp án đúng đi theo lựa chọn), đáp án đúng, giải thích; có xem trước Markdown. Câu nhóm (HOTSPOT / DRAG DROP) sửa ở dạng dòng chữ `group1:Câu | Yes, No` và `group1:No`. Luật kiểm tra giống hệt import (`src/lib/question-validation.ts`), nên câu lưu xong luôn hiển thị được cho người học.
+3. Quay lại trang report → **Mark as resolved** (hoặc **Dismiss** nếu báo sai). Report cũ của câu đã sửa hiện nhãn "Question edited since". Admin cũng thấy link "Edit this question" ngay trong màn làm bài.
+- **Câu đã sửa trong app thuộc về DB:** `npm run import:questions` bỏ qua nó (không ghi, không ẩn) và in "kept N edited in the app"; `exams.question_count` được tính lại từ DB. File JSON gốc **không** tự cập nhật. Muốn cho file ghi đè lại một câu: `update public.questions set edited_at = null where id = '…'` rồi import.
+- **Hoàn tác:** `/admin/questions/[id]` → **History (n)**: mỗi lần sửa hiện trước / sau; **Restore the version before this edit** đưa câu về như trước lần sửa đó (và bỏ các lần sửa sau nó). Khôi phục cũng là một lần sửa mới nên có thể hoàn tác tiếp; màn hình chỉ hiện 50 lần gần nhất. Bản cũ không hợp lệ thì không khôi phục được, dùng Edit question.
+- Câu đang bị ẩn vì lỗi nguồn (`needs_review`, xem mục 7) sửa được bằng chính form này: lưu hợp lệ thì hiện lại và số câu của exam tăng theo.
+- Migration `20261203000100_question_reports.sql` và `20261203000200_question_editing.sql` và `20261203000300_question_revision_history.sql` chỉ **thêm** bảng/cột/hàm nên áp lên cloud **trước** khi push code. Sau khi code mới chạy, `scripts/import-questions.ts` mới (bỏ qua câu đã sửa) phải là bản dùng để import, vì bản cũ sẽ ghi đè câu đã sửa.
+
 ## 5. Tài khoản và quyền
 
 - **Tạo tài khoản:** đăng nhập admin → Users → **Add user**: nhập email, nhập hoặc bấm **Generate** để sinh mật khẩu tạm (14 ký tự, bỏ ký tự dễ nhầm), **Copy** rồi gửi cho người dùng. Người đó **phải tự đổi mật khẩu** ở lần đăng nhập đầu (trang Account). Sau khi tạo, trang chuyển sang bước tick exam.
@@ -82,7 +91,7 @@ npm run import:questions -- ../data             # ghi thật (cần SUPABASE_SER
 ## 6. Kiểm thử
 
 ```bash
-npm test                # Vitest: validate import, câu hỏi nhóm, validate form đăng nhập (26 test)
+npm test                # Vitest: validate import, câu hỏi nhóm, validate form đăng nhập, danh mục báo lỗi (47 test)
 npm run lint && npx tsc --noEmit
 npm run build           # bắt lỗi server-only, cache component…
 npm run check:security  # tấn công thử API local như người ngoài (64 phép thử); cần `supabase start`
@@ -113,6 +122,7 @@ xoá bằng `delete from auth.users where email like '%@example.test'` ở DB lo
 - **Câu hỏi nhóm** dùng chung cột với câu thường (`group1:… | a, b`); mọi chỗ hiển thị câu hỏi phải gọi `parseGroups` (UI làm bài, xem câu qua ghi chú, kết quả).
 - **Đổi `next.config.ts`** (header, ảnh): `next dev` tự khởi động lại; **đổi `supabase/config.jsonc`** thì phải khởi động lại stack Supabase local.
 - **Đừng để client đọc `correct_answers`/`explanation`:** không `select("*")` trên `questions`; dùng `QUESTION_COLUMNS`.
+- **Luật kiểm tra câu hỏi chỉ có một nơi:** `src/lib/question-validation.ts` (`prepareQuestion`). Import và form sửa đều gọi nó; đừng viết lại luật ở chỗ khác. `admin_update_question` chỉ kiểm tra thêm cấu trúc cơ bản ở DB.
 - **Mọi RPC mới** phải: `revoke execute … from public, anon`, tự kiểm tra quyền, đặt `search_path`; bảng mới phải bật RLS. Rồi thêm phép thử vào `scripts/security-check.mjs`.
 
 ## 9. Gợi ý việc tiếp theo

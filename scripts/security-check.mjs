@@ -63,6 +63,7 @@ async function signUp(prefix) {
 }
 
 const created = [];
+const restores = []; // questions the editing checks change, put back in `finally`
 try {
   const [X, Y] = sql("select id from public.exams where is_published order by code limit 2").split("\n");
   const qY = sql(`select id from public.questions where exam_id='${Y}' and is_active and not needs_review limit 1`);
@@ -77,6 +78,15 @@ try {
     ["reveal_question", { p_question_id: qY }],
     ["admin_list_users", {}],
     ["get_my_access", {}],
+    ["report_question", { p_question_id: qY, p_category: "typo", p_message: "x" }],
+    ["my_reported_question_ids", {}],
+    ["admin_list_reported_questions", { p_status: "open" }],
+    ["admin_get_reported_question", { p_question_id: qY }],
+    ["admin_resolve_reports", { p_question_id: qY, p_status: "resolved", p_note: "" }],
+    ["admin_open_report_count", {}],
+    ["admin_get_question_for_edit", { p_question_id: qY }],
+    ["admin_update_question", { p_question_id: qY, p_text: "x", p_options: ["A. a", "B. b"], p_correct: ["A"], p_explanation: "" }],
+    ["admin_list_question_revisions", { p_question_id: qY }],
   ]) {
     r = await call("POST", `/rest/v1/rpc/${fn}`, { body });
     check(`rpc ${fn}: refused`, denied(r), r);
@@ -126,10 +136,23 @@ try {
     ["admin_log", { p_action: "user_created", p_target_id: A.uid, p_target_email: "x@example.test", p_details: {} }],
     ["admin_list_audit", { p_limit: 5 }],
     ["admin_revoke_sessions", { p_user_id: A.uid }],
+    ["admin_list_reported_questions", { p_status: "open" }],
+    ["admin_get_reported_question", { p_question_id: qY }],
+    ["admin_resolve_reports", { p_question_id: qY, p_status: "resolved", p_note: "" }],
+    ["admin_open_report_count", {}],
+    ["admin_get_question_for_edit", { p_question_id: qY }],
+    ["admin_update_question", { p_question_id: qY, p_text: "x", p_options: ["A. a", "B. b"], p_correct: ["A"], p_explanation: "" }],
+    ["admin_list_question_revisions", { p_question_id: qY }],
   ]) {
     r = await a("POST", `/rest/v1/rpc/${fn}`, { body });
     check(`rpc ${fn}: refused for a non-admin`, denied(r), r);
   }
+  r = await a("POST", "/rest/v1/rpc/report_question", { body: { p_question_id: qY, p_category: "typo", p_message: "x" } });
+  check("report_question on an exam without access refused", denied(r), r);
+  r = await a("GET", "/rest/v1/question_reports?select=*");
+  check("question_reports: not readable", denied(r) || (Array.isArray(r.json) && r.json.length === 0), r);
+  r = await a("POST", "/rest/v1/question_reports", { body: { question_id: qY, category: "typo", content_hash: "x", status: "resolved" } });
+  check("question_reports: cannot be written directly", denied(r), r);
   r = await a("GET", "/rest/v1/admin_audit?select=*");
   check("admin_audit: not readable", denied(r) || (Array.isArray(r.json) && r.json.length === 0), r);
   r = await a("POST", "/rest/v1/admin_audit", { body: { action: "user_deleted", target_email: "forged@example.test" } });
@@ -221,6 +244,118 @@ try {
   r = await b("POST", "/rest/v1/attempt_answers", { body: { attempt_id: timed, question_id: tq, selected: ["A"], is_correct: true } });
   check("cannot write attempt_answers directly", denied(r), r);
 
+  // ---- Reports: allowed for an exam the person may use, and only there
+  console.log("\n== Reports ==");
+  const rq = ids[0];
+  r = await b("POST", "/rest/v1/rpc/report_question", { body: { p_question_id: qY, p_category: "typo", p_message: "x" } });
+  check("report on a question of Y refused", denied(r), r);
+  r = await b("POST", "/rest/v1/rpc/report_question", { body: { p_question_id: rq, p_category: "typo", p_message: "typo in option B", p_attempt_id: att } });
+  check("report on my own exam works (control)", r.status < 300, r);
+  r = await b("POST", "/rest/v1/rpc/report_question", { body: { p_question_id: rq, p_category: "wrong_answer", p_message: "should be C", p_attempt_id: att } });
+  check("reporting the same question again edits the open report", r.status < 300 && sql(`select count(*) from public.question_reports where reporter_id='${B.uid}' and question_id='${rq}' and status='open'`) === "1", r);
+  check("the report keeps the category of the last send", sql(`select category from public.question_reports where reporter_id='${B.uid}' and question_id='${rq}' and status='open'`) === "wrong_answer");
+  r = await b("POST", "/rest/v1/rpc/report_question", { body: { p_question_id: rq, p_category: "bogus" } });
+  check("unknown category refused", denied(r), r);
+  r = await b("POST", "/rest/v1/rpc/report_question", { body: { p_question_id: rq, p_category: "other", p_message: "   " } });
+  check("'other' without details refused", denied(r), r);
+  r = await b("POST", "/rest/v1/rpc/report_question", { body: { p_question_id: rq, p_category: "typo", p_message: "x".repeat(1001) } });
+  check("a 1001-character message refused", denied(r), r);
+  r = await b("POST", "/rest/v1/rpc/report_question", { body: { p_question_id: rq, p_category: "typo", p_attempt_id: NIL } });
+  check("someone else's (unknown) attempt refused", denied(r), r);
+  r = await b("POST", "/rest/v1/rpc/report_question", { body: { p_question_id: tq, p_category: "wrong_answer", p_attempt_id: timed } });
+  check("answer report refused while a timed exam is running", denied(r), r);
+  // The timed exam holds the same first questions as the practice session, so use another one of them for this report.
+  const tq2 = sql(`select question_ids[3] from public.attempts where id='${timed}'`);
+  r = await b("POST", "/rest/v1/rpc/report_question", { body: { p_question_id: tq2, p_category: "typo", p_attempt_id: timed } });
+  check("a typo report during a timed exam works", r.status < 300, r);
+  r = await b("POST", "/rest/v1/rpc/my_reported_question_ids", { body: {} });
+  check("my_reported_question_ids lists only my reports", r.status === 200 && r.json.length === 2 && r.json.includes(rq) && r.json.includes(tq2), r);
+  r = await b("GET", "/rest/v1/question_reports?select=*");
+  check("question_reports still not readable", denied(r) || (Array.isArray(r.json) && r.json.length === 0), r);
+  r = await b("POST", "/rest/v1/rpc/admin_list_reported_questions", { body: { p_status: "open" } });
+  check("reporter cannot list the admin queue", denied(r), r);
+  // The daily limit: 30 reports on different questions in a day.
+  sql(`insert into public.question_reports (question_id, reporter_id, content_hash, category)
+       select q.id, '${B.uid}', 'x', 'typo' from public.questions q where q.exam_id='${X}' and q.id not in (${[...ids, tq, tq2].map((i) => `'${i}'`).join(",")}) limit 28`);
+  r = await b("POST", "/rest/v1/rpc/report_question", { body: { p_question_id: ids[1], p_category: "typo" } });
+  check("the 31st report in a day is refused", denied(r), r);
+  r = await b("POST", "/rest/v1/rpc/report_question", { body: { p_question_id: rq, p_category: "typo", p_message: "still editable" } });
+  check("an open report can still be edited at the limit", r.status < 300, r);
+  sql(`delete from public.question_reports where reporter_id='${B.uid}'`);
+
+  // ---- Question editing: administrators only
+  console.log("\n== Question editing ==");
+  const snap = (id) => sql(`select row_to_json(t) from (select question_text, options, correct_answers, explanation, content_hash, needs_review from public.questions where id='${id}') t`);
+  const eq = ids[0], hq = ids[2];
+  restores.push([eq, snap(eq)], [hq, snap(hq)]);
+  const origText = sql(`select question_text from public.questions where id='${eq}'`);
+  const edit = (id, over = {}) => ({ p_question_id: id, p_text: "Edited text", p_options: ["A. one", "B. two", "C. three"], p_correct: ["C"], p_explanation: "Because.", ...over });
+  r = await b("POST", "/rest/v1/rpc/admin_get_question_for_edit", { body: { p_question_id: eq } });
+  check("learner cannot read a question for editing", denied(r), r);
+  r = await b("POST", "/rest/v1/rpc/admin_update_question", { body: edit(eq, { p_text: "hacked" }) });
+  check("learner cannot edit a question", denied(r), r);
+  check("a refused edit changed nothing", sql(`select question_text from public.questions where id='${eq}'`) === origText);
+  r = await b("POST", "/rest/v1/rpc/admin_list_question_revisions", { body: { p_question_id: eq } });
+  check("learner cannot read the edit history", denied(r), r);
+  r = await b("GET", "/rest/v1/question_revisions?select=*");
+  check("question_revisions: not readable", denied(r) || (Array.isArray(r.json) && r.json.length === 0), r);
+  r = await b("GET", `/rest/v1/questions?id=eq.${eq}&select=edited_at`);
+  check("edited_at is not selectable by a learner", denied(r), r);
+
+  const C = await signUp("admin");
+  created.push(C.uid);
+  sql(`insert into public.admins(user_id) values ('${C.uid}')`);
+  const c = (m, p2, o = {}) => call(m, p2, { token: C.token, ...o });
+  r = await c("POST", "/rest/v1/rpc/admin_get_question_for_edit", { body: { p_question_id: eq } });
+  check("admin can read a question for editing", r.status === 200 && r.json?.id === eq && Array.isArray(r.json.correct_answers), r);
+  for (const [label, over] of [
+    ["empty text", { p_text: "   " }],
+    ["text over 20000 characters", { p_text: "x".repeat(20001) }],
+    ["no correct answer", { p_correct: [] }],
+    ["answer outside the options", { p_correct: ["D"] }],
+    ["a single option", { p_options: ["A. x"], p_correct: ["A"] }],
+    ["a blank option", { p_options: ["A. x", "   "] }],
+    ["options that are not a list", { p_options: { a: 1 } }],
+    ["a malformed grouped answer", { p_options: ["group1:Statement | Yes, No"], p_correct: ["Yes"] }],
+  ]) {
+    r = await c("POST", "/rest/v1/rpc/admin_update_question", { body: edit(eq, over) });
+    check(`admin edit refused: ${label}`, denied(r), r);
+  }
+  check("refused edits changed nothing and left no revision", sql(`select count(*) from public.question_revisions where question_id='${eq}'`) === "0" && sql(`select question_text from public.questions where id='${eq}'`) === origText);
+
+  r = await c("POST", "/rest/v1/rpc/admin_update_question", { body: edit(eq) });
+  check("admin edit works", r.status < 300, r);
+  check("edited_at is set and needs_review is clear", sql(`select (edited_at is not null and not needs_review)::text from public.questions where id='${eq}'`) === "true");
+  check("the revision keeps the text before and after", sql(`select count(*) from public.question_revisions where question_id='${eq}' and after->>'question_text'='Edited text' and before->>'question_text'='${origText.replace(/'/g, "''")}'`) === "1");
+  r = await c("POST", "/rest/v1/rpc/admin_list_question_revisions", { body: { p_question_id: eq } });
+  check("admin sees the edit history with before and after", r.status === 200 && r.json.length === 1 && r.json[0].before.question_text === origText && r.json[0].after.question_text === "Edited text" && typeof r.json[0].editor_email === "string", r);
+
+  // Restoring is an ordinary edit with the old content (the app does it through admin_update_question): the history grows.
+  const old = r.json[0].before;
+  r = await c("POST", "/rest/v1/rpc/admin_update_question", { body: { p_question_id: eq, p_text: old.question_text, p_options: old.options, p_correct: old.correct_answers, p_explanation: old.explanation } });
+  check("admin can restore the version before an edit", r.status < 300, r);
+  check("the restore is a new revision and the text is back", sql(`select count(*) from public.question_revisions where question_id='${eq}'`) === "2" && sql(`select question_text from public.questions where id='${eq}'`) === origText);
+  r = await c("POST", "/rest/v1/rpc/admin_update_question", { body: edit(eq) });
+  check("admin can edit again after a restore", r.status < 300, r);
+  r = await b("GET", `/rest/v1/questions?id=eq.${eq}&select=question_text,options,answer_count`);
+  check("a learner sees the edited question", r.status === 200 && r.json[0]?.question_text === "Edited text" && r.json[0].options.length === 3 && r.json[0].answer_count === 1, r);
+  r = await b("POST", "/rest/v1/rpc/reveal_answer", { body: { p_attempt_id: att, p_question_id: eq } });
+  check("answers are checked against the edited answer", r.status === 200 && r.json?.[0]?.correct_answers?.[0] === "C", r);
+  r = await b("GET", `/rest/v1/questions?id=eq.${eq}&select=correct_answers`);
+  check("the edited answer is still not selectable", denied(r), r);
+
+  // A question hidden for a source error comes back when an admin fixes it, and the exam's count follows.
+  sql(`update public.questions set needs_review=true where id='${hq}'`);
+  sql(`update public.exams e set question_count=(select count(*) from public.questions x where x.exam_id=e.id and x.is_active and not x.needs_review) where e.id='${X}'`);
+  const n0 = Number(sql(`select question_count from public.exams where id='${X}'`));
+  r = await b("GET", `/rest/v1/questions?id=eq.${hq}&select=id`);
+  check("a question hidden for review is not visible to learners", r.status === 200 && r.json.length === 0, r);
+  r = await c("POST", "/rest/v1/rpc/admin_update_question", { body: edit(hq, { p_text: "Repaired" }) });
+  check("admin can repair a hidden question", r.status < 300, r);
+  check("the exam's question count went up by one", Number(sql(`select question_count from public.exams where id='${X}'`)) === n0 + 1);
+  r = await b("GET", `/rest/v1/questions?id=eq.${hq}&select=id`);
+  check("the repaired question is visible to learners", r.status === 200 && r.json.length === 1, r);
+
   console.log("\n== Access revoked ==");
   sql(`delete from public.exam_access where user_id='${B.uid}'`);
   r = await b("GET", "/rest/v1/questions?select=id&limit=5");
@@ -239,6 +374,16 @@ try {
   r = await b("POST", "/rest/v1/rpc/reveal_answer", { body: { p_attempt_id: timed, p_question_id: tq } });
   check("answers of a finished exam refused too", denied(r), r);
 } finally {
+  for (const [id, json] of restores) {
+    try {
+      sql(`delete from public.question_revisions where question_id='${id}'`);
+      sql(`update public.questions q set question_text=j.question_text, options=j.options, correct_answers=j.correct_answers, explanation=j.explanation,
+             content_hash=j.content_hash, needs_review=j.needs_review, edited_at=null
+           from json_to_record('${json.replace(/'/g, "''")}'::json) as j(question_text text, options jsonb, correct_answers text[], explanation text, content_hash text, needs_review boolean)
+           where q.id='${id}'`);
+    } catch { /* best effort */ }
+  }
+  try { sql(`update public.exams e set question_count=(select count(*) from public.questions x where x.exam_id=e.id and x.is_active and not x.needs_review)`); } catch { /* best effort */ }
   for (const id of created) {
     try { sql(`delete from auth.users where id='${id}'`); } catch { /* best effort */ }
   }

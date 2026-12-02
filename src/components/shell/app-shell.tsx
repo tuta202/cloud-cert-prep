@@ -5,19 +5,19 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { ToastProvider } from "@/components/ui/toast";
-import { IconCap, IconChevronRight, IconClose, IconDashboard, IconMenu, IconNote, IconSearch, IconSignOut, IconUsers } from "@/components/ui/icons";
+import { IconAlert, IconCap, IconChevronRight, IconClose, IconDashboard, IconMenu, IconNote, IconSearch, IconSignOut, IconUsers } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { ThemeMenu } from "@/components/theme-menu";
 import { providerLabel, type Vendor } from "@/lib/providers";
 
 type User = { name: string; email: string };
-type Props = { vendors: Vendor[]; isAdmin: boolean; user: User; children: React.ReactNode };
+type Props = { vendors: Vendor[]; isAdmin: boolean; openReports?: number; user: User; children: React.ReactNode };
 
 type Variant = "rail" | "drawer";
 
 function NavItem({
-  href, label, active, icon, variant, onNavigate,
-}: { href: string; label: string; active: boolean; icon: React.ReactNode; variant: Variant; onNavigate?: () => void }) {
+  href, label, active, icon, variant, onNavigate, badge = 0,
+}: { href: string; label: string; active: boolean; icon: React.ReactNode; variant: Variant; onNavigate?: () => void; /** a count shown on the item (nothing when 0) */ badge?: number }) {
   if (variant === "drawer") {
     return (
       <Link
@@ -31,13 +31,19 @@ function NavItem({
       >
         <span className="flex size-6 shrink-0 items-center justify-center">{icon}</span>
         <span className="truncate">{label}</span>
+        {badge > 0 && (
+          <span className="ml-auto rounded-full bg-danger-solid px-2 py-0.5 text-label font-semibold leading-none text-white tabular-nums">
+            {badge > 99 ? "99+" : badge}
+            <span className="sr-only"> open</span>
+          </span>
+        )}
       </Link>
     );
   }
   return (
     <Link
       href={href}
-      aria-label={label}
+      aria-label={badge > 0 ? `${label}, ${badge} open` : label}
       aria-current={active ? "page" : undefined}
       className={cn(
         "group relative flex size-11 items-center justify-center rounded-xl transition-colors duration-150",
@@ -45,6 +51,11 @@ function NavItem({
       )}
     >
       {icon}
+      {badge > 0 && (
+        <span aria-hidden className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-danger-solid px-1 text-center text-[10px] font-semibold leading-4 text-white tabular-nums">
+          {badge > 99 ? "99+" : badge}
+        </span>
+      )}
       <span
         role="tooltip"
         className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg bg-sidebar px-2.5 py-1.5 text-label font-medium text-white opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
@@ -55,7 +66,7 @@ function NavItem({
   );
 }
 
-function NavList({ vendors, isAdmin, variant, onNavigate }: { vendors: Vendor[]; isAdmin: boolean; variant: Variant; onNavigate?: () => void }) {
+function NavList({ vendors, isAdmin, openReports, variant, onNavigate }: { vendors: Vendor[]; isAdmin: boolean; openReports: number; variant: Variant; onNavigate?: () => void }) {
   const pathname = usePathname();
   const drawer = variant === "drawer";
   return (
@@ -65,7 +76,10 @@ function NavList({ vendors, isAdmin, variant, onNavigate }: { vendors: Vendor[];
 
 
       {isAdmin && (
-        <NavItem href="/admin/users" label="Users" active={pathname.startsWith("/admin")} icon={<IconUsers className="size-5" />} variant={variant} onNavigate={onNavigate} />
+        <>
+          <NavItem href="/admin/users" label="Users" active={pathname.startsWith("/admin/users")} icon={<IconUsers className="size-5" />} variant={variant} onNavigate={onNavigate} />
+          <NavItem href="/admin/reports" label="Reports" active={pathname.startsWith("/admin/reports") || pathname.startsWith("/admin/questions")} icon={<IconAlert className="size-5" />} variant={variant} onNavigate={onNavigate} badge={openReports} />
+        </>
       )}
 
       {vendors.length > 0 && (
@@ -134,7 +148,14 @@ function Breadcrumbs() {
 
   if (seg[0] === "vendors" && seg[1]) crumbs.push({ label: providerLabel(decodeURIComponent(seg[1])) });
   else if (seg[0] === "exams" && seg[1]) crumbs.push({ label: decodeURIComponent(seg[1]) });
-  else if (seg[0] === "admin") {
+  else if (seg[0] === "admin" && seg[1] === "questions") {
+    if (seg[3] === "history") crumbs.push({ label: "Reports", href: "/admin/reports" }, { label: "Edit question", href: `/admin/questions/${seg[2]}` }, { label: "History" });
+    else crumbs.push({ label: "Reports", href: "/admin/reports" }, { label: "Edit question" });
+  }
+  else if (seg[0] === "admin" && seg[1] === "reports") {
+    if (seg[2]) crumbs.push({ label: "Reports", href: "/admin/reports" }, { label: "Question" });
+    else crumbs.push({ label: "Reports" });
+  } else if (seg[0] === "admin") {
     if (seg[2] === "new") crumbs.push({ label: "Users", href: "/admin/users" }, { label: "New user" });
     else if (seg[2]) crumbs.push({ label: "Users", href: "/admin/users" }, { label: "Access" });
     else crumbs.push({ label: "Users" });
@@ -163,7 +184,7 @@ function Breadcrumbs() {
   );
 }
 
-export function AppShell({ vendors, isAdmin, user, children }: Props) {
+export function AppShell({ vendors, isAdmin, openReports = 0, user, children }: Props) {
   const pathname = usePathname();
   const examPage = /^\/attempts\/[^/]+$/.test(pathname);
   // The drawer is tied to the route it was opened on, so any navigation closes it.
@@ -183,7 +204,7 @@ export function AppShell({ vendors, isAdmin, user, children }: Props) {
               <Logo />
               {/* On short screens the list scrolls (its hover labels are clipped there, the links keep their aria-labels). */}
               <div className="mt-6 min-h-0 flex-1 [scrollbar-width:none] [@media(max-height:720px)]:overflow-y-auto [&::-webkit-scrollbar]:hidden">
-                <NavList vendors={vendors} isAdmin={isAdmin} variant="rail" />
+                <NavList vendors={vendors} isAdmin={isAdmin} openReports={openReports} variant="rail" />
               </div>
               <SignOut variant="rail" />
             </div>
@@ -202,7 +223,7 @@ export function AppShell({ vendors, isAdmin, user, children }: Props) {
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto">
-                <NavList vendors={vendors} isAdmin={isAdmin} variant="drawer" onNavigate={() => setDrawer(false)} />
+                <NavList vendors={vendors} isAdmin={isAdmin} openReports={openReports} variant="drawer" onNavigate={() => setDrawer(false)} />
               </div>
               <div className="mt-4 border-t border-white/10 pt-3">
                 <p className="truncate px-3 pb-2 text-label text-sidebar-muted">{user.email || user.name}</p>

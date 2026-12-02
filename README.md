@@ -8,8 +8,6 @@ Next.js 16 · TypeScript · Tailwind v4 · Supabase (Auth + Postgres).
 3. Supabase → Authentication → URL Configuration: Site URL `http://localhost:3000`; add redirect URL `http://localhost:3000/auth/callback` (and your production URL later).
 4. `npm install && npm run dev`.
 
-See `../PLAN.md` for the full roadmap.
-
 ## Database
 Migrations live in `supabase/migrations/` (apply all files in order) (apply with `supabase link` + `supabase db push`, or paste into the SQL editor).
 Question content is loaded separately from `data/`:

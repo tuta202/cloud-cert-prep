@@ -21,9 +21,11 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
 
   const [exams, access] = await Promise.all([getExams(), getMyAccess()]);
   const vendors = vendorsOf(allowedExams(access, exams));
+  // The badge on "Reports": questions with an open report. Only an administrator asks, and a failure just hides the badge.
+  const openReports = access.isAdmin ? await supabase.rpc("admin_open_report_count").then(({ data }) => (typeof data === "number" ? data : 0)) : 0;
 
   return (
-    <AppShell vendors={vendors} isAdmin={access.isAdmin} user={{ name, email }}>
+    <AppShell vendors={vendors} isAdmin={access.isAdmin} openReports={openReports} user={{ name, email }}>
       {children}
     </AppShell>
   );
