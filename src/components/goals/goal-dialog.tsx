@@ -9,7 +9,7 @@ import { NumberField } from "@/components/ui/number-field";
 import { Select } from "@/components/ui/select";
 import { DEFAULT_DAILY_TARGET, MAX_DAILY_TARGET, MIN_DAILY_TARGET, todayIn, type Goal } from "@/lib/goals";
 
-export type GoalExam = { id: string; code: string; title: string };
+export type GoalExam = { id: string; code: string; title: string; provider: string; logo_url: string | null };
 
 type Props = {
   open: boolean;

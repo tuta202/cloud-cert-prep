@@ -91,7 +91,7 @@ src/
     exam-runner/               màn làm bài: runner, lưới câu, giải thích, ghi chú, cỡ chữ, thiết lập thi thử
     shell/                     vỏ ứng dụng: thanh bên, breadcrumb, skeleton
     admin/                     form cấp quyền, form tạo tài khoản
-    goals/                     Study goals: thẻ mục tiêu, hộp thoại đặt mục tiêu, khối trên dashboard
+    goals/                     Study goals: thẻ mục tiêu (dải màu theo hãng, logo chứng chỉ, liên kết tới exam), hộp thoại đặt mục tiêu, khối trên dashboard
     ui/                        nút, input, dialog, toast, icon… (không dùng thư viện UI ngoài)
   lib/
     supabase/{client,server,proxy,admin}.ts   bốn kiểu client (trình duyệt / server / proxy / service_role)

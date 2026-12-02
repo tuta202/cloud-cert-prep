@@ -45,7 +45,7 @@ async function Goals() {
       </Card>
     );
   }
-  return <GoalsPanel goals={dash.goals} exams={exams.map((e) => ({ id: e.id, code: e.code, title: e.title }))} />;
+  return <GoalsPanel goals={dash.goals} exams={exams.map((e) => ({ id: e.id, code: e.code, title: e.title, provider: e.provider, logo_url: e.logo_url }))} />;
 }
 
 async function Statistics() {

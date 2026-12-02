@@ -36,7 +36,7 @@ export function GoalsPanel({ goals, exams }: { goals: Goal[]; exams: GoalExam[] 
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {goals.map((g) => <GoalCard key={g.exam_id} goal={g} onEdit={() => setDialog({ editing: g })} />)}
+          {goals.map((g, i) => <GoalCard key={g.exam_id} goal={g} exam={exams.find((e) => e.id === g.exam_id)} index={i} onEdit={() => setDialog({ editing: g })} />)}
         </div>
       )}
 
