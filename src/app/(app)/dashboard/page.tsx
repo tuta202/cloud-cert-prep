@@ -9,7 +9,7 @@ import { GoalsPanel } from "@/components/goals/goals-panel";
 import { ActivityChart } from "@/components/ui/activity-chart";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { IconArrowUpRight, IconClock, IconPlay, IconTarget } from "@/components/ui/icons";
+import { IconClock, IconPlay, IconTarget } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -20,29 +20,14 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day
 async function Hero() {
   await connection();
   const supabase = await createClient();
-  const [{ data: auth }, dash, allExams, access] = await Promise.all([supabase.auth.getClaims(), getDashboard(), getExams(), getMyAccess()]);
-  const exams = allowedExams(access, allExams);
-  const open = dash.open[0];
-  const firstExam = exams[0];
+  const { data: auth } = await supabase.auth.getClaims();
   const meta = (auth?.claims?.user_metadata ?? {}) as { full_name?: string; name?: string };
   const first = (meta.full_name ?? meta.name ?? auth?.claims?.email ?? "").split(/[\s@]/)[0];
-  const href = open ? `/attempts/${open.id}` : firstExam ? `/exams/${firstExam.code}` : null;
 
   return (
     <PageHeader
       title="Progress"
       description={first ? `Welcome back, ${first}. Here is how your preparation is going.` : "Here is how your preparation is going."}
-      actions={
-        <>
-          <Link href="/exams" className={buttonClass({ variant: "secondary", size: "lg" })}>All exams</Link>
-          {href && (
-            <Link href={href} className={buttonClass({ size: "lg" })}>
-              {open ? "Continue learning" : "Start learning"}
-              <IconArrowUpRight className="size-4" />
-            </Link>
-          )}
-        </>
-      }
     />
   );
 }
@@ -132,6 +117,7 @@ async function Sessions() {
         <div className="mt-4 rounded-xl bg-surface-2 p-8 text-center">
           <p className="text-card font-semibold">Nothing in progress</p>
           <p className="mt-1 text-meta text-fg-muted">Start practicing or take a mock exam and it will show up here until you finish it.</p>
+          <Link href="/exams" className={buttonClass({ variant: "secondary", size: "sm", className: "mt-4" })}>Browse all exams</Link>
         </div>
       ) : (
         <>

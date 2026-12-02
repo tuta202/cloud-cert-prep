@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { ToastProvider } from "@/components/ui/toast";
 import { IconAlert, IconCap, IconChevronRight, IconClose, IconDashboard, IconGrid, IconInbox, IconMenu, IconNote, IconSearch, IconSignOut, IconUsers } from "@/components/ui/icons";
@@ -18,6 +18,13 @@ type Variant = "rail" | "drawer";
 function NavItem({
   href, label, active, icon, variant, onNavigate, badge = 0, badgeWord = "open",
 }: { href: string; label: string; active: boolean; icon: React.ReactNode; variant: Variant; onNavigate?: () => void; /** a count shown on the item (nothing when 0) */ badge?: number; /** what the count counts, for screen readers ("3 open") */ badgeWord?: string }) {
+  // The rail's label is drawn with `position: fixed` next to the icon. The list of icons scrolls when there are many vendors, and a
+  // label positioned inside a scrolling box would be cut off by it.
+  const [tip, setTip] = useState<{ top: number; left: number } | null>(null);
+  const showTip = (e: React.SyntheticEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setTip({ top: r.top + r.height / 2, left: r.right + 12 });
+  };
   if (variant === "drawer") {
     return (
       <Link
@@ -45,8 +52,12 @@ function NavItem({
       href={href}
       aria-label={badge > 0 ? `${label}, ${badge} ${badgeWord}` : label}
       aria-current={active ? "page" : undefined}
+      onMouseEnter={showTip}
+      onMouseLeave={() => setTip(null)}
+      onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) showTip(e); }}
+      onBlur={() => setTip(null)}
       className={cn(
-        "group relative flex size-11 items-center justify-center rounded-xl transition-colors duration-150",
+        "relative flex size-11 shrink-0 items-center justify-center rounded-xl transition-colors duration-150",
         active ? "bg-sidebar-active text-white" : "text-sidebar-muted hover:bg-sidebar-hover hover:text-white",
       )}
     >
@@ -56,13 +67,51 @@ function NavItem({
           {badge > 99 ? "99+" : badge}
         </span>
       )}
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg bg-sidebar px-2.5 py-1.5 text-label font-medium text-white opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-      >
-        {label}
-      </span>
+      {tip && (
+        <span
+          role="tooltip"
+          style={{ top: tip.top, left: tip.left }}
+          className="pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-lg bg-sidebar px-2.5 py-1.5 text-label font-medium text-white shadow-lg ring-1 ring-white/10"
+        >
+          {label}
+        </span>
+      )}
     </Link>
+  );
+}
+
+/**
+ * The icon list of the rail. With many vendors it is taller than the screen, so it scrolls (no scrollbar: `!` beats the global `* { scrollbar-width: thin }` in globals.css), and a fade at the
+ * top or bottom edge shows that more items are hidden there.
+ */
+function ScrollRail({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ top: false, bottom: false });
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const top = el.scrollTop > 2;
+    const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+    setEdge((e) => (e.top === top && e.bottom === bottom ? e : { top, bottom }));
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, [measure]);
+
+  return (
+    <div className="relative mt-6 min-h-0 w-full flex-1">
+      <div ref={ref} onScroll={measure} className="h-full overflow-y-auto overscroll-contain [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden">
+        {children}
+      </div>
+      {edge.top && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-linear-to-b from-sidebar to-transparent" />}
+      {edge.bottom && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-sidebar to-transparent" />}
+    </div>
   );
 }
 
@@ -206,10 +255,9 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
           <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-[72px] shrink-0 self-start lg:block">
             <div className="flex h-full flex-col items-center rounded-[22px] bg-sidebar py-5 shadow-xl shadow-slate-900/10">
               <Logo />
-              {/* On short screens the list scrolls (its hover labels are clipped there, the links keep their aria-labels). */}
-              <div className="mt-6 min-h-0 flex-1 [scrollbar-width:none] [@media(max-height:720px)]:overflow-y-auto [&::-webkit-scrollbar]:hidden">
+              <ScrollRail>
                 <NavList vendors={vendors} isAdmin={isAdmin} openReports={openReports} newAnswers={newAnswers} variant="rail" />
-              </div>
+              </ScrollRail>
               <SignOut variant="rail" />
             </div>
           </aside>
