@@ -94,6 +94,17 @@ function ScrollRail({ children }: { children: React.ReactNode }) {
     const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 2;
     setEdge((e) => (e.top === top && e.bottom === bottom ? e : { top, bottom }));
   }, []);
+  const pathname = usePathname();
+  // After a navigation the current page's icon must not be hidden by the scroll: bring it back (inside the box only, never the page).
+  useEffect(() => {
+    const el = ref.current;
+    const item = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!el || !item) return;
+    const box = el.getBoundingClientRect();
+    const at = item.getBoundingClientRect();
+    if (at.top < box.top) el.scrollTop -= box.top - at.top + 12;
+    else if (at.bottom > box.bottom) el.scrollTop += at.bottom - box.bottom + 12;
+  }, [pathname]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -191,7 +202,7 @@ function Logo({ className }: { className?: string }) {
   );
 }
 
-function Breadcrumbs() {
+function Breadcrumbs({ className }: { className?: string }) {
   const pathname = usePathname();
   const seg = pathname.split("/").filter(Boolean);
   const crumbs: { label: string; href?: string }[] = [{ label: "Dashboard", href: "/dashboard" }];
@@ -221,8 +232,8 @@ function Breadcrumbs() {
   else return null;
 
   return (
-    <nav aria-label="Breadcrumb" className="mb-4">
-      <ol className="flex items-center gap-1.5 text-meta">
+    <nav aria-label="Breadcrumb" className={className}>
+      <ol className="flex items-center gap-1.5 whitespace-nowrap text-meta">
         {crumbs.map((c, i) => (
           <li key={c.label} className="flex items-center gap-1.5">
             {i > 0 && <IconChevronRight className="size-3.5 text-fg-subtle" />}
@@ -288,7 +299,7 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
           <div className="min-w-0 flex-1 lg:pr-5">
             <header
               className={cn(
-                "z-20 flex h-16 items-center gap-3 px-4 sm:px-6 lg:static lg:h-20 lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none",
+                "z-20 flex h-16 items-center gap-3 px-4 sm:px-6 lg:static lg:h-14 lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none",
                 // On the exam page the timer bar is the sticky one: a second fixed bar would cover a quarter of a phone screen.
                 examPage ? "border-b border-transparent" : "sticky top-0 border-b border-border-subtle bg-surface/90 backdrop-blur",
               )}
@@ -296,6 +307,8 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
               <button onClick={() => setDrawer(true)} aria-label="Open navigation" className="-ml-1.5 flex size-10 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg lg:hidden">
                 <IconMenu />
               </button>
+              {/* On a wide screen the breadcrumb sits in this row, to the left of the controls, instead of taking a line of its own below it. */}
+              <Breadcrumbs className="hidden min-w-0 overflow-hidden lg:block" />
               <div className="ml-auto flex items-center gap-2.5">
                 <ThemeMenu />
                 <span className="hidden max-w-48 truncate text-meta font-medium text-fg-muted sm:block">{user.name}</span>
@@ -303,8 +316,8 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
               </div>
             </header>
 
-            <main className="px-4 pb-10 pt-4 sm:px-6 lg:px-0 lg:pt-2">
-              <Breadcrumbs />
+            <main className="px-4 pb-10 pt-4 sm:px-6 lg:px-0 lg:pt-1">
+              <Breadcrumbs className="mb-4 lg:hidden" />
               {children}
             </main>
           </div>
