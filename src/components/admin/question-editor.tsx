@@ -5,7 +5,7 @@ import { useActionState, useRef, useState } from "react";
 import { Markdown } from "@/components/markdown";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Textarea } from "@/components/ui/input";
+import { RequiredMark, RequiredNote, Textarea } from "@/components/ui/input";
 import { LETTER_PREFIX } from "@/lib/question-validation";
 import { letter } from "@/types/db";
 import { saveQuestion, type EditQuestionState } from "@/app/(app)/admin/questions/[id]/actions";
@@ -23,12 +23,14 @@ type Props = {
   /** Every option starts with its own letter ("A. ..."): the letters are kept and renumbered on save. */
   prefixed: boolean;
   cancelHref: string;
+  /** Where to go after saving, when the editor was opened from the review queue (a path the action checks again). */
+  returnTo?: string;
 };
 
 type Item = { key: number; text: string; correct: boolean };
 
 /** Edit one question: text, options, correct answers and explanation, with a live preview of the Markdown. */
-export function QuestionEditor({ id, questionText, options, correctAnswers, explanation, grouped, prefixed, cancelHref }: Props) {
+export function QuestionEditor({ id, questionText, options, correctAnswers, explanation, grouped, prefixed, cancelHref, returnTo }: Props) {
   const [state, formAction, pending] = useActionState<EditQuestionState, FormData>(saveQuestion, {});
   const [text, setText] = useState(questionText);
   const [expl, setExpl] = useState(explanation);
@@ -54,12 +56,14 @@ export function QuestionEditor({ id, questionText, options, correctAnswers, expl
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="mode" value={grouped ? "grouped" : "ordinary"} />
       <input type="hidden" name="prefixed" value={prefixed ? "1" : "0"} />
+      {returnTo && <input type="hidden" name="returnTo" value={returnTo} />}
+      <RequiredNote />
 
       <section className="space-y-3" aria-labelledby="q-text">
         <h2 id="q-text" className="text-card font-semibold">Question</h2>
         <div className="grid gap-4 lg:grid-cols-2">
           <label className="block space-y-1.5">
-            <span className="block text-meta font-medium">Text (Markdown)</span>
+            <span className="block text-meta font-medium">Text (Markdown) <RequiredMark /></span>
             <Textarea name="text" value={text} onChange={(e) => setText(e.target.value)} rows={8} maxLength={20000} className="font-mono text-meta" required />
           </label>
           <div className="space-y-1.5">
@@ -72,19 +76,19 @@ export function QuestionEditor({ id, questionText, options, correctAnswers, expl
       </section>
 
       <section className="space-y-3" aria-labelledby="q-options">
-        <h2 id="q-options" className="text-card font-semibold">{grouped ? "Rows" : "Options"}</h2>
+        <h2 id="q-options" className="text-card font-semibold">{grouped ? "Rows" : "Options"} <RequiredMark /></h2>
         {grouped ? (
           <div className="grid gap-4 lg:grid-cols-2">
             <label className="block space-y-1.5">
-              <span className="block text-meta font-medium">One row per line</span>
-              <Textarea name="rawOptions" value={rawOptions} onChange={(e) => setRawOptions(e.target.value)} rows={8} className="font-mono text-meta" spellCheck={false} />
+              <span className="block text-meta font-medium">One row per line <RequiredMark /></span>
+              <Textarea name="rawOptions" value={rawOptions} onChange={(e) => setRawOptions(e.target.value)} rows={8} className="font-mono text-meta" spellCheck={false} required />
               <span className="block text-label text-fg-muted">
                 Format: <code>group1:Statement | Yes, No</code>. The choices come after the bar, separated by commas.
               </span>
             </label>
             <label className="block space-y-1.5">
-              <span className="block text-meta font-medium">Correct answers, one per row</span>
-              <Textarea name="rawCorrect" value={rawCorrect} onChange={(e) => setRawCorrect(e.target.value)} rows={8} className="font-mono text-meta" spellCheck={false} />
+              <span className="block text-meta font-medium">Correct answers, one per row <RequiredMark /></span>
+              <Textarea name="rawCorrect" value={rawCorrect} onChange={(e) => setRawCorrect(e.target.value)} rows={8} className="font-mono text-meta" spellCheck={false} required />
               <span className="block text-label text-fg-muted">
                 Format: <code>group1:No</code>. Each answer must be one of that row&apos;s choices.
               </span>
@@ -107,6 +111,7 @@ export function QuestionEditor({ id, questionText, options, correctAnswers, expl
                         rows={2}
                         aria-label={`Option ${letter(i)}`}
                         className="min-h-14 text-meta"
+                        required
                       />
                       {it.correct && <input type="hidden" name="correct" value={letter(i)} />}
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -136,6 +141,7 @@ export function QuestionEditor({ id, questionText, options, correctAnswers, expl
                 </li>
               ))}
             </ol>
+            <p className="text-label text-fg-muted">Tick at least one option as a correct answer.</p>
             <Button
               type="button"
               variant="secondary"
@@ -150,7 +156,7 @@ export function QuestionEditor({ id, questionText, options, correctAnswers, expl
       </section>
 
       <section className="space-y-3" aria-labelledby="q-expl">
-        <h2 id="q-expl" className="text-card font-semibold">Explanation</h2>
+        <h2 id="q-expl" className="text-card font-semibold">Explanation <span className="text-meta font-normal text-fg-muted">(optional)</span></h2>
         <div className="grid gap-4 lg:grid-cols-2">
           <label className="block space-y-1.5">
             <span className="block text-meta font-medium">Text (Markdown)</span>

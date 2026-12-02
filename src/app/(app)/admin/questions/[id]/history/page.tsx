@@ -6,18 +6,22 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/access";
 import { isUuid } from "@/lib/admin-guard";
 import { asSnapshot, changedFields } from "@/lib/question-diff";
+import { clampPage, offsetOf, pageCount, parsePage } from "@/lib/paging";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { FlashMessage } from "@/components/ui/flash-message";
 import { PageHeader } from "@/components/ui/page-header";
+import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LocalDateTime } from "@/components/local-time";
 import { restoreRevision } from "./actions";
 
 type Revision = { id: number; edited_at: string; editor_email: string | null; before: unknown; after: unknown };
-type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; restored?: string }> };
+type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; restored?: string; page?: string }> };
+
+const PAGE_SIZE = 20;
 
 const ERRORS: Record<string, string> = {
   load: "Could not load the history. Please try again.",
@@ -31,17 +35,29 @@ async function History({ params, searchParams }: Params) {
   await connection();
   await requireAdmin();
   const { id } = await params;
-  const { error, restored } = await searchParams;
+  const { error, restored, page: rawPage } = await searchParams;
   if (!isUuid(id)) notFound();
 
   const supabase = await createClient();
-  const [{ data: question }, { data: revisions, error: listError }] = await Promise.all([
+  const wanted = parsePage(rawPage);
+  const [{ data: question }, first] = await Promise.all([
     supabase.rpc("admin_get_question_for_edit", { p_question_id: id }),
-    supabase.rpc("admin_list_question_revisions", { p_question_id: id }),
+    supabase.rpc("admin_list_question_revisions_page", { p_question_id: id, p_limit: PAGE_SIZE, p_offset: offsetOf(wanted, PAGE_SIZE) }),
   ]);
   if (!question) notFound();
   const q = question as { exam_code: string; exam_title: string; number: number };
-  const list = (Array.isArray(revisions) ? revisions : []) as Revision[];
+  let result = first.data as { total: number; items: Revision[] } | null;
+  const listError = first.error;
+  const total = result?.total ?? 0;
+  const pages = pageCount(total, PAGE_SIZE);
+  // A link to a page past the end (rows were removed since): show the last page instead.
+  const page = clampPage(wanted, pages);
+  if (page !== wanted && !listError) {
+    const { data } = await supabase.rpc("admin_list_question_revisions_page", { p_question_id: id, p_limit: PAGE_SIZE, p_offset: offsetOf(page, PAGE_SIZE) });
+    result = data as { total: number; items: Revision[] } | null;
+  }
+  const list = result?.items ?? [];
+  const firstIndex = offsetOf(page, PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -71,7 +87,7 @@ async function History({ params, searchParams }: Params) {
                       <LocalDateTime iso={r.edited_at} />
                     </h2>
                     <span className="text-meta text-fg-muted">by {r.editor_email ?? "an administrator"}</span>
-                    {i === 0 && <Badge tone="info">Latest edit</Badge>}
+                    {firstIndex + i === 0 && <Badge tone="info">Latest edit</Badge>}
                   </div>
 
                   {!before || !after ? (
@@ -120,7 +136,7 @@ async function History({ params, searchParams }: Params) {
         </ol>
       )}
 
-      {list.length >= 50 && <p className="text-label text-fg-muted">Showing the latest 50 edits.</p>}
+      <Pagination page={page} pages={pages} total={total} label="History pages" href={(p) => (p > 1 ? `/admin/questions/${id}/history?page=${p}` : `/admin/questions/${id}/history`)} />
     </div>
   );
 }

@@ -163,13 +163,14 @@ async function Detail({ params, searchParams }: { params: Promise<{ questionId: 
         <Card className="max-w-xl space-y-4 p-5 sm:p-6">
           <div className="space-y-1">
             <h2 className="text-card font-semibold">Close the {open.length === 1 ? "report" : `${open.length} open reports`}</h2>
-            <p className="text-meta text-fg-muted">Resolved means the question is fixed or was fine. Dismiss it if the report was not valid.</p>
+            <p className="text-meta text-fg-muted">Resolved means the question is fixed or was fine. Dismiss it if the report was not valid. Each reporter sees the result in My reports.</p>
           </div>
           <form action={closeReports} className="space-y-3">
             <input type="hidden" name="questionId" value={q.id} />
             <label className="block space-y-1.5">
-              <span className="block text-meta font-medium">Note (optional)</span>
+              <span className="block text-meta font-medium">Note to the reporters (optional)</span>
               <Textarea name="note" rows={2} maxLength={REPORT_MESSAGE_MAX} className="text-meta" placeholder="What was changed, or why it was dismissed" />
+              <span className="block text-label text-fg-muted">Everyone with an open report on this question sees it in My reports. Do not write the answer in it.</span>
             </label>
             <div className="flex flex-wrap gap-2">
               <Button type="submit" name="status" value="resolved">Mark as resolved</Button>

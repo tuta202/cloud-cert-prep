@@ -21,7 +21,7 @@ function generatePassword(length = 14) {
 }
 
 /** A password input the admin can type into or fill with a generated one, show/hide and copy. Submits as `name`. */
-export function PasswordField({ name = "password", label = "Password", hint }: { name?: string; label?: string; hint?: string }) {
+export function PasswordField({ name = "password", label = "Password", hint, marked = false }: { name?: string; label?: string; hint?: string; /** show the required mark (for a form that also has optional fields or several required ones) */ marked?: boolean }) {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -37,7 +37,7 @@ export function PasswordField({ name = "password", label = "Password", hint }: {
   }
 
   return (
-    <Field label={label} hint={hint ?? `At least ${MIN_PASSWORD} characters.`}>
+    <Field label={label} required={marked} hint={hint ?? `At least ${MIN_PASSWORD} characters.`}>
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <Input

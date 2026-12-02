@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/admin-guard";
 import { prepareQuestion } from "@/lib/question-validation";
+import { safeReviewReturn } from "@/lib/review-queue";
 import { letter } from "@/types/db";
 
 export type EditQuestionState = { errors?: string[] };
@@ -65,5 +66,7 @@ export async function saveQuestion(_prev: EditQuestionState, formData: FormData)
   // The exam's question count may have changed (a question hidden for a source error is visible now).
   updateTag("exams");
   revalidatePath("/", "layout");
-  redirect(`/admin/reports/${id}?saved=1`);
+  // Opened from the review queue: go back to it (the question has left it now). Otherwise to the report page.
+  const returnTo = safeReviewReturn(String(formData.get("returnTo") ?? ""));
+  redirect(returnTo ? `${returnTo}${returnTo.includes("?") ? "&" : "?"}saved=1` : `/admin/reports/${id}?saved=1`);
 }

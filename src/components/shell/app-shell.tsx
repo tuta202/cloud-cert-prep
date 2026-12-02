@@ -5,19 +5,19 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { ToastProvider } from "@/components/ui/toast";
-import { IconAlert, IconCap, IconChevronRight, IconClose, IconDashboard, IconMenu, IconNote, IconSearch, IconSignOut, IconUsers } from "@/components/ui/icons";
+import { IconAlert, IconCap, IconChevronRight, IconClose, IconDashboard, IconInbox, IconMenu, IconNote, IconSearch, IconSignOut, IconUsers } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { ThemeMenu } from "@/components/theme-menu";
 import { providerLabel, type Vendor } from "@/lib/providers";
 
 type User = { name: string; email: string };
-type Props = { vendors: Vendor[]; isAdmin: boolean; openReports?: number; user: User; children: React.ReactNode };
+type Props = { vendors: Vendor[]; isAdmin: boolean; openReports?: number; newAnswers?: number; user: User; children: React.ReactNode };
 
 type Variant = "rail" | "drawer";
 
 function NavItem({
-  href, label, active, icon, variant, onNavigate, badge = 0,
-}: { href: string; label: string; active: boolean; icon: React.ReactNode; variant: Variant; onNavigate?: () => void; /** a count shown on the item (nothing when 0) */ badge?: number }) {
+  href, label, active, icon, variant, onNavigate, badge = 0, badgeWord = "open",
+}: { href: string; label: string; active: boolean; icon: React.ReactNode; variant: Variant; onNavigate?: () => void; /** a count shown on the item (nothing when 0) */ badge?: number; /** what the count counts, for screen readers ("3 open") */ badgeWord?: string }) {
   if (variant === "drawer") {
     return (
       <Link
@@ -34,7 +34,7 @@ function NavItem({
         {badge > 0 && (
           <span className="ml-auto rounded-full bg-danger-solid px-2 py-0.5 text-label font-semibold leading-none text-white tabular-nums">
             {badge > 99 ? "99+" : badge}
-            <span className="sr-only"> open</span>
+            <span className="sr-only"> {badgeWord}</span>
           </span>
         )}
       </Link>
@@ -43,7 +43,7 @@ function NavItem({
   return (
     <Link
       href={href}
-      aria-label={badge > 0 ? `${label}, ${badge} open` : label}
+      aria-label={badge > 0 ? `${label}, ${badge} ${badgeWord}` : label}
       aria-current={active ? "page" : undefined}
       className={cn(
         "group relative flex size-11 items-center justify-center rounded-xl transition-colors duration-150",
@@ -66,19 +66,19 @@ function NavItem({
   );
 }
 
-function NavList({ vendors, isAdmin, openReports, variant, onNavigate }: { vendors: Vendor[]; isAdmin: boolean; openReports: number; variant: Variant; onNavigate?: () => void }) {
+function NavList({ vendors, isAdmin, openReports, newAnswers, variant, onNavigate }: { vendors: Vendor[]; isAdmin: boolean; openReports: number; newAnswers: number; variant: Variant; onNavigate?: () => void }) {
   const pathname = usePathname();
   const drawer = variant === "drawer";
   return (
     <nav aria-label="Main" className={cn("flex flex-col", drawer ? "gap-1" : "items-center gap-2")}>
       <NavItem href="/dashboard" label="Dashboard" active={pathname === "/dashboard"} icon={<IconDashboard className="size-5" />} variant={variant} onNavigate={onNavigate} />
       <NavItem href="/notes" label="My notes" active={pathname.startsWith("/notes") || pathname.startsWith("/questions")} icon={<IconNote className="size-5" />} variant={variant} onNavigate={onNavigate} />
-
+      <NavItem href="/reports" label="My reports" active={pathname === "/reports"} icon={<IconInbox className="size-5" />} variant={variant} onNavigate={onNavigate} badge={newAnswers} badgeWord="new" />
 
       {isAdmin && (
         <>
           <NavItem href="/admin/users" label="Users" active={pathname.startsWith("/admin/users")} icon={<IconUsers className="size-5" />} variant={variant} onNavigate={onNavigate} />
-          <NavItem href="/admin/reports" label="Reports" active={pathname.startsWith("/admin/reports") || pathname.startsWith("/admin/questions")} icon={<IconAlert className="size-5" />} variant={variant} onNavigate={onNavigate} badge={openReports} />
+          <NavItem href="/admin/reports" label="Reports" active={pathname.startsWith("/admin/reports") || pathname.startsWith("/admin/review") || pathname.startsWith("/admin/questions")} icon={<IconAlert className="size-5" />} variant={variant} onNavigate={onNavigate} badge={openReports} />
         </>
       )}
 
@@ -152,6 +152,8 @@ function Breadcrumbs() {
     if (seg[3] === "history") crumbs.push({ label: "Reports", href: "/admin/reports" }, { label: "Edit question", href: `/admin/questions/${seg[2]}` }, { label: "History" });
     else crumbs.push({ label: "Reports", href: "/admin/reports" }, { label: "Edit question" });
   }
+  else if (seg[0] === "admin" && seg[1] === "review") crumbs.push({ label: "Reports", href: "/admin/reports" }, { label: "Needs review" });
+  else if (seg[0] === "reports") crumbs.push({ label: "My reports" });
   else if (seg[0] === "admin" && seg[1] === "reports") {
     if (seg[2]) crumbs.push({ label: "Reports", href: "/admin/reports" }, { label: "Question" });
     else crumbs.push({ label: "Reports" });
@@ -184,7 +186,7 @@ function Breadcrumbs() {
   );
 }
 
-export function AppShell({ vendors, isAdmin, openReports = 0, user, children }: Props) {
+export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, user, children }: Props) {
   const pathname = usePathname();
   const examPage = /^\/attempts\/[^/]+$/.test(pathname);
   // The drawer is tied to the route it was opened on, so any navigation closes it.
@@ -204,7 +206,7 @@ export function AppShell({ vendors, isAdmin, openReports = 0, user, children }: 
               <Logo />
               {/* On short screens the list scrolls (its hover labels are clipped there, the links keep their aria-labels). */}
               <div className="mt-6 min-h-0 flex-1 [scrollbar-width:none] [@media(max-height:720px)]:overflow-y-auto [&::-webkit-scrollbar]:hidden">
-                <NavList vendors={vendors} isAdmin={isAdmin} openReports={openReports} variant="rail" />
+                <NavList vendors={vendors} isAdmin={isAdmin} openReports={openReports} newAnswers={newAnswers} variant="rail" />
               </div>
               <SignOut variant="rail" />
             </div>
@@ -223,7 +225,7 @@ export function AppShell({ vendors, isAdmin, openReports = 0, user, children }: 
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto">
-                <NavList vendors={vendors} isAdmin={isAdmin} openReports={openReports} variant="drawer" onNavigate={() => setDrawer(false)} />
+                <NavList vendors={vendors} isAdmin={isAdmin} openReports={openReports} newAnswers={newAnswers} variant="drawer" onNavigate={() => setDrawer(false)} />
               </div>
               <div className="mt-4 border-t border-white/10 pt-3">
                 <p className="truncate px-3 pb-2 text-label text-sidebar-muted">{user.email || user.name}</p>

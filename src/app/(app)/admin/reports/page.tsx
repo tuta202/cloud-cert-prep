@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LocalDateTime } from "@/components/local-time";
-import { cn } from "@/lib/cn";
+import { ReportsTabs } from "@/components/admin/reports-tabs";
 
 type Row = {
   question_id: string;
@@ -24,15 +24,18 @@ type Row = {
 
 type SearchParams = Promise<{ status?: string; closed?: string }>;
 
-const tab = "rounded-lg px-3 py-1.5 text-meta font-medium transition-colors";
-
 async function Reports({ searchParams }: { searchParams: SearchParams }) {
   await connection();
   await requireAdmin();
   const { status, closed } = await searchParams;
   const view = status === "closed" ? "closed" : "open";
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_list_reported_questions", { p_status: view });
+  const [{ data, error }, review] = await Promise.all([
+    supabase.rpc("admin_list_reported_questions", { p_status: view }),
+    supabase.rpc("admin_list_needs_review", { p_limit: 1 }),
+  ]);
+  // The count on the "Needs review" tab: if it cannot be read the tab just shows 0.
+  const needsReview = (review.data as { total?: number } | null)?.total ?? 0;
   if (error) return <p role="alert" className="rounded-xl bg-danger-subtle p-3 text-meta text-danger-fg">Could not load reports.</p>;
   const rows = (data ?? []) as Row[];
 
@@ -49,14 +52,7 @@ async function Reports({ searchParams }: { searchParams: SearchParams }) {
         </p>
       )}
 
-      <nav aria-label="Report status" className="flex gap-1">
-        <Link href="/admin/reports" aria-current={view === "open" ? "page" : undefined} className={cn(tab, view === "open" ? "bg-surface-2 text-fg" : "text-fg-muted hover:text-fg")}>
-          Open
-        </Link>
-        <Link href="/admin/reports?status=closed" aria-current={view === "closed" ? "page" : undefined} className={cn(tab, view === "closed" ? "bg-surface-2 text-fg" : "text-fg-muted hover:text-fg")}>
-          Closed
-        </Link>
-      </nav>
+      <ReportsTabs active={view} needsReview={needsReview} />
 
       <Card className="overflow-hidden p-0">
         {rows.length === 0 ? (

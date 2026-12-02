@@ -89,6 +89,7 @@ Mọi action nằm ở `src/app/(app)/admin/users/**/actions.ts` và đi qua `sr
 - `report_question` kiểm tra câu thuộc `my_exam_ids()` (không báo được câu của exam chưa được cấp) và, nếu có `attempt_id`, bài đó phải là của người gọi và chứa câu đó. Đáp án đã chọn, chế độ và `content_hash` do server lấy, không nhận từ client.
 - Chống làm ngập hàng đợi: tối đa 30 report mới mỗi người mỗi ngày; mỗi người một report mở cho mỗi câu (báo lại thì sửa); ghi chú ≤ 1000 ký tự, loại lỗi nằm trong danh sách cố định (check constraint).
 - Chặn báo `wrong_answer` / `wrong_explanation` khi thi bấm giờ còn đang chạy. Đây là luật cho gọn nghiệp vụ (người đó chưa thấy đáp án để đánh giá), **không phải ranh giới bảo mật**: report không giúp ai dò ra đáp án.
+- **Người báo xem phản hồi** qua `my_reports` / `my_unseen_report_count` / `mark_my_reports_seen`: chỉ trả và chỉ sửa dòng của chính người gọi (`reporter_id = auth.uid()`), không trả đề, đáp án hay giải thích; ghi chú của admin chỉ hiện khi report đã đóng. Ghi chú do admin gõ nên có thể vô tình chứa đáp án: form nhắc không ghi đáp án.
 - Người báo hiện trong trang admin bằng email; xoá tài khoản người báo thì `reporter_id` thành null, report vẫn còn.
 - Văn bản người học gõ chỉ hiện ở trang admin dưới dạng chữ thường (`whitespace-pre-wrap`), không render Markdown/HTML nên không có đường XSS.
 
@@ -97,7 +98,7 @@ Mọi action nằm ở `src/app/(app)/admin/users/**/actions.ts` và đi qua `sr
 - Chỉ hai hàm: `admin_get_question_for_edit` (đọc kèm đáp án) và `admin_update_question`; cả hai kiểm tra `is_admin()` đầu tiên, `search_path` cố định, không cấp cho `anon`. Server action chạy bằng **phiên của chính admin**, không dùng `service_role`.
 - `questions` vẫn không có quyền ghi cho client: người học không PATCH / INSERT được (đã có phép thử). Cột mới `edited_at` không có quyền SELECT cột; bảng `question_revisions` bật RLS, không grant, không policy.
 - Kiểm tra hai lớp: server action chạy `prepareQuestion` (cùng luật với import), DB kiểm tra lại cấu trúc (độ dài, số lựa chọn, đáp án nằm trong phạm vi / đúng dạng nhóm). Câu lưu xong luôn hợp lệ nên `needs_review` được xoá.
-- Mỗi lần sửa ghi `question_revisions` (trước và sau, người sửa) trong cùng transaction với bản sửa, nên không có bản sửa nào không để lại dấu vết. `admin_list_question_revisions` chỉ admin gọi được.
+- Mỗi lần sửa ghi `question_revisions` (trước và sau, người sửa) trong cùng transaction với bản sửa, nên không có bản sửa nào không để lại dấu vết. `admin_list_question_revisions_page`, `admin_get_question_revision` và `admin_list_needs_review` (hàng đợi câu bị ẩn) chỉ admin gọi được.
 - **Khôi phục là một lần sửa bình thường với nội dung cũ**: server action đọc bản cũ từ DB (không nhận nội dung từ form), chạy lại `prepareQuestion` rồi gọi `admin_update_question`. Bản cũ không hợp lệ (vd. câu từng bị import đánh `needs_review`) bị từ chối; không có đường ghi nào khác, và lịch sử không bao giờ bị xoá hay sửa.
 - Nội dung do admin gõ được render bằng `Markdown` không cho HTML thô, như mọi nội dung đề.
 
@@ -121,7 +122,7 @@ Mọi action nằm ở `src/app/(app)/admin/users/**/actions.ts` và đi qua `sr
 ### 4.1 Test tấn công tự động: `npm run check:security`
 
 `scripts/security-check.mjs` chạy trên **Supabase local** (từ chối chạy nếu URL không phải localhost). Nó tạo tài khoản tạm bằng Admin API (khoá service local, vì đăng ký công khai đã tắt), đóng vai: chưa đăng nhập; tài khoản không quyền;
-tài khoản có exam X muốn exam Y; rồi bị thu hồi quyền. Gồm 64 phép thử ở lần đánh giá 2026-11-29 (kể cả kiểm tra đăng ký công khai bị từ chối), cộng thêm nhóm phép thử cho báo lỗi câu hỏi (RPC `report_question` / `admin_*`, bảng `question_reports`, giới hạn 30/ngày) và cho sửa câu hỏi (người học bị từ chối; admin sửa hợp lệ / bị từ chối khi dữ liệu sai; lịch sử; câu bị ẩn hiện lại và số câu của exam tăng; script tự phục hồi dữ liệu sau khi chạy), ví dụ: đọc `questions` / `correct_answers` / `explanation` trực tiếp, nhúng qua `exams` và qua ghi chú, GraphQL,
+tài khoản có exam X muốn exam Y; rồi bị thu hồi quyền. Gồm 64 phép thử ở lần đánh giá 2026-11-29 (nay script có 156 phép thử) (kể cả kiểm tra đăng ký công khai bị từ chối), cộng thêm nhóm phép thử cho báo lỗi câu hỏi và phản hồi cho người báo (My reports: chỉ thấy báo cáo của mình, badge, đánh dấu đã đọc) (RPC `report_question` / `admin_*`, bảng `question_reports`, giới hạn 30/ngày) và cho sửa câu hỏi (người học bị từ chối; admin sửa hợp lệ / bị từ chối khi dữ liệu sai; lịch sử; câu bị ẩn hiện lại và số câu của exam tăng; script tự phục hồi dữ liệu sau khi chạy), ví dụ: đọc `questions` / `correct_answers` / `explanation` trực tiếp, nhúng qua `exams` và qua ghi chú, GraphQL,
 gọi từng RPC, tự chèn `exam_access` / `admins`, PATCH `attempts`, đánh lừa bằng ghi chú/bookmark, token giả `service_role`, thu hồi quyền rồi gọi lại. **Chạy lại sau mỗi lần sửa migration.**
 
 ### 4.2 So khớp cấu hình cloud với local (phát hiện lệch)

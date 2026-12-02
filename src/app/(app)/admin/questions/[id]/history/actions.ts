@@ -22,14 +22,14 @@ export async function restoreRevision(formData: FormData) {
   if (!/^\d{1,18}$/.test(revisionId)) redirect(`${back}?error=missing`);
 
   const supabase = await createClient();
-  const [{ data: revisions, error: listError }, { data: current }] = await Promise.all([
-    supabase.rpc("admin_list_question_revisions", { p_question_id: questionId }),
+  // The revision is fetched by its id, so an old one (past the first page of the history) can be restored too.
+  const [{ data: revision, error: loadError }, { data: current }] = await Promise.all([
+    supabase.rpc("admin_get_question_revision", { p_question_id: questionId, p_revision_id: revisionId }),
     supabase.rpc("admin_get_question_for_edit", { p_question_id: questionId }),
   ]);
-  if (listError || !Array.isArray(revisions)) redirect(`${back}?error=load`);
+  if (loadError) redirect(`${back}?error=load`);
 
-  const revision = (revisions as { id: number | string; before: unknown }[]).find((r) => String(r.id) === revisionId);
-  const target = asSnapshot(revision?.before);
+  const target = asSnapshot((revision as { before?: unknown } | null)?.before);
   if (!target) redirect(`${back}?error=missing`);
 
   const now = asSnapshot(current);

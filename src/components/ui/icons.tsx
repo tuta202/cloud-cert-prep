@@ -38,6 +38,7 @@ export const IconEye = (p: P) => svg(<><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7
 export const IconEyeOff = (p: P) => svg(<><path d="M3 3l18 18" /><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 4.1-.9" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></>, p);
 export const IconFlag = ({ filled, ...p }: P & { filled?: boolean }) => svg(<><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" fill={filled ? "currentColor" : "none"} /></>, p);
 export const IconAlert = (p: P) => svg(<><path d="M12 3.5l9.5 16.5h-19z" /><path d="M12 10v4.5M12 17.4v.1" /></>, p);
+export const IconInbox = (p: P) => svg(<><path d="M3 13l2.5-7.5A2 2 0 0 1 7.4 4h9.2a2 2 0 0 1 1.9 1.5L21 13" /><path d="M3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5h-5.5a3.5 3.5 0 0 1-7 0z" /></>, p);
 export const IconStrike =(p: P) => svg(<path d="M4 12h16M8 6.5h8M9 17.5h6" />, p);
 export const IconSun = (p: P) => svg(<><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" /></>, p);
 export const IconMoon = (p: P) => svg(<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" />, p);

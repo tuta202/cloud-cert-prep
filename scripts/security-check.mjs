@@ -87,6 +87,12 @@ try {
     ["admin_get_question_for_edit", { p_question_id: qY }],
     ["admin_update_question", { p_question_id: qY, p_text: "x", p_options: ["A. a", "B. b"], p_correct: ["A"], p_explanation: "" }],
     ["admin_list_question_revisions", { p_question_id: qY }],
+    ["my_reports", {}],
+    ["my_unseen_report_count", {}],
+    ["mark_my_reports_seen", {}],
+    ["admin_list_needs_review", {}],
+    ["admin_list_question_revisions_page", { p_question_id: qY }],
+    ["admin_get_question_revision", { p_question_id: qY, p_revision_id: 1 }],
   ]) {
     r = await call("POST", `/rest/v1/rpc/${fn}`, { body });
     check(`rpc ${fn}: refused`, denied(r), r);
@@ -143,6 +149,9 @@ try {
     ["admin_get_question_for_edit", { p_question_id: qY }],
     ["admin_update_question", { p_question_id: qY, p_text: "x", p_options: ["A. a", "B. b"], p_correct: ["A"], p_explanation: "" }],
     ["admin_list_question_revisions", { p_question_id: qY }],
+    ["admin_list_needs_review", {}],
+    ["admin_list_question_revisions_page", { p_question_id: qY }],
+    ["admin_get_question_revision", { p_question_id: qY, p_revision_id: 1 }],
   ]) {
     r = await a("POST", `/rest/v1/rpc/${fn}`, { body });
     check(`rpc ${fn}: refused for a non-admin`, denied(r), r);
@@ -308,6 +317,32 @@ try {
   const c = (m, p2, o = {}) => call(m, p2, { token: C.token, ...o });
   r = await c("POST", "/rest/v1/rpc/admin_get_question_for_edit", { body: { p_question_id: eq } });
   check("admin can read a question for editing", r.status === 200 && r.json?.id === eq && Array.isArray(r.json.correct_answers), r);
+
+  // ---- Report follow-up: the reporter sees what happened, and only they do
+  console.log("\n== Report follow-up ==");
+  sql(`insert into public.question_reports (question_id, reporter_id, content_hash, category, message) values ('${eq}', '${B.uid}', 'x', 'typo', 'follow-up')`);
+  r = await b("POST", "/rest/v1/rpc/my_reports", { body: {} });
+  check("my_reports lists my open report without a note", r.status === 200 && r.json.length === 1 && r.json[0].status === "open" && r.json[0].admin_note === "" && r.json[0].is_new === false, r);
+  check("my_reports carries no question text, answer or explanation", !["question_text", "correct_answers", "explanation", "options"].some((k) => k in r.json[0]), r);
+  r = await a("POST", "/rest/v1/rpc/my_reports", { body: {} });
+  check("someone else sees none of my reports", r.status === 200 && r.json.length === 0, r);
+  r = await b("POST", "/rest/v1/rpc/my_unseen_report_count", { body: {} });
+  check("nothing is new while the report is open", r.status === 200 && r.json === 0, r);
+  r = await c("POST", "/rest/v1/rpc/admin_resolve_reports", { body: { p_question_id: eq, p_status: "resolved", p_note: "Fixed option B" } });
+  check("admin closes the report", r.status < 300 && r.json === 1, r);
+  r = await b("POST", "/rest/v1/rpc/my_unseen_report_count", { body: {} });
+  check("the closed report is new to the reporter", r.status === 200 && r.json === 1, r);
+  r = await a("POST", "/rest/v1/rpc/my_unseen_report_count", { body: {} });
+  check("it is not new to anyone else", r.status === 200 && r.json === 0, r);
+  r = await b("POST", "/rest/v1/rpc/my_reports", { body: {} });
+  check("the reporter sees the status and the note", r.status === 200 && r.json[0].status === "resolved" && r.json[0].admin_note === "Fixed option B" && r.json[0].is_new === true, r);
+  await a("POST", "/rest/v1/rpc/mark_my_reports_seen", { body: {} });
+  r = await b("POST", "/rest/v1/rpc/my_unseen_report_count", { body: {} });
+  check("someone else marking 'seen' does not clear mine", r.status === 200 && r.json === 1, r);
+  await b("POST", "/rest/v1/rpc/mark_my_reports_seen", { body: {} });
+  r = await b("POST", "/rest/v1/rpc/my_unseen_report_count", { body: {} });
+  check("after reading, nothing is new", r.status === 200 && r.json === 0, r);
+  sql(`delete from public.question_reports where reporter_id='${B.uid}'`);
   for (const [label, over] of [
     ["empty text", { p_text: "   " }],
     ["text over 20000 characters", { p_text: "x".repeat(20001) }],
@@ -330,8 +365,22 @@ try {
   r = await c("POST", "/rest/v1/rpc/admin_list_question_revisions", { body: { p_question_id: eq } });
   check("admin sees the edit history with before and after", r.status === 200 && r.json.length === 1 && r.json[0].before.question_text === origText && r.json[0].after.question_text === "Edited text" && typeof r.json[0].editor_email === "string", r);
 
-  // Restoring is an ordinary edit with the old content (the app does it through admin_update_question): the history grows.
+  const revId = r.json[0].id;
   const old = r.json[0].before;
+  r = await c("POST", "/rest/v1/rpc/admin_list_question_revisions_page", { body: { p_question_id: eq, p_limit: 1, p_offset: 0 } });
+  check("admin reads a page of the history with its total", r.status === 200 && r.json.total === 1 && r.json.items.length === 1 && r.json.items[0].id === revId, r);
+  r = await c("POST", "/rest/v1/rpc/admin_list_question_revisions_page", { body: { p_question_id: eq, p_limit: 1, p_offset: 5 } });
+  check("a page past the end is empty", r.status === 200 && r.json.total === 1 && r.json.items.length === 0, r);
+  r = await c("POST", "/rest/v1/rpc/admin_get_question_revision", { body: { p_question_id: eq, p_revision_id: revId } });
+  check("admin reads one revision by id", r.status === 200 && r.json?.before?.question_text === origText, r);
+  r = await c("POST", "/rest/v1/rpc/admin_get_question_revision", { body: { p_question_id: hq, p_revision_id: revId } });
+  check("a revision id does not open under another question", r.status === 200 && r.json === null, r);
+  r = await b("POST", "/rest/v1/rpc/admin_list_question_revisions_page", { body: { p_question_id: eq } });
+  check("learner cannot read a page of the history", denied(r), r);
+  r = await b("POST", "/rest/v1/rpc/admin_get_question_revision", { body: { p_question_id: eq, p_revision_id: revId } });
+  check("learner cannot read a revision", denied(r), r);
+
+  // Restoring is an ordinary edit with the old content (the app does it through admin_update_question): the history grows.
   r = await c("POST", "/rest/v1/rpc/admin_update_question", { body: { p_question_id: eq, p_text: old.question_text, p_options: old.options, p_correct: old.correct_answers, p_explanation: old.explanation } });
   check("admin can restore the version before an edit", r.status < 300, r);
   check("the restore is a new revision and the text is back", sql(`select count(*) from public.question_revisions where question_id='${eq}'`) === "2" && sql(`select question_text from public.questions where id='${eq}'`) === origText);
@@ -350,11 +399,19 @@ try {
   const n0 = Number(sql(`select question_count from public.exams where id='${X}'`));
   r = await b("GET", `/rest/v1/questions?id=eq.${hq}&select=id`);
   check("a question hidden for review is not visible to learners", r.status === 200 && r.json.length === 0, r);
+  const xCode = sql(`select code from public.exams where id='${X}'`);
+  r = await b("POST", "/rest/v1/rpc/admin_list_needs_review", { body: {} });
+  check("learner cannot read the review queue", denied(r), r);
+  r = await c("POST", "/rest/v1/rpc/admin_list_needs_review", { body: { p_exam_code: xCode, p_limit: 500 } });
+  const queued = r.json?.items?.find((i) => i.id === hq);
+  check("the hidden question is in the review queue, with what is needed to explain it", r.status === 200 && Boolean(queued) && Array.isArray(queued.options) && r.json.items.length <= 100 && r.json.total >= 1 && r.json.exams.some((e) => e.code === xCode), r);
   r = await c("POST", "/rest/v1/rpc/admin_update_question", { body: edit(hq, { p_text: "Repaired" }) });
   check("admin can repair a hidden question", r.status < 300, r);
   check("the exam's question count went up by one", Number(sql(`select question_count from public.exams where id='${X}'`)) === n0 + 1);
   r = await b("GET", `/rest/v1/questions?id=eq.${hq}&select=id`);
   check("the repaired question is visible to learners", r.status === 200 && r.json.length === 1, r);
+  r = await c("POST", "/rest/v1/rpc/admin_list_needs_review", { body: { p_exam_code: xCode } });
+  check("the repaired question left the review queue", r.status === 200 && !r.json.items.some((i) => i.id === hq), r);
 
   console.log("\n== Access revoked ==");
   sql(`delete from public.exam_access where user_id='${B.uid}'`);

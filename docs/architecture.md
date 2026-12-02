@@ -73,9 +73,11 @@ mức đạt, logo.
 | `/notes`, `/questions/[id]` | Ghi chú cá nhân và xem một câu cùng đáp án (chỉ khi câu đó có ghi chú). |
 | `/account` | Đổi mật khẩu của chính mình (nhập mật khẩu hiện tại). Khi admin vừa tạo/đặt lại mật khẩu, đây là trang duy nhất dùng được cho tới khi đổi xong. |
 | `/admin/users`, `/admin/users/new`, `/admin/users/[id]` | Admin: danh sách tài khoản + nhật ký thao tác gần đây, tạo tài khoản, và trên trang từng người: cấp quyền theo exam, sửa email, đặt lại mật khẩu, xoá tài khoản. Người không phải admin thấy 404. |
+| `/reports` | Người học: **My reports**: các câu mình đã báo, trạng thái (đang chờ / đã xử lý / không đổi) và ghi chú của admin. Badge ở menu đếm phản hồi chưa đọc; mở trang là đánh dấu đã đọc (server action `markReportsSeen`). Không trả đề, đáp án hay giải thích. |
+| `/admin/review` | Admin: hàng đợi câu bị ẩn vì lỗi nguồn (`needs_review`), 25 câu mỗi trang, lọc theo exam, nêu lý do và nút **Edit question** (sửa xong quay lại đúng trang). Tab thứ ba cạnh Open / Closed trong `/admin/reports`. |
 | `/admin/reports`, `/admin/reports/[questionId]` | Admin: hàng đợi câu hỏi bị người học báo lỗi (Open / Closed, kèm badge số câu đang mở ở menu). Trang từng câu hiện câu hỏi, **đáp án đúng**, giải thích, `source_id`, từng report (loại lỗi, ghi chú, người báo, đáp án họ đã chọn), nút **Edit question** và nút đóng report (Resolved / Dismiss). |
 | `/admin/questions/[id]` | Admin: **sửa một câu hỏi ngay trên giao diện** (`QuestionEditor`): đề, lựa chọn, đáp án đúng, giải thích, xem trước Markdown; lưu qua RPC `admin_update_question`. Câu đã sửa bị khoá khỏi import. Admin cũng có link tới đây trong màn làm bài. |
-| `/admin/questions/[id]/history` | Admin: lịch sử sửa của một câu (mới nhất trước), mỗi lần sửa hiện **trước / sau** từng phần đã đổi (đề, lựa chọn, đáp án, giải thích) và nút **Restore the version before this edit** (có hộp xác nhận). |
+| `/admin/questions/[id]/history` | Admin: lịch sử sửa của một câu (mới nhất trước), mỗi lần sửa hiện **trước / sau** từng phần đã đổi (đề, lựa chọn, đáp án, giải thích) và nút **Restore the version before this edit** (có hộp xác nhận); chia trang 20 lần mỗi trang (`?page=N`). |
 | `/auth/signout`, `/auth/callback` | Đăng xuất; đổi `code` lấy phiên (chỉ cho chuyển hướng nội bộ). |
 
 ## 5. Cấu trúc thư mục
@@ -98,7 +100,7 @@ src/
     auth-validation.ts         kiểm tra form đăng nhập + việc thông báo lỗi Auth
     theme*.ts, reading-scale.ts   giao diện Sáng/Tối, cỡ chữ (localStorage)
 scripts/                       import dữ liệu, logo, kiểm thử bảo mật
-supabase/migrations/           20 file SQL, áp dụng theo thứ tự tên
+supabase/migrations/           21 file SQL, áp dụng theo thứ tự tên
 tests/                         Vitest: validate import, câu nhóm, validate form
 ```
 

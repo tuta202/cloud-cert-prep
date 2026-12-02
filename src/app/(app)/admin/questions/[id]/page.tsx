@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/access";
 import { isUuid } from "@/lib/admin-guard";
 import { isGrouped } from "@/lib/grouped";
 import { hasLetterPrefixes } from "@/lib/question-validation";
+import { safeReviewReturn } from "@/lib/review-queue";
 import { QuestionEditor } from "@/components/admin/question-editor";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -32,17 +33,22 @@ type Question = {
   last_editor: string | null;
 };
 
-async function Edit({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ returnTo?: string }> };
+
+async function Edit({ params, searchParams }: Props) {
   await connection();
   await requireAdmin();
   const { id } = await params;
+  const { returnTo: rawReturn } = await searchParams;
   if (!isUuid(id)) notFound();
+  // Opened from the review queue: Cancel and Save lead back to it.
+  const returnTo = safeReviewReturn(rawReturn);
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_get_question_for_edit", { p_question_id: id });
   if (error || !data) notFound();
   const q = data as Question;
-  const back = `/admin/reports/${q.id}`;
+  const back = returnTo ?? `/admin/reports/${q.id}`;
 
   return (
     <div className="space-y-6">
@@ -56,7 +62,7 @@ async function Edit({ params }: { params: Promise<{ id: string }> }) {
                 History ({q.edit_count})
               </Link>
             )}
-            <Link href={back} className={buttonClass({ variant: "secondary" })}>Back to reports</Link>
+            <Link href={back} className={buttonClass({ variant: "secondary" })}>{returnTo ? "Back to review queue" : "Back to reports"}</Link>
           </>
         }
       />
@@ -86,12 +92,13 @@ async function Edit({ params }: { params: Promise<{ id: string }> }) {
         grouped={isGrouped(q.options)}
         prefixed={hasLetterPrefixes(q.options)}
         cancelHref={back}
+        returnTo={returnTo ?? undefined}
       />
     </div>
   );
 }
 
-export default function EditQuestionPage(props: { params: Promise<{ id: string }> }) {
+export default function EditQuestionPage(props: Props) {
   return (
     <Suspense fallback={<div className="space-y-6" aria-busy="true"><PageHeader title="Edit question" /><Skeleton className="h-96 rounded-2xl" /></div>}>
       <Edit {...props} />
