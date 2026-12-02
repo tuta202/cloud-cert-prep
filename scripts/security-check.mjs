@@ -37,7 +37,7 @@ async function call(method, path, { token, body, headers = {} } = {}) {
   return { status: r.status, json };
 }
 
-const short = (x) => JSON.stringify(x).slice(0, 160);
+const short = (x) => (JSON.stringify(x) ?? "").slice(0, 160);
 const denied = (r) => r.status >= 400;
 const emptyOrDenied = (r) => r.status >= 400 || (Array.isArray(r.json) && r.json.length === 0);
 let failed = 0;
@@ -94,6 +94,9 @@ try {
     ["admin_list_question_revisions_page", { p_question_id: qY }],
     ["admin_get_question_revision", { p_question_id: qY, p_revision_id: 1 }],
     ["admin_needs_review_count", {}],
+    ["set_exam_goal", { p_exam_id: X, p_exam_date: null, p_daily_target: 3, p_timezone: "UTC" }],
+    ["delete_exam_goal", { p_exam_id: X }],
+    ["get_dashboard", {}],
   ]) {
     r = await call("POST", `/rest/v1/rpc/${fn}`, { body });
     check(`rpc ${fn}: refused`, denied(r), r);
@@ -122,6 +125,10 @@ try {
   check("exam_access: no rows", r.status === 200 && r.json.length === 0, r);
   r = await a("GET", "/rest/v1/admins?select=*");
   check("admins: not readable", emptyOrDenied(r), r);
+  r = await a("GET", "/rest/v1/exam_goals?select=*");
+  check("exam_goals: nothing visible without goals of my own", r.status === 200 && r.json.length === 0, r);
+  r = await a("POST", "/rest/v1/rpc/set_exam_goal", { body: { p_exam_id: X, p_exam_date: null, p_daily_target: 3, p_timezone: "UTC" } });
+  check("set_exam_goal on an exam I was not granted: refused", denied(r), r);
   r = await a("GET", "/rest/v1/attempts?select=*");
   check("attempts of other users: none visible", r.status === 200 && r.json.length === 0, r);
 
@@ -423,6 +430,111 @@ try {
   check("the repaired question is visible to learners", r.status === 200 && r.json.length === 1, r);
   r = await c("POST", "/rest/v1/rpc/admin_list_needs_review", { body: { p_exam_code: xCode } });
   check("the repaired question left the review queue", r.status === 200 && !r.json.items.some((i) => i.id === hq), r);
+
+  // ---------------------------------------------------------------- study goals
+  console.log("\n== Study goals ==");
+  const TZ = "Asia/Ho_Chi_Minh";
+  const localDate = (plusDays) => sql(`select ((now() at time zone '${TZ}')::date + ${plusDays})::text`);
+  const goal = (o = {}) => ({ p_exam_id: X, p_exam_date: localDate(20), p_daily_target: 3, p_timezone: TZ, ...o });
+
+  r = await b("POST", "/rest/v1/rpc/set_exam_goal", { body: goal() });
+  check("learner can set a goal for an exam they were granted (control)", r.status < 300, r);
+  r = await b("POST", "/rest/v1/rpc/set_exam_goal", { body: goal({ p_daily_target: 5 }) });
+  check("setting it again updates the same goal", r.status < 300 && sql(`select count(*) from public.exam_goals where user_id='${B.uid}'`) === "1" && sql(`select daily_target from public.exam_goals where user_id='${B.uid}'`) === "5", r);
+  r = await b("POST", "/rest/v1/rpc/set_exam_goal", { body: goal({ p_exam_id: Y }) });
+  check("a goal for an exam they were not granted is refused", denied(r), r);
+  for (const [what, body] of [
+    ["a daily target of 0", goal({ p_daily_target: 0 })],
+    ["a daily target of 501", goal({ p_daily_target: 501 })],
+    ["an unknown time zone", goal({ p_timezone: "Mars/Olympus" })],
+    ["an exam date in the past", goal({ p_exam_date: localDate(-1) })],
+    ["an exam date more than three years away", goal({ p_exam_date: localDate(1200) })],
+  ]) {
+    r = await b("POST", "/rest/v1/rpc/set_exam_goal", { body });
+    check(`${what} is refused`, denied(r), r);
+  }
+  r = await b("POST", "/rest/v1/rpc/set_exam_goal", { body: goal({ p_exam_date: null }) });
+  check("a goal without an exam date is allowed", r.status < 300 && sql(`select exam_date is null from public.exam_goals where user_id='${B.uid}'`) === "t", r);
+
+  r = await b("GET", "/rest/v1/exam_goals?select=*");
+  check("I can read my own goal", r.status === 200 && r.json.length === 1 && r.json[0].exam_id === X, r);
+  r = await a("GET", `/rest/v1/exam_goals?user_id=eq.${B.uid}&select=*`);
+  check("another learner cannot read my goal", r.status === 200 && r.json.length === 0, r);
+  r = await c("GET", `/rest/v1/exam_goals?user_id=eq.${B.uid}&select=*`);
+  check("not even an admin reads another person's goal through the table", r.status === 200 && r.json.length === 0, r);
+  r = await b("POST", "/rest/v1/exam_goals", { body: { exam_id: Y, daily_target: 1, timezone: "UTC" } });
+  check("goals cannot be inserted directly", denied(r), r);
+  r = await b("PATCH", `/rest/v1/exam_goals?exam_id=eq.${X}`, { body: { daily_target: 500 }, headers: PATCH });
+  check("goals cannot be updated directly", denied(r) || (Array.isArray(r.json) && r.json.length === 0), r);
+  check("the direct update changed nothing", sql(`select daily_target from public.exam_goals where user_id='${B.uid}'`) === "3");
+  r = await b("DELETE", `/rest/v1/exam_goals?exam_id=eq.${X}`, { headers: PATCH });
+  check("goals cannot be deleted directly", denied(r) || (Array.isArray(r.json) && r.json.length === 0), r);
+  r = await a("POST", "/rest/v1/rpc/delete_exam_goal", { body: { p_exam_id: X } });
+  check("someone else's delete_exam_goal does nothing to my goal", sql(`select count(*) from public.exam_goals where user_id='${B.uid}'`) === "1", r);
+  r = await b("POST", "/rest/v1/rpc/delete_exam_goal", { body: { p_exam_id: X } });
+  check("I can delete my own goal", r.status < 300 && sql(`select count(*) from public.exam_goals where user_id='${B.uid}'`) === "0", r);
+
+  // At most five goals per person (an admin can use every exam, so one account can reach the limit).
+  const six = sql("select id from public.exams where is_published order by code limit 6").split("\n");
+  if (six.length === 6) {
+    for (const id of six.slice(0, 5)) {
+      r = await c("POST", "/rest/v1/rpc/set_exam_goal", { body: goal({ p_exam_id: id }) });
+      if (r.status >= 300) break;
+    }
+    check("five goals can be set", sql(`select count(*) from public.exam_goals where user_id='${C.uid}'`) === "5", r);
+    r = await c("POST", "/rest/v1/rpc/set_exam_goal", { body: goal({ p_exam_id: six[5] }) });
+    check("a sixth goal is refused", denied(r) && sql(`select count(*) from public.exam_goals where user_id='${C.uid}'`) === "5", r);
+    r = await c("POST", "/rest/v1/rpc/set_exam_goal", { body: goal({ p_exam_id: six[0], p_daily_target: 7 }) });
+    check("an existing goal can still be changed at the limit", r.status < 300, r);
+  }
+
+  // Streak maths on a fresh account with made-up history. Daily target 3; answers per local day, today first:
+  // today 3, yesterday 3, 2 days ago 1 (short), 3 days ago 3, 4 days ago 4.
+  const D = await signUp("goals");
+  created.push(D.uid);
+  sql(`insert into public.exam_access(user_id, exam_id) values ('${D.uid}','${X}')`);
+  const d = (m, p2, o = {}) => call(m, p2, { token: D.token, ...o });
+  const fixture = "22222222-2222-2222-2222-222222222222";
+  const fq = sql(`select id from public.questions where exam_id='${X}' and is_active and not needs_review order by number limit 14`).split("\n");
+  if (fq.length === 14) {
+    sql(`insert into public.attempts(id, user_id, exam_id, mode, question_ids, status) values ('${fixture}','${D.uid}','${X}','practice',array[${fq.map((q) => `'${q}'::uuid`).join(",")}],'in_progress')`);
+    let k = 0;
+    [3, 3, 1, 3, 4].forEach((n, off) => {
+      for (let i = 0; i < n; i++) {
+        sql(`insert into public.attempt_answers(attempt_id, question_id, selected, updated_at) values ('${fixture}','${fq[k++]}','{A}',
+             ((date_trunc('day', now() at time zone '${TZ}') - interval '${off} days' + interval '12 hours') at time zone '${TZ}'))`);
+      }
+    });
+    r = await d("POST", "/rest/v1/rpc/set_exam_goal", { body: goal({ p_daily_target: 3 }) });
+    check("(fixture) goal set for the fresh account", r.status < 300, r);
+    const dash = async () => (await d("POST", "/rest/v1/rpc/get_dashboard", { body: {} })).json;
+    let g = (await dash()).goals?.[0];
+    check("today's answers are counted", g?.today === 3, g);
+    check("streak: today and yesterday reached the target, the short day ends it", g?.streak === 2, g);
+    check("last 7 days: seven entries, today last, the short day not met", g?.last7?.length === 7 && g.last7.at(-1).n === 3 && g.last7.at(-1).met === true && g.last7.at(-3).n === 1 && g.last7.at(-3).met === false, g?.last7);
+    check("days left and the daily pace needed are worked out", g?.days_left === 20 && g.per_day_needed === Math.ceil(g.remaining / 20), g);
+    const act = (await dash()).activity;
+    check("the 14-day chart agrees with today's count", act?.length === 14 && act.at(-1).n === 3, act);
+
+    sql(`delete from public.attempt_answers where attempt_id='${fixture}' and question_id in (${fq.slice(0, 3).map((q) => `'${q}'`).join(",")})`);
+    g = (await dash()).goals?.[0];
+    check("today not finished yet: the streak is kept (counted from yesterday)", g?.today === 0 && g.streak === 1, g);
+
+    sql(`delete from public.attempt_answers where attempt_id='${fixture}' and question_id in (${fq.slice(3, 6).map((q) => `'${q}'`).join(",")})`);
+    g = (await dash()).goals?.[0];
+    check("a missed day (yesterday) resets the streak to 0", g?.streak === 0, g);
+
+    sql(`update public.attempt_answers set selected='{}' where attempt_id='${fixture}'`);
+    g = (await dash()).goals?.[0];
+    check("rows with no selection are not counted", g?.today === 0 && g.last7.every((x) => x.n === 0), g);
+
+    sql(`delete from public.exam_access where user_id='${D.uid}'`);
+    check("a goal for an exam whose access was revoked is not shown", ((await dash()).goals ?? []).length === 0);
+    r = await d("POST", "/rest/v1/rpc/set_exam_goal", { body: goal() });
+    check("and it cannot be changed any more", denied(r), r);
+  } else {
+    console.log("SKIP  streak checks: the first exam has fewer than 14 usable questions");
+  }
 
   console.log("\n== Access revoked ==");
   sql(`delete from public.exam_access where user_id='${B.uid}'`);

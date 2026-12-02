@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { ToastProvider } from "@/components/ui/toast";
-import { IconAlert, IconCap, IconChevronRight, IconClose, IconDashboard, IconInbox, IconMenu, IconNote, IconSearch, IconSignOut, IconUsers } from "@/components/ui/icons";
+import { IconAlert, IconCap, IconChevronRight, IconClose, IconDashboard, IconGrid, IconInbox, IconMenu, IconNote, IconSearch, IconSignOut, IconUsers } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { ThemeMenu } from "@/components/theme-menu";
 import { providerLabel, type Vendor } from "@/lib/providers";
@@ -72,6 +72,7 @@ function NavList({ vendors, isAdmin, openReports, newAnswers, variant, onNavigat
   return (
     <nav aria-label="Main" className={cn("flex flex-col", drawer ? "gap-1" : "items-center gap-2")}>
       <NavItem href="/dashboard" label="Dashboard" active={pathname === "/dashboard"} icon={<IconDashboard className="size-5" />} variant={variant} onNavigate={onNavigate} />
+      <NavItem href="/exams" label="All exams" active={pathname === "/exams"} icon={<IconGrid className="size-5" />} variant={variant} onNavigate={onNavigate} />
       <NavItem href="/notes" label="My notes" active={pathname.startsWith("/notes") || pathname.startsWith("/questions")} icon={<IconNote className="size-5" />} variant={variant} onNavigate={onNavigate} />
       <NavItem href="/reports" label="My reports" active={pathname === "/reports"} icon={<IconInbox className="size-5" />} variant={variant} onNavigate={onNavigate} badge={newAnswers} badgeWord="new" />
 
@@ -148,6 +149,7 @@ function Breadcrumbs() {
 
   if (seg[0] === "vendors" && seg[1]) crumbs.push({ label: providerLabel(decodeURIComponent(seg[1])) });
   else if (seg[0] === "exams" && seg[1]) crumbs.push({ label: decodeURIComponent(seg[1]) });
+  else if (seg[0] === "exams") crumbs.push({ label: "All exams" });
   else if (seg[0] === "admin" && seg[1] === "questions") {
     if (seg[3] === "history") crumbs.push({ label: "Reports", href: "/admin/reports" }, { label: "Edit question", href: `/admin/questions/${seg[2]}` }, { label: "History" });
     else crumbs.push({ label: "Reports", href: "/admin/reports" }, { label: "Edit question" });

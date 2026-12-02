@@ -12,7 +12,7 @@ export function ShellSkeleton() {
           <div className="flex h-full flex-col items-center rounded-[22px] bg-sidebar py-5 shadow-xl shadow-slate-900/10">
             <span className="size-11 rounded-full bg-white/90" />
             <div className="mt-6 flex flex-1 flex-col items-center gap-2">
-              {[0, 1].map((i) => (
+              {[0, 1, 2].map((i) => (
                 <span key={i} className="size-11 rounded-xl bg-white/10" />
               ))}
               <span className="my-1 h-px w-6 bg-white/10" />

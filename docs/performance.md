@@ -112,3 +112,19 @@ Hạn chế: thay logo **cùng tên tệp** có thể mất tới 30 ngày mới
 | Layout mỗi lần tải cứng | 2 lần gọi DB nối tiếp (quyền, rồi badge) | 1 lần (`get_my_access` trả luôn badge); phía DB ~1,7 ms |
 
 Chưa đo trên cloud: lợi ích thực của việc bớt một lượt gọi phụ thuộc vào khoảng cách Supabase ↔ Vercel.
+
+## 10. Cập nhật 2026-12-02: mục tiêu học
+
+`get_dashboard` giờ trả thêm `goals` và biểu đồ 14 ngày đếm từ `attempt_answers` (xem [data-model.md](data-model.md) mục 7). `attempt_answers` không có cột `user_id`, nên phải đi từ `attempts` của người dùng rồi quét các dòng trả lời của họ: chi phí tăng theo **số câu người đó đã trả lời**, không theo số người dùng.
+
+Đo trên DB local, một người dùng, dữ liệu giả lập (đã rollback), gọi `get_dashboard` ở tài khoản admin (số ở đây là thời gian phía DB; nóng, lần 2 trở đi):
+
+| Câu đã trả lời của người đó | Chưa có mục tiêu | 2 mục tiêu |
+|---|---|---|
+| 5.000 | ~3,4 ms | ~8 ms |
+| 50.000 | ~22 ms | ~71 ms |
+
+- Trước thay đổi, `get_dashboard` đo được 0,9 – 4 ms với ít lịch sử (mục 3); biểu đồ dùng chỉ mục `user_question_progress(user_id, updated_at)`. Biểu đồ mới đắt hơn vì phải quét `attempt_answers` của người đó trong 15 ngày gần nhất.
+- Mỗi mục tiêu thêm một lượt quét trên 400 ngày của exam đó (tối đa 5 mục tiêu). 5.000 câu trả lời là mức của người học rất đều; 50.000 là mức cực đoan (50 lượt làm hết 1.000 câu).
+- Chưa đo trên cloud. **Nếu dashboard chậm** khi lịch sử lớn: thêm bảng đếm theo ngày `(user_id, exam_id, day, n)` ghi trong `check_answer` / `save_answer` (đánh đổi: đụng vào hai hàm nóng, và phải đồng bộ với số đếm distinct).
+- Dashboard không còn dựng lưới exam (123 thẻ và logo với admin, xem mục 5 và 6): phần đó chuyển sang `/exams`, nên các số "Dashboard" ở mục 1, 5 và 6 nay áp dụng cho trang `/exams`; dashboard nhẹ hơn tương ứng. Chưa đo lại.

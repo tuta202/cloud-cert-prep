@@ -65,7 +65,8 @@ mức đạt, logo.
 | Route | Vai trò |
 |---|---|
 | `/` | Trang đăng nhập (hai khung: thương hiệu + form). Chỉ đăng nhập, không có đăng ký. |
-| `/dashboard` | Thống kê, bài đang làm dở, hoạt động 14 ngày, danh sách exam nhóm theo hãng (1 RPC `get_dashboard`). |
+| `/dashboard` | **Study goals** (mỗi exam một mục tiêu: đếm ngược tới ngày thi, số câu hôm nay / mục tiêu, chuỗi ngày, 7 ngày gần nhất; đặt / sửa / xoá bằng hộp thoại, server action `saveGoal` / `deleteGoal` ở `dashboard/actions.ts`), thống kê, bài đang làm dở, hoạt động 14 ngày (1 RPC `get_dashboard` lo tất cả, kể cả mục tiêu). **Không còn danh sách exam**: dashboard chỉ nói về tiến độ; có nút **All exams**. Cách tính xem [data-model.md](data-model.md) mục 7. |
+| `/exams` | **All exams**: danh mục mọi exam người dùng được dùng, một khối cho mỗi hãng (mục "All exams" ở thanh bên và nút trên dashboard). Không có exam nào được cấp thì hiện thông báo nhờ admin cấp quyền. |
 | `/vendors/[provider]` | Các exam của một hãng. |
 | `/exams/[code]` | Tổng quan exam (1 RPC `get_exam_overview`): luyện tập theo nhóm câu (tất cả / chưa làm / đã đánh dấu / có ghi chú / khoảng số câu) hoặc thi thử bấm giờ. |
 | `/attempts/[id]` | Màn làm bài (`ExamRunner`). |
@@ -90,6 +91,7 @@ src/
     exam-runner/               màn làm bài: runner, lưới câu, giải thích, ghi chú, cỡ chữ, thiết lập thi thử
     shell/                     vỏ ứng dụng: thanh bên, breadcrumb, skeleton
     admin/                     form cấp quyền, form tạo tài khoản
+    goals/                     Study goals: thẻ mục tiêu, hộp thoại đặt mục tiêu, khối trên dashboard
     ui/                        nút, input, dialog, toast, icon… (không dùng thư viện UI ngoài)
   lib/
     supabase/{client,server,proxy,admin}.ts   bốn kiểu client (trình duyệt / server / proxy / service_role)
@@ -98,10 +100,11 @@ src/
     exams.ts, dashboard.ts     truy vấn có cache
     grouped.ts                 phân tích câu hỏi dạng nhóm
     auth-validation.ts         kiểm tra form đăng nhập + việc thông báo lỗi Auth
+    goals.ts                   mục tiêu học: luật form (khớp DB), nhãn đếm ngược / chuỗi / nhịp độ (thuần, có test)
     theme*.ts, reading-scale.ts   giao diện Sáng/Tối, cỡ chữ (localStorage)
 scripts/                       import dữ liệu, logo, kiểm thử bảo mật
-supabase/migrations/           22 file SQL, áp dụng theo thứ tự tên
-tests/                         Vitest: validate import, câu nhóm, validate form
+supabase/migrations/           23 file SQL, áp dụng theo thứ tự tên
+tests/                         Vitest: validate import, câu nhóm, validate form, mục tiêu học
 ```
 
 ## 6. Thiết kế màn làm bài (`ExamRunner`)

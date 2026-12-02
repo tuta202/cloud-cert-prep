@@ -5,8 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getDashboard } from "@/lib/dashboard";
 import { getExams } from "@/lib/exams";
 import { allowedExams, getMyAccess } from "@/lib/access";
-import { providerLabel, providerRank } from "@/lib/providers";
-import { EXAM_GRID, ExamGrid } from "@/components/exam-card";
+import { GoalsPanel } from "@/components/goals/goals-panel";
 import { ActivityChart } from "@/components/ui/activity-chart";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -34,26 +33,26 @@ async function Hero() {
       title="Progress"
       description={first ? `Welcome back, ${first}. Here is how your preparation is going.` : "Here is how your preparation is going."}
       actions={
-        href && (
-          <Link href={href} className={buttonClass({ size: "lg" })}>
-            {open ? "Continue learning" : "Start learning"}
-            <IconArrowUpRight className="size-4" />
-          </Link>
-        )
+        <>
+          <Link href="/exams" className={buttonClass({ variant: "secondary", size: "lg" })}>All exams</Link>
+          {href && (
+            <Link href={href} className={buttonClass({ size: "lg" })}>
+              {open ? "Continue learning" : "Start learning"}
+              <IconArrowUpRight className="size-4" />
+            </Link>
+          )}
+        </>
       }
     />
   );
 }
 
-async function ExamCards() {
+async function Goals() {
   await connection();
-  let list;
-  try {
-    list = allowedExams(await getMyAccess(), await getExams());
-  } catch (e) {
-    return <p role="alert" className="rounded-xl bg-danger-subtle p-3 text-meta text-danger-fg">{e instanceof Error ? e.message : "Could not load exams"}</p>;
-  }
-  if (list.length === 0) {
+  const [dash, allExams, access] = await Promise.all([getDashboard(), getExams(), getMyAccess()]);
+  const exams = allowedExams(access, allExams);
+  if (exams.length === 0) {
+    // Nothing to set a goal for until the administrator grants an exam.
     return (
       <Card className="p-8 text-center">
         <p className="text-card font-semibold">No exams available yet</p>
@@ -61,24 +60,7 @@ async function ExamCards() {
       </Card>
     );
   }
-  // One section per vendor, in a fixed order; exams inside are already sorted by title.
-  const groups = new Map<string, typeof list>();
-  for (const e of list) groups.set(e.provider, [...(groups.get(e.provider) ?? []), e]);
-  const sections = [...groups].sort(([a], [b]) => providerRank(a) - providerRank(b) || a.localeCompare(b));
-
-  return (
-    <div className="space-y-8">
-      {sections.map(([provider, exams]) => (
-        <section key={provider} aria-labelledby={`vendor-${provider}`}>
-          <h3 id={`vendor-${provider}`} className="mb-3 flex items-baseline gap-2 text-card font-semibold">
-            <Link href={`/vendors/${provider}`} className="hover:underline underline-offset-2">{providerLabel(provider)}</Link>
-            <span className="text-meta font-normal text-fg-muted">{exams.length} {exams.length === 1 ? "exam" : "exams"}</span>
-          </h3>
-          <ExamGrid exams={exams} />
-        </section>
-      ))}
-    </div>
-  );
+  return <GoalsPanel goals={dash.goals} exams={exams.map((e) => ({ id: e.id, code: e.code, title: e.title }))} />;
 }
 
 async function Statistics() {
@@ -182,18 +164,12 @@ async function Sessions() {
   );
 }
 
-function CardsSkeleton() {
-  return (
-    <div className={EXAM_GRID} aria-busy="true" aria-label="Loading exams">
-      {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-64 rounded-2xl" />)}
-    </div>
-  );
-}
-
 export default function DashboardPage() {
   return (
     <div className="space-y-8">
       <Suspense fallback={<PageHeader title="Progress" />}><Hero /></Suspense>
+
+      <Suspense fallback={<Skeleton className="h-44 rounded-2xl" />}><Goals /></Suspense>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <section className="space-y-4">
@@ -206,11 +182,6 @@ export default function DashboardPage() {
 
         <Suspense fallback={<Skeleton className="h-80 rounded-2xl" />}><Sessions /></Suspense>
       </div>
-
-      <section className="space-y-5">
-        <h2 className="text-section font-semibold tracking-tight">Exams</h2>
-        <Suspense fallback={<CardsSkeleton />}><ExamCards /></Suspense>
-      </section>
     </div>
   );
 }

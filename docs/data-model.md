@@ -1,6 +1,6 @@
 # Mô hình dữ liệu, hàm RPC và quy trình import
 
-Nguồn sự thật là thư mục `supabase/migrations/` (22 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
+Nguồn sự thật là thư mục `supabase/migrations/` (23 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
 
 ## 1. Bảng (schema `public`)
 
@@ -19,6 +19,8 @@ erDiagram
   auth_users ||--o{ user_question_progress : ""
   questions ||--o{ question_reports : "bị báo lỗi"
   auth_users ||--o{ question_reports : "gửi"
+  exams ||--o{ exam_goals : "có mục tiêu"
+  auth_users ||--o{ exam_goals : "đặt"
 ```
 
 | Bảng | Nội dung chính |
@@ -35,6 +37,7 @@ erDiagram
 | `admin_audit` | Nhật ký thao tác của admin (append-only): `actor_email`, `action` (`user_created`, `password_reset`, `email_changed`, `user_deleted`, `access_changed`), `target_email`, `details`. **Không có khoá ngoại** để dòng nhật ký còn lại sau khi tài khoản bị xoá. Không ai đọc/ghi trực tiếp được; chỉ qua hàm bên dưới. |
 | `question_revisions` | Lịch sử sửa câu hỏi của admin: `question_id` (cascade), `edited_by` / `editor_email`, `edited_at`, `before` và `after` (jsonb: đề, lựa chọn, đáp án, giải thích, `needs_review`). Không ai đọc/ghi trực tiếp được; chỉ `admin_update_question` ghi; `admin_get_question_for_edit` (số lần sửa, người sửa gần nhất) và `admin_list_question_revisions` (50 lần sửa gần nhất, kèm nội dung trước/sau) đọc. |
 | `question_reports` | Người học báo lỗi một câu: `question_id`, `reporter_id` (`SET NULL` khi xoá tài khoản, report vẫn còn), `category` (`wrong_answer`, `wrong_explanation`, `wrong_question`, `wrong_option`, `typo`, `image`, `other`), `message` (≤ 1000 ký tự), `status` (`open` / `resolved` / `dismissed`), `admin_note`, `reporter_seen_at` (người báo đã đọc phản hồi chưa; các phản hồi có trước migration `20261204000100` được coi là đã đọc). Ngữ cảnh do server điền từ `attempt_id`: `mode`, `selected` (đáp án người đó đã chọn) và `content_hash` của câu lúc báo (để admin biết câu đã đổi sau đó chưa). Mỗi người chỉ có **một report mở cho mỗi câu** (báo lại = sửa report cũ). Không ai đọc/ghi trực tiếp được; chỉ qua các hàm `report_question`, `admin_*`. |
+| `exam_goals` | Mục tiêu học của một người cho một exam: `exam_date` (có thể rỗng), `daily_target` (1..500 câu mỗi ngày), `timezone` (tên IANA: nơi "hôm nay" bắt đầu và kết thúc). Khoá chính `(user_id, exam_id)`, tối đa 5 mục tiêu mỗi người; xoá theo tài khoản và theo exam (`ON DELETE CASCADE`). Người dùng chỉ đọc được dòng của mình (policy SELECT); **ghi chỉ qua** `set_exam_goal` / `delete_exam_goal`. **Chuỗi ngày không được lưu**: `get_dashboard` tính khi đọc (mục 7). |
 
 Chỉ mục: `questions(exam_id, number)`, `attempts(user_id, exam_id, status)`, `exam_access(exam_id)`, `user_question_progress(user_id, updated_at)`, cộng các khoá chính
 kép `(user_id, question_id)`. Không có trigger nào trong schema `public`.
@@ -81,7 +84,8 @@ Tất cả bị thu hồi quyền với `anon`; chỉ `authenticated` gọi đư
 | `submit_attempt(attempt)` | security definer | Chấm cả bài, tính điểm, ghi tiến độ; bài nộp trễ quá 5 s hạn thành `expired`. |
 | `discard_attempt(attempt)` | security definer | Xoá một bài thi thử đang chạy (không chấm, không ghi tiến độ). |
 | `settle_expired_attempts()` | security definer | Chấm các bài thi thử đã hết giờ mà chưa ai nộp. Được gọi khi mở dashboard / trang exam, **không cần scheduler**. |
-| `get_dashboard()`, `get_exam_overview(exam)`, `get_attempt_state(attempt)` | **security invoker** | Một lần gọi cho cả màn hình; RLS vẫn quyết định người dùng thấy gì. |
+| `get_dashboard()`, `get_exam_overview(exam)`, `get_attempt_state(attempt)` | **security invoker** | Một lần gọi cho cả màn hình; RLS vẫn quyết định người dùng thấy gì. `get_dashboard` còn trả khoá `goals` (mục tiêu học, chuỗi ngày: mục 7). |
+| `set_exam_goal(exam, date, target, tz)`, `delete_exam_goal(exam)` | security definer | Đặt / sửa / xoá mục tiêu **của chính người gọi**. `set_exam_goal` kiểm tra: exam thuộc `my_exam_ids()`; `target` 1..500; múi giờ có trong `pg_timezone_names`; `exam_date` rỗng hoặc từ hôm nay (theo múi giờ đó) đến +3 năm; tối đa 5 mục tiêu (sửa mục tiêu đã có vẫn được khi đã đủ 5). |
 | `admin_list_users()`, `admin_get_user(id)`, `admin_set_user_access(id, exam_ids)` | security definer | Chỉ admin. Đọc `auth.users`; ghi `exam_access`. |
 | `admin_log(action, target_id, target_email, details)`, `admin_list_audit(limit)` | security definer | Chỉ admin. Ghi một dòng nhật ký (người thực hiện luôn là người gọi, không phải tham số) / đọc các dòng gần nhất. |
 | `admin_revoke_sessions(user)` | security definer | Chỉ admin; xoá `auth.sessions` của người đó (không dùng cho admin khác). Dùng sau khi đặt lại mật khẩu / đổi email. |
@@ -122,3 +126,15 @@ npm run import:questions -- ../data
   (`vendor-<hãng>.png`). Ánh xạ nằm ở `scripts/lib/logos.ts`.
 - `npx tsx scripts/logo-sql.ts <url-dự-án>` in ra các câu `UPDATE` để dán vào SQL editor.
 - Hiển thị qua `next/image` (xem [performance.md](performance.md)). Muốn thay logo: **dùng tên tệp mới** (ảnh cũ có thể còn trong cache tới 30 ngày).
+
+## 7. Mục tiêu học: cách tính
+
+Migration `20261205000100_study_goals.sql`; giao diện ở khối "Study goals" trên `/dashboard`.
+
+- **Câu đã làm trong ngày**, tính riêng từng exam: số câu khác nhau (`count(distinct question_id)`) có dòng `attempt_answers` với `selected` không rỗng và `updated_at` rơi vào ngày đó **theo múi giờ của mục tiêu**. Practice (`check_answer`) và thi thử (`save_answer`) đều ghi vào bảng này nên **cả hai đều tính**; "I don't know · show the answer" (`reveal_answer`) không ghi gì nên không tính. Dòng rỗng do `submit_attempt` thêm cho câu bỏ trống bị loại.
+- **Ngày đạt** là ngày có số câu ≥ `daily_target`. **Chuỗi hiện tại** là số ngày đạt liên tiếp tính ngược từ hôm nay nếu hôm nay đã đạt, ngược lại từ hôm qua (hôm nay chưa kết thúc nên chưa làm đứt chuỗi). Cách tính trong SQL: đánh `row_number()` giảm dần trên các ngày đạt; các ngày liên tiếp có `ngày + rn` không đổi, nên chuỗi cần tìm là nhóm có giá trị đó bằng `neo + 1`.
+- Mọi thứ **tính khi đọc** trên 400 ngày gần nhất, không lưu: không có bảng đếm theo ngày và hai hàm nóng `check_answer` / `save_answer` không bị đụng tới. Hệ quả: **đổi `daily_target` là chấm lại cả quá khứ**; xoá mục tiêu rồi đặt lại thì chuỗi trở lại.
+- `days_left` = `exam_date` − hôm nay (theo múi giờ của mục tiêu), âm khi đã qua ngày thi. `remaining` = số câu dùng được chưa làm; `per_day_needed` = `ceil(remaining / max(days_left, 1))`, rỗng khi không có ngày thi hoặc đã qua.
+- Múi giờ lấy từ trình duyệt lúc lưu mục tiêu (`Intl.DateTimeFormat().resolvedOptions().timeZone`); đi sang múi giờ khác thì lưu lại mục tiêu để đổi.
+- Biểu đồ "Questions practiced" 14 ngày cũng đếm từ `attempt_answers`, theo múi giờ của mục tiêu cũ nhất (UTC nếu chưa có mục tiêu). Trước migration này nó đếm theo `user_question_progress.updated_at`, mà bảng đó chỉ giữ **một dòng cho mỗi câu** với ngày làm gần nhất, nên làm lại một câu hôm nay thì ngày cũ bị trừ đi, và bài thi thử chỉ được tính lúc nộp.
+- Giới hạn đã biết: huỷ một bài thi thử đang làm (`discard_attempt`) xoá luôn câu trả lời của nó nên các ngày đó mất số câu; làm lại một câu trong cùng bài ở ngày khác dời dòng đó sang ngày mới (`updated_at` bị ghi đè).

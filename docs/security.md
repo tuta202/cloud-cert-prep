@@ -102,6 +102,14 @@ Mọi action nằm ở `src/app/(app)/admin/users/**/actions.ts` và đi qua `sr
 - **Khôi phục là một lần sửa bình thường với nội dung cũ**: server action đọc bản cũ từ DB (không nhận nội dung từ form), chạy lại `prepareQuestion` rồi gọi `admin_update_question`. Bản cũ không hợp lệ (vd. câu từng bị import đánh `needs_review`) bị từ chối; không có đường ghi nào khác, và lịch sử không bao giờ bị xoá hay sửa.
 - Nội dung do admin gõ được render bằng `Markdown` không cho HTML thô, như mọi nội dung đề.
 
+### 2.9 Mục tiêu học (`exam_goals`)
+
+- Bảng bật RLS; người dùng chỉ có quyền **SELECT** và policy chỉ cho đọc dòng của mình (`user_id = (select auth.uid())`). Không có quyền INSERT / UPDATE / DELETE: PostgREST trực tiếp bị từ chối. Admin cũng chỉ đọc được dòng của chính mình qua bảng này.
+- Ghi chỉ qua `set_exam_goal` và `delete_exam_goal` (security definer, `search_path` rỗng, thu hồi quyền với `anon`). Người gọi luôn là `auth.uid()` (không có tham số "người dùng"); `set_exam_goal` kiểm tra exam nằm trong `my_exam_ids()`, nên không đặt được mục tiêu cho exam chưa được cấp và **thu hồi quyền có hiệu lực ngay**: mục tiêu của exam đó không còn được trả về trong `get_dashboard`.
+- Dữ liệu vào bị giới hạn ở DB: `daily_target` 1..500 (cũng là check constraint), múi giờ phải có trong `pg_timezone_names`, ngày thi rỗng hoặc trong khoảng hôm nay..+3 năm, tối đa 5 mục tiêu mỗi người (chặn việc ghi tràn bảng).
+- Mục tiêu không lộ đề hay đáp án: chỉ chứa số, ngày, múi giờ. `get_dashboard` vẫn là security invoker nên RLS của `attempts`, `attempt_answers`, `questions` vẫn quyết định số đếm của người gọi.
+- Lỗi trả về trang bằng mã ngắn ánh xạ sang câu chữ cố định (`GOAL_ERRORS` trong `src/lib/goals.ts`), không in nguyên văn lỗi của DB.
+
 ## 3. Mô hình mối đe doạ (rút gọn)
 
 | Kẻ tấn công | Muốn | Bị chặn bởi |
@@ -122,7 +130,7 @@ Mọi action nằm ở `src/app/(app)/admin/users/**/actions.ts` và đi qua `sr
 ### 4.1 Test tấn công tự động: `npm run check:security`
 
 `scripts/security-check.mjs` chạy trên **Supabase local** (từ chối chạy nếu URL không phải localhost). Nó tạo tài khoản tạm bằng Admin API (khoá service local, vì đăng ký công khai đã tắt), đóng vai: chưa đăng nhập; tài khoản không quyền;
-tài khoản có exam X muốn exam Y; rồi bị thu hồi quyền. Gồm 64 phép thử ở lần đánh giá 2026-11-29 (nay script có 156 phép thử) (kể cả kiểm tra đăng ký công khai bị từ chối), cộng thêm nhóm phép thử cho báo lỗi câu hỏi và phản hồi cho người báo (My reports: chỉ thấy báo cáo của mình, badge, đánh dấu đã đọc) (RPC `report_question` / `admin_*`, bảng `question_reports`, giới hạn 30/ngày) và cho sửa câu hỏi (người học bị từ chối; admin sửa hợp lệ / bị từ chối khi dữ liệu sai; lịch sử; câu bị ẩn hiện lại và số câu của exam tăng; script tự phục hồi dữ liệu sau khi chạy), ví dụ: đọc `questions` / `correct_answers` / `explanation` trực tiếp, nhúng qua `exams` và qua ghi chú, GraphQL,
+tài khoản có exam X muốn exam Y; rồi bị thu hồi quyền. Gồm 64 phép thử ở lần đánh giá 2026-11-29 (nay script có 198 phép thử, gồm nhóm "Study goals": quyền đọc/ghi `exam_goals`, giới hạn dữ liệu vào, tối đa 5 mục tiêu, số học chuỗi ngày trên dữ liệu giả lùi ngày, và mục tiêu biến mất khi bị thu hồi quyền) (kể cả kiểm tra đăng ký công khai bị từ chối), cộng thêm nhóm phép thử cho báo lỗi câu hỏi và phản hồi cho người báo (My reports: chỉ thấy báo cáo của mình, badge, đánh dấu đã đọc) (RPC `report_question` / `admin_*`, bảng `question_reports`, giới hạn 30/ngày) và cho sửa câu hỏi (người học bị từ chối; admin sửa hợp lệ / bị từ chối khi dữ liệu sai; lịch sử; câu bị ẩn hiện lại và số câu của exam tăng; script tự phục hồi dữ liệu sau khi chạy), ví dụ: đọc `questions` / `correct_answers` / `explanation` trực tiếp, nhúng qua `exams` và qua ghi chú, GraphQL,
 gọi từng RPC, tự chèn `exam_access` / `admins`, PATCH `attempts`, đánh lừa bằng ghi chú/bookmark, token giả `service_role`, thu hồi quyền rồi gọi lại. **Chạy lại sau mỗi lần sửa migration.**
 
 ### 4.2 So khớp cấu hình cloud với local (phát hiện lệch)
