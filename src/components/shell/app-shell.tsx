@@ -257,6 +257,7 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
   const drawer = drawerPath === pathname;
   const setDrawer = (open: boolean) => setDrawerPath(open ? pathname : null);
   const initial = (user.name || user.email).trim().slice(0, 1).toUpperCase();
+  const greetingName = (user.name || user.email).trim().split(/[\s@]/)[0];
 
   return (
     <ToastProvider>
@@ -309,6 +310,16 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
               </button>
               {/* On a wide screen the breadcrumb sits in this row, to the left of the controls, instead of taking a line of its own below it. */}
               <Breadcrumbs className="hidden min-w-0 overflow-hidden lg:block" />
+              {/* The left of the bar says where you are: the breadcrumb, or on the dashboard (which has none) its title and a greeting.
+                  The dashboard page hides its own title block on wide screens, so there is one h1 at every width. */}
+              {pathname === "/dashboard" && (
+                <div className="hidden min-w-0 items-baseline gap-3 lg:flex">
+                  <h1 className="shrink-0 text-xl font-semibold tracking-tight text-fg">Progress</h1>
+                  <p className="hidden min-w-0 truncate text-meta text-fg-muted xl:block">
+                    Welcome back, <span className="font-medium text-fg">{greetingName}</span>. Here is how your preparation is going.
+                  </p>
+                </div>
+              )}
               <div className="ml-auto flex items-center gap-2.5">
                 <ThemeMenu />
                 <span className="hidden max-w-48 truncate text-meta font-medium text-fg-muted sm:block">{user.name}</span>

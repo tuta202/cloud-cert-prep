@@ -28,6 +28,8 @@ async function Hero() {
     <PageHeader
       title="Progress"
       description={first ? `Welcome back, ${first}. Here is how your preparation is going.` : "Here is how your preparation is going."}
+      // On a wide screen the title and the greeting are in the top bar (AppShell): this block is for narrower screens only.
+      className="lg:hidden"
     />
   );
 }
@@ -152,7 +154,7 @@ async function Sessions() {
 
 export default function DashboardPage() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 lg:pt-2">
       <Suspense fallback={<PageHeader title="Progress" />}><Hero /></Suspense>
 
       <Suspense fallback={<Skeleton className="h-44 rounded-2xl" />}><Goals /></Suspense>
