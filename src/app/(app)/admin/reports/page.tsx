@@ -32,10 +32,10 @@ async function Reports({ searchParams }: { searchParams: SearchParams }) {
   const supabase = await createClient();
   const [{ data, error }, review] = await Promise.all([
     supabase.rpc("admin_list_reported_questions", { p_status: view }),
-    supabase.rpc("admin_list_needs_review", { p_limit: 1 }),
+    supabase.rpc("admin_needs_review_count"),
   ]);
   // The count on the "Needs review" tab: if it cannot be read the tab just shows 0.
-  const needsReview = (review.data as { total?: number } | null)?.total ?? 0;
+  const needsReview = typeof review.data === "number" ? review.data : 0;
   if (error) return <p role="alert" className="rounded-xl bg-danger-subtle p-3 text-meta text-danger-fg">Could not load reports.</p>;
   const rows = (data ?? []) as Row[];
 

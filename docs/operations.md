@@ -69,7 +69,7 @@ npm run import:questions -- ../data             # ghi thật (cần SUPABASE_SER
 - **Câu đã sửa trong app thuộc về DB:** `npm run import:questions` bỏ qua nó (không ghi, không ẩn) và in "kept N edited in the app"; `exams.question_count` được tính lại từ DB. File JSON gốc **không** tự cập nhật. Muốn cho file ghi đè lại một câu: `update public.questions set edited_at = null where id = '…'` rồi import.
 - **Hoàn tác:** `/admin/questions/[id]` → **History (n)**: mỗi lần sửa hiện trước / sau; **Restore the version before this edit** đưa câu về như trước lần sửa đó (và bỏ các lần sửa sau nó). Khôi phục cũng là một lần sửa mới nên có thể hoàn tác tiếp; lịch sử chia trang (20 lần mỗi trang) nên xem và khôi phục được cả các lần sửa cũ. Bản cũ không hợp lệ thì không khôi phục được, dùng Edit question.
 - Câu đang bị ẩn vì lỗi nguồn (`needs_review`, xem mục 7) sửa được bằng chính form này: lưu hợp lệ thì hiện lại và số câu của exam tăng theo.
-- Migration `20261203000100_question_reports.sql`, `20261203000200_question_editing.sql`, `20261203000300_question_revision_history.sql` và `20261204000100_report_followup.sql` chỉ **thêm** bảng/cột/hàm nên áp lên cloud **trước** khi push code. Sau khi code mới chạy, `scripts/import-questions.ts` mới (bỏ qua câu đã sửa) phải là bản dùng để import, vì bản cũ sẽ ghi đè câu đã sửa.
+- Migration `20261203000100_question_reports.sql`, `20261203000200_question_editing.sql`, `20261203000300_question_revision_history.sql` và `20261204000100_report_followup.sql` và `20261204000200_shell_state.sql` chỉ **thêm** bảng/cột/hàm nên áp lên cloud **trước** khi push code. Sau khi code mới chạy, `scripts/import-questions.ts` mới (bỏ qua câu đã sửa) phải là bản dùng để import, vì bản cũ sẽ ghi đè câu đã sửa.
 
 ## 5. Tài khoản và quyền
 

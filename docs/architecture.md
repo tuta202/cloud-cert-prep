@@ -34,7 +34,7 @@ sequenceDiagram
     P-->>B: redirect về /
   end
   P-->>B: khung trang đã dựng sẵn (PPR, ~35 ms)
-  L->>S: get_my_access() + getExams() (cache)
+  L->>S: get_my_access() (quyền + badge) + getExams() (cache)
   L-->>B: stream vỏ ứng dụng (thanh bên, tên)
   Note over L,S: trang gọi thêm 1 RPC gộp (vd. get_dashboard)
   L-->>B: stream phần nội dung riêng của người dùng
@@ -100,7 +100,7 @@ src/
     auth-validation.ts         kiểm tra form đăng nhập + việc thông báo lỗi Auth
     theme*.ts, reading-scale.ts   giao diện Sáng/Tối, cỡ chữ (localStorage)
 scripts/                       import dữ liệu, logo, kiểm thử bảo mật
-supabase/migrations/           21 file SQL, áp dụng theo thứ tự tên
+supabase/migrations/           22 file SQL, áp dụng theo thứ tự tên
 tests/                         Vitest: validate import, câu nhóm, validate form
 ```
 

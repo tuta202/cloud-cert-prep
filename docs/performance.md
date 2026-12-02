@@ -52,7 +52,7 @@ Các hàm `get_dashboard`, `get_exam_overview`, `get_attempt_state` là **securi
 |---|---|---|
 | CDN / edge | Khung trang prerender (Partial Prerendering) | `cacheComponents`, `partialPrefetching` |
 | Data cache dùng chung | `getExams()` — danh mục exam | `"use cache"`, `stale 300s / revalidate 600s / expire 3600s`, tag `exams` (làm mới ngay bằng `revalidateTag("exams")`) |
-| Trong một request | `getMyAccess`, `getDashboard` | `React.cache`: layout và trang dùng chung một lần gọi |
+| Trong một request | `getMyAccess`, `getDashboard` | `React.cache`: layout và trang dùng chung một lần gọi. `get_my_access` trả luôn hai số badge của menu nên layout chỉ cần **một** lần gọi DB (trước đó hai lần nối tiếp) |
 | Xác thực | `getClaims()` kiểm tra JWT ES256 bằng JWKS | Cục bộ, không gọi mạng mỗi request |
 | Trình duyệt | JS/CSS/font có hash (cache dài); logo (mục 5) | Mặc định của Next + `minimumCacheTTL` |
 
@@ -100,3 +100,15 @@ Hạn chế: thay logo **cùng tên tệp** có thể mất tới 30 ngày mới
 - Số đo trang: dùng `performance.getEntriesByType("navigation")` / `"resource"` trong trình duyệt; với ảnh lười, ép `loading = "eager"` rồi đo.
 - Truy vấn DB: trong `psql` đặt `set local role authenticated; set local request.jwt.claims = '{"sub":"<uid>","role":"authenticated"}';` rồi `\timing on` và gọi hàm.
 - Tối ưu ảnh: gọi `/_next/image?url=<URL-gốc>&w=128&q=70` và xem `content-length`, `cache-control`.
+
+## 9. Cập nhật 2026-12-04
+
+Đo trên DB local với 29.100 câu giả lập (đã rollback), tài khoản admin:
+
+| Việc | Trước | Sau |
+|---|---|---|
+| Đếm câu `needs_review` (số trên tab) | ~30 ms (quét cả bảng, kèm tính tổng theo exam) | ~1,3 ms (`admin_needs_review_count` + partial index) |
+| Danh sách `needs_review` một trang | ~30 ms (16 ms khi lọc theo exam) | ~3,6 ms |
+| Layout mỗi lần tải cứng | 2 lần gọi DB nối tiếp (quyền, rồi badge) | 1 lần (`get_my_access` trả luôn badge); phía DB ~1,7 ms |
+
+Chưa đo trên cloud: lợi ích thực của việc bớt một lượt gọi phụ thuộc vào khoảng cách Supabase ↔ Vercel.

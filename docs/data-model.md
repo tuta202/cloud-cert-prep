@@ -1,6 +1,6 @@
 # Mô hình dữ liệu, hàm RPC và quy trình import
 
-Nguồn sự thật là thư mục `supabase/migrations/` (21 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
+Nguồn sự thật là thư mục `supabase/migrations/` (22 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
 
 ## 1. Bảng (schema `public`)
 
@@ -70,7 +70,7 @@ Tất cả bị thu hồi quyền với `anon`; chỉ `authenticated` gọi đư
 
 | Hàm | Loại | Việc làm |
 |---|---|---|
-| `get_my_access()` | security definer | `{is_admin, exam_ids}` của người gọi. |
+| `get_my_access()` | security definer | `{is_admin, exam_ids, unseen_answers, open_reports}` của người gọi. Hai số cuối là badge ở menu (phản hồi chưa đọc cho report của mình; số câu có report đang mở, chỉ tính cho admin, người khác luôn 0), gộp vào đây để layout chỉ gọi DB một lần. |
 | `is_admin()`, `my_exam_ids()` | security definer | Admin → mọi exam đã publish; còn lại → exam trong `exam_access`. Dùng trong RLS. |
 | `create_attempt(exam, mode, config)` | security definer | Kiểm tra quyền exam, chọn câu (nguồn: tất cả / chưa làm / đã đánh dấu / có ghi chú; khoảng số câu; số lượng; xáo trộn), đặt hạn giờ cho thi thử. |
 | `start_practice(exam, config)` | security definer | Tạo phiên luyện tập **và** đóng phiên luyện tập cũ trong cùng một transaction (chọn rỗng thì phiên cũ còn nguyên). |
@@ -90,6 +90,7 @@ Tất cả bị thu hồi quyền với `anon`; chỉ `authenticated` gọi đư
 | `my_reports(limit)`, `my_unseen_report_count()`, `mark_my_reports_seen()` | security definer | Người học xem phản hồi cho report của chính mình: danh sách (mới nhất trước, tối đa 100; chỉ `admin_note` khi report đã đóng; **không** có đề, đáp án hay giải thích), số phản hồi chưa đọc (badge) và đánh dấu đã đọc. Chỉ đụng dòng của người gọi. |
 | `admin_get_question_for_edit(question)`, `admin_update_question(question, text, options, correct, explanation)` | security definer | Chỉ admin. Đọc một câu **kèm đáp án** để sửa; lưu bản sửa: kiểm tra cấu trúc (đề không rỗng ≤ 20000 ký tự, 1..26 lựa chọn không rỗng, câu thường ≥ 2 lựa chọn và đáp án là chữ cái trong phạm vi, câu nhóm đáp án dạng `groupN:…`), cập nhật `content_hash`, đặt `edited_at`, **xoá `needs_review`**, ghi `question_revisions`, tính lại `exams.question_count`. Câu đã bị bỏ khỏi file (`is_active = false`) vẫn ẩn. Bài **đã nộp** giữ điểm cũ; bài đang làm dở chấm theo đáp án mới. |
 | `admin_list_question_revisions_page(question, limit, offset)`, `admin_get_question_revision(question, revision)` | security definer | Chỉ admin. Một trang lịch sử sửa (mới nhất trước, `limit` ≤ 50, kèm `total`): `id`, `edited_at`, `editor_email`, `before`, `after`; và một lần sửa theo `id` (khôi phục dùng nó nên không phụ thuộc vị trí trong danh sách). `admin_list_question_revisions` (50 lần gần nhất) không còn được app dùng, để lại cho bản code cũ; xoá ở migration dọn dẹp sau. |
+| `admin_needs_review_count()` | security definer | Chỉ admin. Số câu `needs_review` còn trong file (số trên tab "Needs review"). Dùng partial index `questions_needs_review_idx (exam_id, number) where needs_review and is_active`: ~1 ms ở 29.000 câu (trước đó đếm bằng quét cả bảng, ~30 ms). |
 | `admin_list_needs_review(exam_code, limit, offset)` | security definer | Chỉ admin. Một trang các câu `needs_review` còn trong file (`is_active`), tuỳ chọn theo exam, kèm tổng số, số câu theo exam, và `options` / `correct_answers` để app nêu lý do. |
 | (cũ) `admin_list_question_revisions(question)` | security definer | Chỉ admin. 50 lần sửa gần nhất của một câu (mới nhất trước): `id`, `edited_at`, `editor_email`, `before`, `after`. Trang lịch sử dùng nó; **khôi phục không có hàm ghi riêng**: app gọi `admin_update_question` với nội dung cũ, nên mỗi lần khôi phục cũng là một lần sửa mới và lịch sử chỉ dài thêm. |
 | `admin_list_reported_questions(status)`, `admin_get_reported_question(question)`, `admin_resolve_reports(question, status, note)`, `admin_open_report_count()` | security definer | Chỉ admin. Danh sách câu bị báo (gom theo câu), một câu kèm **đáp án đúng, giải thích, `source_id`** và mọi report, đóng các report mở (`resolved` / `dismissed`), số câu có report mở (badge ở menu). |

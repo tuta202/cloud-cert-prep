@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampPage, offsetOf, pageCount, parsePage } from "../src/lib/paging";
+import { clampPage, offsetOf, pageCount, pageWindow, parsePage } from "../src/lib/paging";
 import { reviewHref, reviewProblems, safeReviewReturn } from "../src/lib/review-queue";
 
 describe("parsePage", () => {
@@ -51,5 +51,33 @@ describe("review queue", () => {
     expect(reviewProblems({ question_text: "Q", options: ["a", "b"], correct_answers: [] })).toContain("no correct answer");
     expect(reviewProblems({ question_text: "  ", options: ["a", "b"], correct_answers: ["A"] })[0]).toBe("the question text is empty");
     expect(reviewProblems({ question_text: "Q", options: ["a", "b"], correct_answers: ["B"] })).toEqual([]);
+  });
+});
+
+describe("pageWindow", () => {
+  it("shows every page when there are few", () => {
+    expect(pageWindow(1, 1)).toEqual([1]);
+    expect(pageWindow(3, 7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+  it("keeps the ends and the neighbours, with gaps", () => {
+    expect(pageWindow(1, 31)).toEqual([1, 2, 3, 4, null, 31]);
+    expect(pageWindow(10, 31)).toEqual([1, null, 9, 10, 11, null, 31]);
+    expect(pageWindow(31, 31)).toEqual([1, null, 28, 29, 30, 31]);
+  });
+  it("fills a gap of one page instead of showing an ellipsis", () => {
+    expect(pageWindow(4, 20)).toEqual([1, 2, 3, 4, 5, null, 20]);
+    expect(pageWindow(6, 20)).toEqual([1, null, 5, 6, 7, null, 20]);
+    expect(pageWindow(5, 9)).toEqual([1, null, 4, 5, 6, null, 9]);
+  });
+  it("never repeats or leaves the range", () => {
+    for (let pages = 1; pages <= 40; pages++) {
+      for (let page = 1; page <= pages; page++) {
+        const nums = pageWindow(page, pages).filter((n): n is number => n !== null);
+        expect(new Set(nums).size).toBe(nums.length);
+        expect(nums).toContain(page);
+        expect(Math.min(...nums)).toBe(1);
+        expect(Math.max(...nums)).toBe(pages);
+      }
+    }
   });
 });

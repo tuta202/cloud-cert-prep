@@ -93,6 +93,7 @@ try {
     ["admin_list_needs_review", {}],
     ["admin_list_question_revisions_page", { p_question_id: qY }],
     ["admin_get_question_revision", { p_question_id: qY, p_revision_id: 1 }],
+    ["admin_needs_review_count", {}],
   ]) {
     r = await call("POST", `/rest/v1/rpc/${fn}`, { body });
     check(`rpc ${fn}: refused`, denied(r), r);
@@ -152,6 +153,7 @@ try {
     ["admin_list_needs_review", {}],
     ["admin_list_question_revisions_page", { p_question_id: qY }],
     ["admin_get_question_revision", { p_question_id: qY, p_revision_id: 1 }],
+    ["admin_needs_review_count", {}],
   ]) {
     r = await a("POST", `/rest/v1/rpc/${fn}`, { body });
     check(`rpc ${fn}: refused for a non-admin`, denied(r), r);
@@ -332,10 +334,19 @@ try {
   check("admin closes the report", r.status < 300 && r.json === 1, r);
   r = await b("POST", "/rest/v1/rpc/my_unseen_report_count", { body: {} });
   check("the closed report is new to the reporter", r.status === 200 && r.json === 1, r);
+  // The menu badges come with get_my_access (one call): mine for everyone, the admin's only for an admin.
+  sql(`insert into public.question_reports (question_id, reporter_id, content_hash, category, message) values ('${ids[1]}', '${B.uid}', 'x', 'typo', 'open one')`);
+  r = await b("POST", "/rest/v1/rpc/get_my_access", { body: {} });
+  check("get_my_access carries my unread answers, and no admin count for a learner", r.status === 200 && r.json.unseen_answers === 1 && r.json.open_reports === 0 && r.json.is_admin === false, r);
+  r = await c("POST", "/rest/v1/rpc/get_my_access", { body: {} });
+  check("get_my_access gives an admin the open-report count", r.status === 200 && r.json.is_admin === true && r.json.open_reports >= 1 && r.json.unseen_answers === 0, r);
+  r = await c("POST", "/rest/v1/rpc/admin_needs_review_count", { body: {} });
+  check("admin reads the needs-review count", r.status === 200 && typeof r.json === "number", r);
   r = await a("POST", "/rest/v1/rpc/my_unseen_report_count", { body: {} });
   check("it is not new to anyone else", r.status === 200 && r.json === 0, r);
   r = await b("POST", "/rest/v1/rpc/my_reports", { body: {} });
-  check("the reporter sees the status and the note", r.status === 200 && r.json[0].status === "resolved" && r.json[0].admin_note === "Fixed option B" && r.json[0].is_new === true, r);
+  const closed = r.json?.find((x) => x.status === "resolved");
+  check("the reporter sees the status and the note", r.status === 200 && closed?.admin_note === "Fixed option B" && closed.is_new === true, r);
   await a("POST", "/rest/v1/rpc/mark_my_reports_seen", { body: {} });
   r = await b("POST", "/rest/v1/rpc/my_unseen_report_count", { body: {} });
   check("someone else marking 'seen' does not clear mine", r.status === 200 && r.json === 1, r);

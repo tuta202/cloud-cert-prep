@@ -21,11 +21,8 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
 
   const [exams, access] = await Promise.all([getExams(), getMyAccess()]);
   const vendors = vendorsOf(allowedExams(access, exams));
-  // The badge on "Reports": questions with an open report. Only an administrator asks, and a failure just hides the badge.
-  // The badge on "My reports": answers to the person's own reports they have not read. Same rule: a failure hides it.
-  const count = (name: "admin_open_report_count" | "my_unseen_report_count") =>
-    supabase.rpc(name).then(({ data }) => (typeof data === "number" ? data : 0));
-  const [openReports, newAnswers] = await Promise.all([access.isAdmin ? count("admin_open_report_count") : 0, count("my_unseen_report_count")]);
+  // The menu badges ("Reports" for an admin, "My reports" for everyone) come with the access answer: one call, no second round trip.
+  const { openReports, unseenAnswers: newAnswers } = access;
 
   return (
     <AppShell vendors={vendors} isAdmin={access.isAdmin} openReports={openReports} newAnswers={newAnswers} user={{ name, email }}>
