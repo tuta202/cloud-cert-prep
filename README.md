@@ -2,6 +2,12 @@
 
 Next.js 16 · TypeScript · Tailwind v4 · Supabase (Auth + Postgres).
 
+Practice (instant answers) and timed mock exams for cloud and other IT certifications, with per-question notes, progress, and **study goals per exam**
+(exam date, questions per day, streak). Accounts are created by an admin, who decides which exams each person may use.
+
+**Documentation** (in Vietnamese, with the technical terms kept): start at [`docs/README.md`](docs/README.md): architecture, data model, security, performance, operations.
+Its sibling project is `devnotes` (blog and notebook); the two share one UI kit (`npm run check:ui-sync`).
+
 ## Setup
 1. Create a Supabase project; copy the project URL and publishable (anon) key into `.env.local` (see `.env.example`).
 2. Supabase → Authentication → Providers: keep Email enabled (sign-in uses email + password). Turn **off** "Allow new users to sign up": accounts are created by an admin inside the app (see Accounts and access).
@@ -61,6 +67,8 @@ the SQL that sets all the links. Upload new files from the Storage page of the d
 ```bash
 npm test                            # Vitest: import validation + shipped question banks
 npm run lint && npx tsc --noEmit
+npm run check:ui-sync               # the shared UI kit must match ../devnotes (skipped when that folder is missing)
+npm run backup                      # every table, the account list and a manifest into backups/ (git-ignored)
 npm run check:security              # attacks the LOCAL API as outsiders; needs `supabase start`
 ```
 

@@ -139,6 +139,18 @@ tests/                         Vitest: validate import, câu nhóm, validate for
 - Lựa chọn lưu trong `localStorage` (`theme`; "Hệ thống" = không có khoá). Cỡ chữ cũng vậy (`examTextScale`). Chúng **theo từng trình duyệt**, không theo tài khoản.
 - `theme-init.ts` (script thuần) tách khỏi `theme.ts` (hook): layout gốc là Server Component, không được import module có `useSyncExternalStore`.
 
+## 7b. Vỏ ứng dụng: thanh bên và thanh trên cùng (`components/shell/app-shell.tsx`)
+
+Những quyết định bố cục dưới đây có lý do rõ ràng; đổi thì nên giữ lại tinh thần của chúng.
+
+- **Màn rộng (`lg` trở lên): thanh bên là một "ray" cố định 72 px** (`sticky`, cao bằng màn hình trừ lề), bên phải là phần nội dung. Màn hẹp: nút mở ngăn kéo (drawer) ở thanh trên.
+- **Breadcrumb nằm trong thanh trên cùng ở màn rộng**, bên trái các nút điều khiển, thay vì chiếm một dòng riêng bên dưới. Màn hẹp thì breadcrumb nằm đầu phần nội dung. Mỗi trang vì vậy lấy lại một dòng cho nội dung. Riêng màn làm bài tự vẽ breadcrumb trong hàng đầu của runner để khỏi thêm một dòng nữa; ở đó thanh bấm giờ mới là thanh `sticky` (một thanh cố định thứ hai sẽ che một phần tư màn hình điện thoại).
+- **Dashboard không có breadcrumb** (nó là trang gốc), nên bên trái thanh trên là **tiêu đề trang + lời chào** (lời chào chỉ hiện từ `xl`). Màn hẹp vẫn dùng tiêu đề trong nội dung.
+- **Thanh bên cuộn được khi có nhiều hãng:** vùng danh sách hãng là `overflow-y-auto` với thanh cuộn ẩn (`[scrollbar-width:none]!`, có dấu `!` vì quy tắc `scrollbar-width: thin` toàn cục sẽ ghi đè tiện ích) và có đo mép trên/dưới để biết còn nội dung bị cuộn khuất. Sau mỗi lần đổi trang, mục đang xem (`aria-current="page"`) được kéo vào tầm nhìn **trong khung thanh bên** (không cuộn cả trang), nên người có hàng chục hãng không mất dấu mình đang ở đâu.
+- **Không còn ô "Search my notes" ở bất kỳ đâu.** Ghi chú được tìm bằng cách đi vào exam (`/notes` → `/notes/[code]`, mục 4); một ô tìm riêng trên mọi trang là thừa và tốn chỗ trên thanh trên.
+- **Dashboard không còn hai nút "All exams" / "Continue learning"** (nút thứ hai trùng với khối "In progress", nút thứ nhất đã có ở thanh bên).
+- **Thẻ mục tiêu (`components/goals/`)**: dải màu theo hãng + logo chứng chỉ ở đầu thẻ để nhận ra exam trong một cái nhìn; thanh tiến độ hôm nay (đổi sang màu thành công khi đạt); dải 7 ngày gồm 7 ô tròn: dấu tích = đạt mục tiêu, con số = số câu đã trả lời nhưng chưa đạt, viền đứt = không có câu nào (mỗi ô có nhãn đọc được bằng trình đọc màn hình). Trên điện thoại lưới thẻ cần `grid-cols-1` rõ ràng, nếu không nội dung thẻ làm vỡ chiều ngang.
+
 ## 8. Tài khoản và quyền (tóm tắt, chi tiết ở security.md)
 
 - Đăng nhập bằng email + mật khẩu (Supabase Auth). **Không có đăng ký công khai** (đã tắt trên cloud và local).

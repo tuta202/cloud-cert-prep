@@ -1,6 +1,6 @@
 # CloudCert Prep — tài liệu hệ thống
 
-> Cập nhật lần cuối: 2026-12-03. Đây là điểm bắt đầu: đọc trang này trước, rồi vào từng tài liệu chi tiết.
+> Cập nhật lần cuối: 2026-12-03 (sau đợt mục tiêu học, trang All exams, ghi chú theo exam và chỉnh vỏ giao diện). Đây là điểm bắt đầu: đọc trang này trước, rồi vào từng tài liệu chi tiết.
 
 CloudCert Prep là website luyện thi chứng chỉ (AWS, Google Cloud, Microsoft, CompTIA, PMI, Scrum.org, ISTQB, NVIDIA, Claude).
 Người học làm đề **luyện tập** (không giới hạn thời gian, xem đáp án và giải thích ngay) hoặc **thi thử có bấm giờ**, ghi chú riêng cho từng
@@ -28,6 +28,8 @@ diện: dù ai gọi thẳng API Supabase bằng khoá công khai cũng không v
 | 8 | **Logo exam qua bộ tối ưu ảnh:** tổng ảnh trên Dashboard từ ~1,2 MB xuống ~139 KB (WebP, cache 30 ngày). | [performance.md](performance.md) |
 | 9 | **Trải nghiệm làm bài:** phím tắt, đánh cờ câu, xem lại trước khi nộp, cỡ chữ A−/A+, phóng to ảnh, gạch đáp án, cảnh báo nhịp độ, giao diện Sáng/Tối/Hệ thống không bị nháy. | [architecture.md](architecture.md) |
 | 10 | **Mục tiêu học theo exam và ghi chú gom theo exam.** Mỗi người đặt ngày thi + số câu mỗi ngày cho từng exam (đếm ngược, chuỗi ngày, 7 ngày gần nhất; tính khi đọc, không lưu); `/exams` liệt kê mọi exam, `/notes` gom ghi chú theo exam. | [architecture.md](architecture.md), [data-model.md](data-model.md) |
+| 11 | **Vỏ giao diện gọn, tận dụng chiều cao:** breadcrumb nằm trong thanh trên (màn rộng), thanh bên cuộn được khi có nhiều hãng và luôn giữ mục đang xem trong tầm nhìn, dashboard dùng thanh trên làm tiêu đề. | [architecture.md](architecture.md) mục 7b |
+| 12 | **Dùng chung bộ UI với dự án devnotes** (cùng token, cùng component) và có script `check:ui-sync` để hai bản không lệch nhau; có `npm run backup` cho dữ liệu. | [operations.md](operations.md), [../../devnotes/docs/](../../devnotes/docs/README.md) |
 
 ## Mục lục
 

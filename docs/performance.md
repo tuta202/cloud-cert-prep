@@ -128,3 +128,11 @@ Chưa đo trên cloud: lợi ích thực của việc bớt một lượt gọi 
 - Mỗi mục tiêu thêm một lượt quét trên 400 ngày của exam đó (tối đa 5 mục tiêu). 5.000 câu trả lời là mức của người học rất đều; 50.000 là mức cực đoan (50 lượt làm hết 1.000 câu).
 - Chưa đo trên cloud. **Nếu dashboard chậm** khi lịch sử lớn: thêm bảng đếm theo ngày `(user_id, exam_id, day, n)` ghi trong `check_answer` / `save_answer` (đánh đổi: đụng vào hai hàm nóng, và phải đồng bộ với số đếm distinct).
 - Dashboard không còn dựng lưới exam (123 thẻ và logo với admin, xem mục 5 và 6): phần đó chuyển sang `/exams`, nên các số "Dashboard" ở mục 1, 5 và 6 nay áp dụng cho trang `/exams`; dashboard nhẹ hơn tương ứng. Chưa đo lại.
+
+## 11. Cập nhật 2026-12-03: ghi chú theo exam, thanh bên, header
+
+- **Ghi chú theo exam (`/notes`, `/notes/[code]`) không tải hết ghi chú rồi nhóm ở phía client.** PostgREST không `GROUP BY` được và không sắp theo cột của bảng nối, nên có hai hàm **security invoker** (migration `20261206000100_notes_by_exam.sql`): `my_notes_summary()` trả đúng **một dòng cho mỗi exam có ghi chú** (đếm và nhóm ở DB), và `list_my_notes(exam, limit, offset)` trả **một trang 25 ghi chú** theo thứ tự câu hỏi, kèm tổng bằng `count(*) over ()` (không cần truy vấn đếm riêng). Chi phí của trang cấp 1 tỉ lệ với số exam có ghi chú, của trang cấp 2 với 25 dòng, không phụ thuộc người đó có bao nhiêu trăm ghi chú. `limit` bị kẹp 1..50 ở DB. Chưa đo số liệu riêng cho hai hàm này; chúng đi qua chỉ mục khoá chính `(user_id, question_id)` của `question_notes`.
+- **Bỏ ô "Search my notes" khỏi mọi trang:** bớt một thành phần client trên thanh trên và một đường tìm kiếm chạy mỗi lần gõ.
+- **Breadcrumb vào thanh trên (màn rộng), dashboard dùng tiêu đề + lời chào ở đó:** mỗi trang bớt một dòng, nên nội dung lên sớm hơn trong khung nhìn đầu. Không đổi số request.
+- **Thanh bên:** việc kéo mục đang xem vào tầm nhìn chỉ chạy khi đổi trang và chỉ cuộn bên trong thanh bên.
+- **Hai việc đã cố ý làm trong cùng đợt về chi phí:** layout chỉ một lần gọi DB (mục 9) và `get_dashboard` trả cả mục tiêu (mục 10), nên dashboard không dựng lại lưới 123 thẻ exam (lưới đó sang `/exams`).
