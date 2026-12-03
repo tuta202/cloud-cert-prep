@@ -98,11 +98,29 @@ npm run import:questions -- ../data             # ghi thật (cần SUPABASE_SER
 npm test                # Vitest: validate import, câu hỏi nhóm, validate form đăng nhập, danh mục báo lỗi, mục tiêu học, ghi chú theo exam (86 test)
 npm run lint && npx tsc --noEmit
 npm run build           # bắt lỗi server-only, cache component…
+npm run check:ui-sync   # so bộ UI dùng chung với repo devnotes (../devnotes); bỏ qua nếu không có thư mục đó
 npm run check:security  # tấn công thử API local như người ngoài (216 phép thử); cần `supabase start` **và đã áp mọi migration** trong `supabase/migrations/` (nếu thiếu, script dừng sớm với lỗi kiểu `relation ... does not exist`)
 ```
 
 `check:security` tạo tài khoản tạm bằng Admin API (khoá service local), xoá sau khi chạy, và từ chối chạy nếu URL không phải localhost. Nếu bị ngắt giữa chừng có thể để lại tài khoản `*@example.test`;
 xoá bằng `delete from auth.users where email like '%@example.test'` ở DB local (cẩn thận nếu bạn tự có tài khoản thử trùng đuôi này).
+
+## 6b. Sao lưu dữ liệu
+
+Dữ liệu chỉ nằm trong database (câu hỏi đã sửa tay trong app, tài khoản, bài làm, ghi chú, mục tiêu, report) nên cần một bản sao riêng. Gói free của Supabase không bảo đảm backup.
+
+```bash
+npm run backup                     # ghi vào backups/cloud-cert-prep-<ngày-giờ>/ (đã nằm trong .gitignore)
+npm run backup -- --out <thư mục>  # ghi chỗ khác
+```
+
+- Cần `NEXT_PUBLIC_SUPABASE_URL` và `SUPABASE_SERVICE_ROLE_KEY` trong `.env.local`; trỏ vào project nào thì sao lưu project đó (local hay cloud). Chỉ chạy trên máy của bạn.
+- Mỗi bảng một file `<bảng>.jsonl.gz` (mỗi dòng một bản ghi JSON), thêm `auth-users.jsonl.gz` (id, email, ngày, metadata) và `manifest.json` (số dòng từng bảng, `complete: true/false`). Script thoát với mã 1 và nêu tên bảng lỗi nếu có phần nào không đọc được hoặc thiếu dòng (ví dụ migration chưa áp nên bảng chưa tồn tại).
+- **Bản sao chứa thông tin riêng tư** (email, bài làm, ghi chú, đáp án đúng của mọi câu): giữ riêng tư, đừng đẩy lên git hay chia sẻ.
+- **Không có trong bản sao:** mật khẩu (API không bao giờ trả ra) và các đối tượng DB (bảng, hàm, policy: đã nằm trong `supabase/migrations/`). Đây là bản sao **nội dung**. Muốn khôi phục toàn bộ database kể cả mật khẩu, dùng `pg_dump` với chuỗi kết nối ở Supabase → Project Settings → Database, hoặc backup của chính Supabase (gói trả phí).
+- File JSON đề gốc (`data/`) không nằm trong git và không nằm trong bản sao này (bảng `questions` thì có, kể cả câu đã sửa tay): giữ riêng file nguồn.
+- Chạy định kỳ: ví dụ mỗi tuần một lần bằng cron, `0 9 * * 1 cd /đường/dẫn/cloud-cert-prep && npm run backup`; script không tự xoá bản cũ, bạn tự dọn các thư mục cũ trong `backups/`.
+- Chưa có script khôi phục tự động: bản sao đọc được bằng `zcat bảng.jsonl.gz`, và import lại bằng `insert` / `upsert` khi cần.
 
 ## 7. Vấn đề đã biết
 
@@ -127,6 +145,7 @@ xoá bằng `delete from auth.users where email like '%@example.test'` ở DB lo
 - **Đổi `next.config.ts`** (header, ảnh): `next dev` tự khởi động lại; **đổi `supabase/config.jsonc`** thì phải khởi động lại stack Supabase local.
 - **Đừng để client đọc `correct_answers`/`explanation`:** không `select("*")` trên `questions`; dùng `QUESTION_COLUMNS`.
 - **Luật kiểm tra câu hỏi chỉ có một nơi:** `src/lib/question-validation.ts` (`prepareQuestion`). Import và form sửa đều gọi nó; đừng viết lại luật ở chỗ khác. `admin_update_question` chỉ kiểm tra thêm cấu trúc cơ bản ở DB.
+- **Bộ UI dùng chung với devnotes là bản sao chép tay.** Danh sách file nằm ở `scripts/check-ui-sync.mjs` (`components/ui/*` dùng chung, `lib/cn|paging|theme|theme-init`, token CSS trong `globals.css`). Sửa một file trong danh sách thì sửa cả bên kia rồi chạy `npm run check:ui-sync` ở cả hai repo; `tint.ts`, `zoom-image.tsx`, `sign-in-form.tsx`, `theme-menu.tsx` khác nhau có chủ đích nên không nằm trong danh sách.
 - **Mọi RPC mới** phải: `revoke execute … from public, anon`, tự kiểm tra quyền, đặt `search_path`; bảng mới phải bật RLS. Rồi thêm phép thử vào `scripts/security-check.mjs`.
 
 ## 9. Gợi ý việc tiếp theo

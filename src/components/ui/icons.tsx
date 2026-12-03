@@ -29,7 +29,7 @@ export const IconCap = (p: P) => svg(<><path d="M2 9l10-5 10 5-10 5z" /><path d=
 export const IconPlay = (p: P) => svg(<path d="M8 5l11 7-11 7z" />, p);
 export const IconTarget = (p: P) => svg(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>, p);
 export const IconFlame = (p: P) => svg(<path d="M12 3c.5 3.2 5 5.2 5 10.2a5 5 0 0 1-10 0c0-2 .9-3.4 2.2-4.6.1 1.6.8 2.6 1.8 3C10.4 8.4 10.6 5.6 12 3z" />, p);
-export const IconCloud =(p: P) => svg(<path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9.5a4.2 4.2 0 0 1-.5 8.5z" />, p);
+export const IconCloud = (p: P) => svg(<path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9.5a4.2 4.2 0 0 1-.5 8.5z" />, p);
 export const IconChevronDown = (p: P) => svg(<path d="M6 9l6 6 6-6" />, p);
 export const IconMinus = (p: P) => svg(<path d="M5 12h14" />, p);
 export const IconPlus = (p: P) => svg(<path d="M12 5v14M5 12h14" />, p);
@@ -40,7 +40,16 @@ export const IconEyeOff = (p: P) => svg(<><path d="M3 3l18 18" /><path d="M10.6 
 export const IconFlag = ({ filled, ...p }: P & { filled?: boolean }) => svg(<><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" fill={filled ? "currentColor" : "none"} /></>, p);
 export const IconAlert = (p: P) => svg(<><path d="M12 3.5l9.5 16.5h-19z" /><path d="M12 10v4.5M12 17.4v.1" /></>, p);
 export const IconInbox = (p: P) => svg(<><path d="M3 13l2.5-7.5A2 2 0 0 1 7.4 4h9.2a2 2 0 0 1 1.9 1.5L21 13" /><path d="M3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5h-5.5a3.5 3.5 0 0 1-7 0z" /></>, p);
-export const IconStrike =(p: P) => svg(<path d="M4 12h16M8 6.5h8M9 17.5h6" />, p);
+export const IconStrike = (p: P) => svg(<path d="M4 12h16M8 6.5h8M9 17.5h6" />, p);
 export const IconSun = (p: P) => svg(<><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" /></>, p);
 export const IconMoon = (p: P) => svg(<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" />, p);
 export const IconMonitor = (p: P) => svg(<><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></>, p);
+
+export const IconTag = (p: P) => svg(<><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" /><circle cx="7.5" cy="7.5" r="1" /></>, p);
+export const IconEdit = (p: P) => svg(<><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></>, p);
+export const IconTrash = (p: P) => svg(<><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></>, p);
+export const IconUpload = (p: P) => svg(<><path d="M12 16V4M7 9l5-5 5 5" /><path d="M4 16v4h16v-4" /></>, p);
+export const IconCopy = (p: P) => svg(<><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>, p);
+export const IconExternal = (p: P) => svg(<><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>, p);
+export const IconImage = (p: P) => svg(<><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-8 8" /></>, p);
+export const IconDownload = (p: P) => svg(<><path d="M12 4v12M7 11l5 5 5-5" /><path d="M4 20h16" /></>, p);

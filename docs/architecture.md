@@ -35,7 +35,7 @@ sequenceDiagram
   end
   P-->>B: khung trang đã dựng sẵn (PPR, ~35 ms)
   L->>S: get_my_access() (quyền + badge) + getExams() (cache)
-  L-->>B: stream vỏ ứng dụng (thanh bên, tên)
+  L-->>B: stream vỏ ứng dụng (thanh bên, thanh trên cùng, tên)
   Note over L,S: trang gọi thêm 1 RPC gộp (vd. get_dashboard)
   L-->>B: stream phần nội dung riêng của người dùng
 ```
@@ -91,7 +91,7 @@ src/
   app/                         các route ở bảng trên ((app) = khu vực sau đăng nhập)
   components/
     exam-runner/               màn làm bài: runner, lưới câu, giải thích, ghi chú, cỡ chữ, thiết lập thi thử
-    shell/                     vỏ ứng dụng: thanh bên, breadcrumb, skeleton
+    shell/                     vỏ ứng dụng: thanh bên, thanh trên cùng (breadcrumb; trên dashboard là tiêu đề + lời chào), skeleton
     admin/                     form cấp quyền, form tạo tài khoản
     goals/                     Study goals: thẻ mục tiêu (dải màu theo hãng, logo chứng chỉ, liên kết tới exam), hộp thoại đặt mục tiêu, khối trên dashboard
     ui/                        nút, input, dialog, toast, icon… (không dùng thư viện UI ngoài)
@@ -104,7 +104,7 @@ src/
     auth-validation.ts         kiểm tra form đăng nhập + việc thông báo lỗi Auth
     goals.ts                   mục tiêu học: luật form (khớp DB), nhãn đếm ngược / chuỗi / nhịp độ (thuần, có test)
     theme*.ts, reading-scale.ts   giao diện Sáng/Tối, cỡ chữ (localStorage)
-scripts/                       import dữ liệu, logo, kiểm thử bảo mật
+scripts/                       import dữ liệu, logo, kiểm thử bảo mật, kiểm tra đồng bộ UI với devnotes
 supabase/migrations/           24 file SQL, áp dụng theo thứ tự tên
 tests/                         Vitest: validate import, câu nhóm, validate form, mục tiêu học
 ```

@@ -47,3 +47,6 @@ next-env.d.ts
 
 # question banks are not published; keep them local (see data/README.md)
 /data/**/*.json
+
+# backups of the database content (e-mail addresses, answers, notes): never commit them
+/backups/

@@ -1,6 +1,6 @@
 # CloudCert Prep — tài liệu hệ thống
 
-> Cập nhật lần cuối: 2026-11-29. Đây là điểm bắt đầu: đọc trang này trước, rồi vào từng tài liệu chi tiết.
+> Cập nhật lần cuối: 2026-12-03. Đây là điểm bắt đầu: đọc trang này trước, rồi vào từng tài liệu chi tiết.
 
 CloudCert Prep là website luyện thi chứng chỉ (AWS, Google Cloud, Microsoft, CompTIA, PMI, Scrum.org, ISTQB, NVIDIA, Claude).
 Người học làm đề **luyện tập** (không giới hạn thời gian, xem đáp án và giải thích ngay) hoặc **thi thử có bấm giờ**, ghi chú riêng cho từng
@@ -18,7 +18,7 @@ diện: dù ai gọi thẳng API Supabase bằng khoá công khai cũng không v
 
 | # | Điểm hay | Ở đâu |
 |---|---|---|
-| 1 | **Bảo mật dồn vào DB, không dựa vào UI.** RLS theo từng exam; cột `correct_answers` và `explanation` không ai đọc trực tiếp được, chỉ qua RPC; bộ test `npm run check:security` đóng vai kẻ tấn công thật (64 phép thử). | [security.md](security.md) |
+| 1 | **Bảo mật dồn vào DB, không dựa vào UI.** RLS theo từng exam; cột `correct_answers` và `explanation` không ai đọc trực tiếp được, chỉ qua RPC; bộ test `npm run check:security` đóng vai kẻ tấn công thật (hơn 200 phép thử). | [security.md](security.md) |
 | 2 | **Cấp quyền theo từng exam, admin quản lý tài khoản.** Không có đăng ký công khai; admin tạo / đặt lại mật khẩu / sửa email / xoá tài khoản (xoá kéo theo toàn bộ dữ liệu), mật khẩu tạm buộc đổi ở lần đăng nhập đầu, mọi thao tác ghi nhật ký; thu hồi quyền có hiệu lực ngay. | [security.md](security.md) |
 | 3 | **Ít request, ít truy vấn:** mỗi màn hình dùng 1 RPC gộp (dashboard, trang exam, trạng thái bài làm) thay vì hàng chục truy vấn nhỏ; danh mục exam được cache dùng chung cho mọi người. | [performance.md](performance.md) |
 | 4 | **Trang tải rất nhanh:** khung trang dựng sẵn (Partial Prerendering) trả về sau ~35 ms, phần riêng của người dùng stream vào sau; JWT ký ES256 nên kiểm tra cục bộ, không gọi mạng. | [performance.md](performance.md) |
@@ -27,6 +27,7 @@ diện: dù ai gọi thẳng API Supabase bằng khoá công khai cũng không v
 | 7 | **Import dữ liệu idempotent:** so sánh `content_hash`, chỉ ghi khi đổi, câu bị bỏ khỏi file chỉ bị ẩn chứ không xoá (giữ lịch sử làm bài), câu lỗi tự vào diện `needs_review`. | [data-model.md](data-model.md) |
 | 8 | **Logo exam qua bộ tối ưu ảnh:** tổng ảnh trên Dashboard từ ~1,2 MB xuống ~139 KB (WebP, cache 30 ngày). | [performance.md](performance.md) |
 | 9 | **Trải nghiệm làm bài:** phím tắt, đánh cờ câu, xem lại trước khi nộp, cỡ chữ A−/A+, phóng to ảnh, gạch đáp án, cảnh báo nhịp độ, giao diện Sáng/Tối/Hệ thống không bị nháy. | [architecture.md](architecture.md) |
+| 10 | **Mục tiêu học theo exam và ghi chú gom theo exam.** Mỗi người đặt ngày thi + số câu mỗi ngày cho từng exam (đếm ngược, chuỗi ngày, 7 ngày gần nhất; tính khi đọc, không lưu); `/exams` liệt kê mọi exam, `/notes` gom ghi chú theo exam. | [architecture.md](architecture.md), [data-model.md](data-model.md) |
 
 ## Mục lục
 
@@ -39,7 +40,7 @@ diện: dù ai gọi thẳng API Supabase bằng khoá công khai cũng không v
 ## Số liệu nhanh (thời điểm viết)
 
 - 123 exam, 9 hãng; 29.925 câu hỏi trong DB, trong đó 29.153 câu dùng được (772 câu bị ẩn vì dữ liệu nguồn lỗi, lý do ở [operations.md](operations.md)).
-- 22 migration SQL; 55 unit test (Vitest) + phép thử bảo mật (`check:security`).
+- 24 migration SQL; 86 unit test (Vitest, 2 test chỉ chạy khi có file đề thật trong `data/`) + hơn 200 phép thử bảo mật (`check:security`).
 - Bản chạy thật: https://cloud-cert-prep.vercel.app (Vercel, vùng `hkg1`) + 1 dự án Supabase.
 
 ## Lưu ý cho người (hoặc AI) sửa code
