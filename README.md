@@ -63,8 +63,8 @@ The rule is enforced in the database (RLS on `questions`, checks inside the atte
   The service worker keeps built scripts and styles for faster starts and shows a short "You are offline" page when a page cannot be loaded. It never saves
   pages (they hold one person's answers and notes), so reading offline is not possible; an exam that is already open keeps queueing its answers by itself.
   To redraw the icons: `node scripts/make-pwa-icons.mjs`. To force a refresh of the cached files, change `VERSION` in `public/sw.js`.
-- **Focus mode** (exam screen): the **Focus** button in the session's header row, or **Shift+F** (plain F chooses option F), hides the side rail and the top bar so the
-  question gets the whole window; **Esc** or **Exit focus** brings them back. It is not remembered and always ends when you leave the exam screen.
+- **Focus mode** (exam screen): the **Focus** button (corner-arrows icon) in the session's header row, or **Shift+F** (plain F chooses option F), hides the side rail and the top bar so the
+  question gets the whole window; **Esc** or pressing the button again brings them back. It is not remembered and always ends when you leave the exam screen.
 
 ## Exam logos
 Logos are files in the public Storage bucket `exam-logos`; each exam row keeps its link in `exams.logo_url`.

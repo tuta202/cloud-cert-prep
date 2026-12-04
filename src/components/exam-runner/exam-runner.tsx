@@ -20,7 +20,8 @@ import { Explanation } from "./explanation";
 import { ReportDialog } from "./report-dialog";
 import { reportError, type ReportCategory } from "@/lib/reports";
 import { TextSizeControl } from "./text-size-control";
-import { setFocusMode, toggleFocusMode, useFocusMode } from "@/lib/use-focus-mode";
+import { FocusButton } from "./focus-button";
+import { setFocusMode, toggleFocusMode } from "@/lib/use-focus-mode";
 
 type Result = Reveal & { isCorrect: boolean };
 
@@ -622,7 +623,6 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       setFocusMode(false); // leaving the exam screen always brings the navigation back
     };
   }, []);
-  const focus = useFocusMode();
 
   const actionBar = (
     <div className="flex items-center gap-2">
@@ -711,15 +711,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
               </nav>
             )}
             <span className="flex shrink-0 items-center gap-3">
-              <button
-                type="button"
-                onClick={toggleFocusMode}
-                aria-pressed={focus}
-                title={focus ? "Show the menu again (Esc)" : "Hide the menu and top bar (Shift+F)"}
-                className="flex h-8 items-center rounded-lg border border-border bg-surface px-2.5 text-label font-semibold text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg aria-pressed:border-brand aria-pressed:text-fg"
-              >
-                {focus ? "Exit focus" : "Focus"}
-              </button>
+              <FocusButton />
               <TextSizeControl scale={scale} canSmaller={canSmaller} canLarger={canLarger} onSmaller={smaller} onLarger={larger} />
               <span className="text-fg-muted tabular-nums">
                 {live
