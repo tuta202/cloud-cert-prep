@@ -264,7 +264,7 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
       <div className="min-h-dvh bg-surface">
         <div className="flex min-h-dvh w-full lg:gap-8 lg:p-3">
           {/* Floating, rounded icon rail (desktop) */}
-          <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-[72px] shrink-0 self-start lg:block">
+          <aside data-focus-hide className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-[72px] shrink-0 self-start lg:block">
             <div className="flex h-full flex-col items-center rounded-[22px] bg-sidebar py-5 shadow-xl shadow-slate-900/10">
               <Logo />
               <ScrollRail>
@@ -299,6 +299,7 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
 
           <div className="min-w-0 flex-1 lg:pr-5">
             <header
+              data-focus-hide
               className={cn(
                 "z-20 flex h-16 items-center gap-3 px-4 sm:px-6 lg:static lg:h-14 lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none",
                 // On the exam page the timer bar is the sticky one: a second fixed bar would cover a quarter of a phone screen.

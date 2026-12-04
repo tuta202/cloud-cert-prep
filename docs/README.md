@@ -42,7 +42,7 @@ diện: dù ai gọi thẳng API Supabase bằng khoá công khai cũng không v
 ## Số liệu nhanh (thời điểm viết)
 
 - 123 exam, 9 hãng; 29.925 câu hỏi trong DB, trong đó 29.153 câu dùng được (772 câu bị ẩn vì dữ liệu nguồn lỗi, lý do ở [operations.md](operations.md)).
-- 24 migration SQL; 86 unit test (Vitest, 2 test chỉ chạy khi có file đề thật trong `data/`) + hơn 200 phép thử bảo mật (`check:security`).
+- 24 migration SQL; 93 unit test (Vitest, 2 test chỉ chạy khi có file đề thật trong `data/`) + hơn 200 phép thử bảo mật (`check:security`).
 - Bản chạy thật: https://cloud-cert-prep.vercel.app (Vercel, vùng `hkg1`) + 1 dự án Supabase.
 
 ## Lưu ý cho người (hoặc AI) sửa code

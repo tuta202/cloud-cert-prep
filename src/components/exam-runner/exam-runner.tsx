@@ -20,6 +20,7 @@ import { Explanation } from "./explanation";
 import { ReportDialog } from "./report-dialog";
 import { reportError, type ReportCategory } from "@/lib/reports";
 import { TextSizeControl } from "./text-size-control";
+import { setFocusMode, toggleFocusMode, useFocusMode } from "@/lib/use-focus-mode";
 
 type Result = Reveal & { isCorrect: boolean };
 
@@ -598,7 +599,10 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       const t = e.target;
       if ((t instanceof Element && t.closest("input, textarea, select, [contenteditable]")) || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === "arrowright") go(index + 1);
+      // Shift+F: plain F already chooses option F.
+      if (k === "f" && e.shiftKey) toggleFocusMode();
+      else if (k === "escape") setFocusMode(false);
+      else if (k === "arrowright") go(index + 1);
       else if (k === "arrowleft") go(index - 1);
       else if (k === "enter") {
         e.preventDefault();
@@ -613,8 +617,12 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   useEffect(() => {
     const h = (e: KeyboardEvent) => keyHandler.current(e);
     window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
+    return () => {
+      window.removeEventListener("keydown", h);
+      setFocusMode(false); // leaving the exam screen always brings the navigation back
+    };
   }, []);
+  const focus = useFocusMode();
 
   const actionBar = (
     <div className="flex items-center gap-2">
@@ -703,6 +711,15 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
               </nav>
             )}
             <span className="flex shrink-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={toggleFocusMode}
+                aria-pressed={focus}
+                title={focus ? "Show the menu again (Esc)" : "Hide the menu and top bar (Shift+F)"}
+                className="flex h-8 items-center rounded-lg border border-border bg-surface px-2.5 text-label font-semibold text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg aria-pressed:border-brand aria-pressed:text-fg"
+              >
+                {focus ? "Exit focus" : "Focus"}
+              </button>
               <TextSizeControl scale={scale} canSmaller={canSmaller} canLarger={canLarger} onSmaller={smaller} onLarger={larger} />
               <span className="text-fg-muted tabular-nums">
                 {live
@@ -986,7 +1003,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
           </article>
 
           <NoteEditor key={`${qid}:${noteReady}`} questionId={qid} initial={notes[qid] ?? ""} loaded={noteReady} onSaved={onNoteSaved} persist={persistNote} />
-          <p className="hidden text-label text-fg-muted xl:block">Shortcuts: A–F choose an answer · Enter check / next · ← → navigate</p>
+          <p className="hidden text-label text-fg-muted xl:block">Shortcuts: A–F choose an answer · Enter check / next · ← → navigate · Shift+F focus mode</p>
         </div>
 
         <aside className="hidden xl:sticky xl:top-20 xl:block" aria-label="Question navigator">
@@ -994,7 +1011,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
         </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:left-24 xl:hidden">
+      <div data-focus-bar className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:left-24 xl:hidden">
         {actionBar}
       </div>
 

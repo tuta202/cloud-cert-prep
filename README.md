@@ -57,6 +57,15 @@ insert into public.admins (user_id) select id from auth.users where email = 'you
 ```
 The rule is enforced in the database (RLS on `questions`, checks inside the attempt/answer functions), not just hidden in the UI.
 
+## Install as an app and focus mode
+- **Install**: the site has a web app manifest (`src/app/manifest.ts`), icons in `public/` and a service worker (`public/sw.js`, registered in production only).
+  Browsers offer "Install app" (Chrome, Edge) or "Add to Home Screen" (Safari, Android) and it then opens in its own window, on the dashboard.
+  The service worker keeps built scripts and styles for faster starts and shows a short "You are offline" page when a page cannot be loaded. It never saves
+  pages (they hold one person's answers and notes), so reading offline is not possible; an exam that is already open keeps queueing its answers by itself.
+  To redraw the icons: `node scripts/make-pwa-icons.mjs`. To force a refresh of the cached files, change `VERSION` in `public/sw.js`.
+- **Focus mode** (exam screen): the **Focus** button in the session's header row, or **Shift+F** (plain F chooses option F), hides the side rail and the top bar so the
+  question gets the whole window; **Esc** or **Exit focus** brings them back. It is not remembered and always ends when you leave the exam screen.
+
 ## Exam logos
 Logos are files in the public Storage bucket `exam-logos`; each exam row keeps its link in `exams.logo_url`.
 `scripts/lib/logos.ts` says which file belongs to which exam (AWS: one badge per certification, Microsoft: one badge

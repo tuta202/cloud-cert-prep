@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import { ServiceWorker } from "@/components/service-worker";
 import { themeInitScript } from "@/lib/theme-init";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -19,6 +20,16 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "CloudCert Prep",
   description: "Practice certification exam questions: cloud, security, project management and more",
+  icons: { apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "CloudCert", statusBarStyle: "default" },
+};
+
+// Colour of the browser / phone status bar when installed (the manifest holds the one for the splash screen).
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f1420" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -28,7 +39,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <ServiceWorker />
+      </body>
     </html>
   );
 }

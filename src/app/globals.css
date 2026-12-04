@@ -292,3 +292,8 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Focus mode (exam screen, lib/use-focus-mode): the side rail and the top bar go, the question keeps the whole window. Not remembered. */
+html[data-focus] [data-focus-hide] { display: none !important; }
+/* The bottom action bar leaves room for the rail: without the rail it spans the window. */
+html[data-focus] [data-focus-bar] { left: 0; }
