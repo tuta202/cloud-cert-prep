@@ -37,3 +37,11 @@ xoá bằng `delete from auth.users where email like '%@example.test'` ở DB lo
 - Bảng mới bật RLS. Hàm mới: `revoke execute … from public, anon`, tự kiểm tra quyền, đặt `search_path`.
 - Sau khi áp migration đụng RLS, quyền hay hàm: chạy `npm run check:security` ở local và thêm phép thử cho thứ mới vào `scripts/security-check.mjs` ([security.md](security.md) mục 4).
 - Đặt tên tệp `YYYYMMDDHHMMSS_mo_ta.sql`, ghi vào bảng lịch sử ở [data-model.md](data-model.md) và `CHANGELOG.md`.
+
+## 4. Tích hợp liên tục (CI)
+
+`.github/workflows/ci.yml` chạy trên mọi push vào `main` và mọi pull request, một job duy nhất, ba bước sau `npm ci`: `npm run lint`, `npx next typegen && npx tsc --noEmit`, `npm test`. Không cần khoá hay database: unit test không nói chuyện với Supabase.
+
+- **Vì sao có `next typegen`:** kiểu `PageProps` và `LayoutProps` do Next.js sinh ra (chỉ có sau khi chạy `next dev`, `next build` hoặc `next typegen`). Trên máy sạch không có thư mục `.next`, nên thiếu bước này `tsc` báo "Cannot find name 'PageProps'".
+- **Chạy lại đúng như CI ở máy bạn:** clone sạch rồi `npm ci && npm run lint && npx next typegen && npx tsc --noEmit && npm test`.
+- **CI không chạy:** `npm run build`, `npm run check:security` (cần Supabase local đã áp mọi migration) và `npm run check:ui-sync` (cần repo kia nằm cạnh). Chạy tay khi đổi migration, RLS, hàm hoặc bộ UI dùng chung. Hai test cần file đề thật trong `data/` được bỏ qua khi chạy trên CI.

@@ -1,5 +1,6 @@
 # CloudCert Prep
 
+[![CI](https://github.com/tuta202/cloud-cert-prep/actions/workflows/ci.yml/badge.svg)](https://github.com/tuta202/cloud-cert-prep/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A website for preparing for cloud and IT certifications (AWS, Google Cloud, Microsoft, CompTIA, PMI, Scrum.org, ISTQB, NVIDIA, Claude).
