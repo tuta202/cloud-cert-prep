@@ -1,52 +1,94 @@
 # CloudCert Prep — tài liệu hệ thống
 
-> Cập nhật lần cuối: 2026-12-03 (sau đợt mục tiêu học, trang All exams, ghi chú theo exam và chỉnh vỏ giao diện). Đây là điểm bắt đầu: đọc trang này trước, rồi vào từng tài liệu chi tiết.
+> Cập nhật lần cuối: 2026-12-05 (viết lại trang này cho dễ đọc, thêm [business-flows.md](business-flows.md)). Đây là điểm bắt đầu: đọc trang này trước.
 
-CloudCert Prep là website luyện thi chứng chỉ (AWS, Google Cloud, Microsoft, CompTIA, PMI, Scrum.org, ISTQB, NVIDIA, Claude).
-Người học làm đề **luyện tập** (không giới hạn thời gian, xem đáp án và giải thích ngay) hoặc **thi thử có bấm giờ**, ghi chú riêng cho từng
-câu và theo dõi tiến độ. Tài khoản do **admin tạo**, và admin quyết định mỗi người được dùng những đề nào.
+## Hệ thống này là gì
 
-Giao diện bằng tiếng Anh; tài liệu này bằng tiếng Việt, giữ nguyên thuật ngữ kỹ thuật.
+CloudCert Prep là website **luyện thi chứng chỉ** (AWS, Google Cloud, Microsoft, CompTIA, PMI, Scrum.org, ISTQB, NVIDIA, Claude).
 
-## Bản chất của hệ thống (một đoạn)
+- Người học làm đề theo hai kiểu: **luyện tập** (không giới hạn thời gian, kiểm tra là thấy đáp án và giải thích ngay) hoặc **thi thử có bấm giờ** (chỉ thấy đáp án sau khi nộp bài).
+- Người học còn ghi chú riêng cho từng câu, đánh dấu câu, theo dõi tiến độ và đặt **mục tiêu học** (ngày thi, số câu mỗi ngày).
+- **Không có đăng ký công khai.** Admin tạo tài khoản và quyết định mỗi người được dùng những exam nào.
 
-Next.js 16 (App Router) chạy trên Vercel, nói chuyện trực tiếp với Supabase (Postgres + Auth + Storage). **Mọi quy tắc quan trọng nằm trong
-database**: ai được xem đề nào (RLS), đáp án chỉ lộ qua hàm RPC có kiểm tra, chấm điểm và hạn giờ do server quyết định. Tầng web chỉ là giao
-diện: dù ai gọi thẳng API Supabase bằng khoá công khai cũng không vượt được các quy tắc này (đã có bộ test tấn công tự động để chứng minh).
+Giao diện bằng tiếng Anh; tài liệu bằng tiếng Việt, giữ nguyên thuật ngữ kỹ thuật.
 
-## Những điểm hay đáng nhớ
+## Bức tranh trong một phút
 
-| # | Điểm hay | Ở đâu |
+```mermaid
+flowchart LR
+  U[Người học / Admin<br/>trình duyệt] -->|mở trang| V[Vercel<br/>Next.js: vẽ giao diện]
+  V -->|đọc / ghi dữ liệu| S[(Supabase<br/>database + đăng nhập)]
+  U -->|màn làm bài gọi thẳng| S
+```
+
+Có hai phần:
+
+1. **Website** (Next.js, chạy trên Vercel): chỉ lo giao diện, không có "backend riêng".
+2. **Database** (Supabase: Postgres + đăng nhập): giữ dữ liệu **và giữ luôn các quy tắc quan trọng**.
+
+Ý tưởng cốt lõi, đáng nhớ nhất: **quy tắc nằm trong database, không nằm trong giao diện.** Ai được xem đề nào, khi nào lộ đáp án, ai
+chấm điểm, hạn giờ bao lâu: tất cả do database quyết định. Nhờ vậy, dù ai gọi thẳng API bằng khoá công khai (bỏ qua hẳn giao diện) cũng
+không xem được đáp án hay đề của exam không được cấp. Bộ test tấn công tự động (`npm run check:security`) chứng minh điều đó.
+
+## Bạn muốn làm gì, nên đọc gì
+
+| Bạn là / bạn muốn | Đọc |
+|---|---|
+| **Mới vào dự án**, muốn hiểu hệ thống làm gì và người dùng đi qua những bước nào | [business-flows.md](business-flows.md): luồng nghiệp vụ kèm ví dụ |
+| Muốn biết các thành phần ghép với nhau thế nào, cấu trúc thư mục, màn làm bài | [architecture.md](architecture.md) |
+| Cần biết bảng nào, hàm nào, cách chấm điểm, cách tính mục tiêu, cách nạp đề | [data-model.md](data-model.md) |
+| Quan tâm bảo mật: vì sao đáp án không lộ, mô hình tấn công, rủi ro còn lại | [security.md](security.md) |
+| Quan tâm tốc độ: số đo, cache, ảnh, việc còn mở | [performance.md](performance.md) |
+| Cài đặt, deploy, nạp đề, tạo tài khoản, xử lý câu bị báo lỗi, sao lưu, bẫy khi sửa code | [operations.md](operations.md) |
+
+Nếu chỉ có 15 phút: đọc [business-flows.md](business-flows.md) mục 1 đến 5, rồi mục "Ý tưởng thiết kế" bên dưới.
+
+## Ý tưởng thiết kế đáng nhớ
+
+Mỗi ý có một câu giải thích và nơi đọc chi tiết.
+
+**Bảo mật và quyền**
+
+| Ý tưởng | Nghĩa là gì | Chi tiết |
 |---|---|---|
-| 1 | **Bảo mật dồn vào DB, không dựa vào UI.** RLS theo từng exam; cột `correct_answers` và `explanation` không ai đọc trực tiếp được, chỉ qua RPC; bộ test `npm run check:security` đóng vai kẻ tấn công thật (hơn 200 phép thử). | [security.md](security.md) |
-| 2 | **Cấp quyền theo từng exam, admin quản lý tài khoản.** Không có đăng ký công khai; admin tạo / đặt lại mật khẩu / sửa email / xoá tài khoản (xoá kéo theo toàn bộ dữ liệu), mật khẩu tạm buộc đổi ở lần đăng nhập đầu, mọi thao tác ghi nhật ký; thu hồi quyền có hiệu lực ngay. | [security.md](security.md) |
-| 3 | **Ít request, ít truy vấn:** mỗi màn hình dùng 1 RPC gộp (dashboard, trang exam, trạng thái bài làm) thay vì hàng chục truy vấn nhỏ; danh mục exam được cache dùng chung cho mọi người. | [performance.md](performance.md) |
-| 4 | **Trang tải rất nhanh:** khung trang dựng sẵn (Partial Prerendering) trả về sau ~35 ms, phần riêng của người dùng stream vào sau; JWT ký ES256 nên kiểm tra cục bộ, không gọi mạng. | [performance.md](performance.md) |
-| 5 | **Màn làm bài bền vững:** tải trước cửa sổ câu hỏi quanh câu hiện tại, hàng đợi lưu đáp án có thử lại (retry, backoff), cảnh báo khi rời trang chưa lưu, ghi vị trí có throttle. | [architecture.md](architecture.md) |
-| 6 | **Hỗ trợ câu hỏi dạng nhóm** (HOTSPOT / DRAG DROP): mỗi hàng Yes/No hoặc chọn một giá trị, chấm bằng cùng cơ chế so sánh mảng như câu thường. | [data-model.md](data-model.md) |
-| 7 | **Import dữ liệu idempotent:** so sánh `content_hash`, chỉ ghi khi đổi, câu bị bỏ khỏi file chỉ bị ẩn chứ không xoá (giữ lịch sử làm bài), câu lỗi tự vào diện `needs_review`. | [data-model.md](data-model.md) |
-| 8 | **Logo exam qua bộ tối ưu ảnh:** tổng ảnh trên Dashboard từ ~1,2 MB xuống ~139 KB (WebP, cache 30 ngày). | [performance.md](performance.md) |
-| 9 | **Trải nghiệm làm bài:** phím tắt, đánh cờ câu, xem lại trước khi nộp, cỡ chữ A−/A+, phóng to ảnh, gạch đáp án, cảnh báo nhịp độ, giao diện Sáng/Tối/Hệ thống không bị nháy. | [architecture.md](architecture.md) |
-| 10 | **Mục tiêu học theo exam và ghi chú gom theo exam.** Mỗi người đặt ngày thi + số câu mỗi ngày cho từng exam (đếm ngược, chuỗi ngày, 7 ngày gần nhất; tính khi đọc, không lưu); `/exams` liệt kê mọi exam, `/notes` gom ghi chú theo exam. | [architecture.md](architecture.md), [data-model.md](data-model.md) |
-| 11 | **Vỏ giao diện gọn, tận dụng chiều cao:** breadcrumb nằm trong thanh trên (màn rộng), thanh bên cuộn được khi có nhiều hãng và luôn giữ mục đang xem trong tầm nhìn, dashboard dùng thanh trên làm tiêu đề. | [architecture.md](architecture.md) mục 7b |
-| 12 | **Dùng chung bộ UI với dự án devnotes** (cùng token, cùng component) và có script `check:ui-sync` để hai bản không lệch nhau; có `npm run backup` cho dữ liệu. | [operations.md](operations.md), [../../devnotes/docs/](../../devnotes/docs/README.md) |
+| Quy tắc ở database | Quyền xem đề (RLS) theo từng exam; cột đáp án đúng và giải thích **không ai đọc trực tiếp được**, chỉ lấy qua hàm có kiểm tra. Hơn 200 phép thử tấn công tự động | [security.md](security.md) |
+| Cấp quyền theo từng exam | Admin tạo, đặt lại mật khẩu, sửa email, xoá tài khoản (xoá kéo theo mọi dữ liệu của người đó). Mật khẩu tạm buộc đổi ở lần đăng nhập đầu. Thu hồi quyền có hiệu lực ngay. Mọi thao tác được ghi nhật ký | [security.md](security.md), [business-flows.md](business-flows.md) mục 3 |
 
-## Mục lục
+**Tốc độ**
 
-- [architecture.md](architecture.md) — kiến trúc, luồng request, chiến lược render, cấu trúc thư mục, thiết kế màn làm bài.
-- [data-model.md](data-model.md) — bảng, hàm RPC, mô hình câu hỏi (thường / nhóm), quy trình import.
-- [security.md](security.md) — mô hình mối đe doạ, các lớp bảo vệ, cách kiểm chứng, rủi ro còn lại.
-- [performance.md](performance.md) — số đo thực tế, các kỹ thuật tối ưu (truy vấn, số request, cache, ảnh), việc còn mở.
-- [operations.md](operations.md) — cài đặt, biến môi trường, deploy đúng thứ tự, tạo tài khoản, import, kiểm thử, vấn đề đã biết.
+| Ý tưởng | Nghĩa là gì | Chi tiết |
+|---|---|---|
+| Ít request | Mỗi màn hình gọi **một** hàm gộp (dashboard, trang exam, trạng thái bài làm) thay vì hàng chục truy vấn nhỏ; danh mục exam dùng chung một bản cache | [performance.md](performance.md) |
+| Khung trang trả về ngay | Khung trang dựng sẵn (Partial Prerendering) gửi về sau khoảng 35 ms, phần riêng của người dùng đến sau; token đăng nhập kiểm tra tại chỗ, không gọi mạng | [performance.md](performance.md) |
+| Ảnh logo gọn | Logo qua bộ tối ưu ảnh: tổng ảnh trên Dashboard từ khoảng 1,2 MB xuống khoảng 139 KB | [performance.md](performance.md) |
+
+**Trải nghiệm học**
+
+| Ý tưởng | Nghĩa là gì | Chi tiết |
+|---|---|---|
+| Màn làm bài không mất đáp án | Tải trước vài câu quanh câu hiện tại; đáp án xếp hàng chờ gửi và tự thử lại khi mất mạng; cảnh báo khi rời trang chưa lưu | [architecture.md](architecture.md) mục 6 |
+| Câu hỏi nhóm | HOTSPOT / DRAG DROP: mỗi hàng chọn Yes/No hoặc một giá trị; vẫn chấm bằng cùng quy tắc "đúng cả tập đáp án" | [business-flows.md](business-flows.md) mục 4.3, [data-model.md](data-model.md) |
+| Mục tiêu học | Mỗi người đặt ngày thi và số câu mỗi ngày cho từng exam; đếm ngược, chuỗi ngày, 7 ngày gần nhất. **Tính khi đọc, không lưu** | [business-flows.md](business-flows.md) mục 5, [data-model.md](data-model.md) mục 7 |
+| Ghi chú theo exam | Trang `/notes` gom ghi chú theo từng exam; `/exams` liệt kê mọi exam được cấp | [architecture.md](architecture.md) |
+| Tiện ích khi làm bài | Phím tắt, đánh cờ câu, xem lại trước khi nộp, đổi cỡ chữ, phóng to ảnh, gạch đáp án, giao diện Sáng/Tối/Hệ thống không bị nháy, cài như một app, chế độ tập trung | [architecture.md](architecture.md), [operations.md](operations.md) |
+
+**Dữ liệu và vận hành**
+
+| Ý tưởng | Nghĩa là gì | Chi tiết |
+|---|---|---|
+| Nạp đề không sợ nạp lại | So băm nội dung, chỉ ghi khi đổi; câu bị bỏ khỏi file chỉ bị **ẩn** chứ không xoá (giữ lịch sử làm bài); câu lỗi tự vào hàng đợi chờ admin sửa | [business-flows.md](business-flows.md) mục 8, [data-model.md](data-model.md) mục 5 |
+| Admin sửa câu hỏi ngay trong app | Có lịch sử trước/sau và khôi phục; câu đã sửa tay không bị lần nạp đề sau ghi đè | [business-flows.md](business-flows.md) mục 7, [operations.md](operations.md) |
+| Dùng chung bộ giao diện với `devnotes` | Dự án anh em (blog và sổ ghi chú) dùng cùng token và component; `npm run check:ui-sync` để hai bản không lệch nhau. Có `npm run backup` cho dữ liệu | [operations.md](operations.md), [../../devnotes/docs/](../../devnotes/docs/README.md) |
 
 ## Số liệu nhanh (thời điểm viết)
 
-- 123 exam, 9 hãng; 29.925 câu hỏi trong DB, trong đó 29.153 câu dùng được (772 câu bị ẩn vì dữ liệu nguồn lỗi, lý do ở [operations.md](operations.md)).
-- 24 migration SQL; 93 unit test (Vitest, 2 test chỉ chạy khi có file đề thật trong `data/`) + hơn 200 phép thử bảo mật (`check:security`).
-- Bản chạy thật: https://cloud-cert-prep.vercel.app (Vercel, vùng `hkg1`) + 1 dự án Supabase.
+- 123 exam, 9 hãng. 29.925 câu hỏi trong database, trong đó 29.153 câu **dùng được**; 772 câu bị ẩn vì dữ liệu nguồn lỗi (lý do ở [operations.md](operations.md) mục 7).
+- 24 migration SQL; 95 unit test (Vitest) và hơn 200 phép thử bảo mật (`check:security`).
+- Bản chạy thật: https://cloud-cert-prep.vercel.app (Vercel, vùng `hkg1`) + một dự án Supabase.
 
 ## Lưu ý cho người (hoặc AI) sửa code
 
-`AGENTS.md` ở gốc repo nhắc: phiên bản Next.js này có thay đổi lớn so với kiến thức cũ, hãy đọc `node_modules/next/dist/docs/` trước khi viết code
-mới. Những bẫy riêng của dự án (cache component, token CSS dark mode, `cn()` không gộp class xung đột…) nằm ở mục "Bẫy khi sửa code" trong
-[operations.md](operations.md).
+- `AGENTS.md` ở gốc repo nhắc: phiên bản Next.js này có thay đổi lớn so với kiến thức cũ, hãy đọc `node_modules/next/dist/docs/` trước khi viết code mới.
+- Những bẫy riêng của dự án (cache component, token màu cho giao diện tối, `cn()` không gộp class xung đột, bộ giao diện dùng chung với devnotes…) nằm ở mục "Bẫy khi sửa code" trong [operations.md](operations.md).
+- Thêm hàm RPC hay bảng mới: bật RLS, tự kiểm tra quyền, rồi thêm phép thử vào `scripts/security-check.mjs` (xem [operations.md](operations.md)).
+- Có thay đổi database kèm code? Đọc "Thứ tự an toàn khi có thay đổi DB" trong [operations.md](operations.md) mục 3 trước khi push.

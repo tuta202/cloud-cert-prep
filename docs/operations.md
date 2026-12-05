@@ -95,7 +95,7 @@ npm run import:questions -- ../data             # ghi thật (cần SUPABASE_SER
 ## 6. Kiểm thử
 
 ```bash
-npm test                # Vitest: validate import, câu hỏi nhóm, validate form đăng nhập, danh mục báo lỗi, mục tiêu học, ghi chú theo exam (86 test)
+npm test                # Vitest: validate import, câu hỏi nhóm, validate form đăng nhập, danh mục báo lỗi, mục tiêu học, ghi chú theo exam (95 test)
 npm run lint && npx tsc --noEmit
 npm run build           # bắt lỗi server-only, cache component…
 npm run check:ui-sync   # so bộ UI dùng chung với repo devnotes (../devnotes); bỏ qua nếu không có thư mục đó
