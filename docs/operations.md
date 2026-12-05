@@ -36,37 +36,28 @@ npm run import:questions -- ../data             # ghi thật (cần SUPABASE_SER
 - Thêm exam mới: khai báo tên file → mã/tiêu đề/hãng trong `scripts/lib/catalog.ts`, logo trong `scripts/lib/logos.ts`, thêm hãng mới vào `src/lib/providers.ts`.
 - Cập nhật logo trong DB: `npx tsx scripts/logo-sql.ts <url-dự-án>` in `UPDATE` để dán vào SQL editor; tải ảnh lên bucket `exam-logos` (tên tệp mới nếu thay ảnh).
 
-**Xử lý câu hỏi bị báo lỗi:** người học bấm **Report** trên câu hỏi; admin thấy badge ở mục **Reports** trong menu.
-1. `/admin/reports` → mở một câu: xem câu hỏi, đáp án đúng, giải thích, các report (loại lỗi, ghi chú, đáp án người đó đã chọn).
-2. Bấm **Edit question**: sửa đề, lựa chọn (thêm / xoá / đổi thứ tự, đáp án đúng đi theo lựa chọn), đáp án đúng, giải thích; có xem trước Markdown. Câu nhóm (HOTSPOT / DRAG DROP) sửa ở dạng dòng chữ `group1:Câu | Yes, No` và `group1:No`. Luật kiểm tra giống hệt import (`src/lib/question-validation.ts`), nên câu lưu xong luôn hiển thị được cho người học.
-3. Quay lại trang report → **Mark as resolved** (hoặc **Dismiss** nếu báo sai). Report cũ của câu đã sửa hiện nhãn "Question edited since". Admin cũng thấy link "Edit this question" ngay trong màn làm bài.
-4. **Báo kết quả cho người báo:** ô **Note to the reporters** (tuỳ chọn) khi đóng report. Người báo thấy trạng thái và ghi chú ở mục **My reports** trong menu (có badge số phản hồi chưa đọc, và nhãn "New" lúc mở trang); không gửi email. Ghi chú hiện cho mọi người đang có report mở trên câu đó, **đừng ghi đáp án vào ghi chú** vì họ có thể gặp lại câu này trong bài thi bấm giờ.
-- **Hàng đợi câu bị ẩn (`needs_review`):** tab **Needs review (n)** trong `/admin/reports` (`/admin/review`): mỗi trang 25 câu, lọc theo exam, mỗi dòng nêu lý do bằng đúng chữ của import ("only 1 option(s)", "no correct answer", ...). **Edit question** mở form sửa; lưu hợp lệ thì quay lại hàng đợi (đúng trang và bộ lọc cũ) và câu hiện lại cho người học. Chỉ liệt kê câu còn nằm trong file (`is_active`): câu đã bị bỏ khỏi file luôn ẩn nên không phải việc cần làm.
-- **Câu đã sửa trong app thuộc về DB:** `npm run import:questions` bỏ qua nó (không ghi, không ẩn) và in "kept N edited in the app"; `exams.question_count` được tính lại từ DB. File JSON gốc **không** tự cập nhật. Muốn cho file ghi đè lại một câu: `update public.questions set edited_at = null where id = '…'` rồi import.
-- **Hoàn tác:** `/admin/questions/[id]` → **History (n)**: mỗi lần sửa hiện trước / sau; **Restore the version before this edit** đưa câu về như trước lần sửa đó (và bỏ các lần sửa sau nó). Khôi phục cũng là một lần sửa mới nên có thể hoàn tác tiếp; lịch sử chia trang (20 lần mỗi trang) nên xem và khôi phục được cả các lần sửa cũ. Bản cũ không hợp lệ thì không khôi phục được, dùng Edit question.
-- Câu đang bị ẩn vì lỗi nguồn (`needs_review`, xem mục 5) sửa được bằng chính form này: lưu hợp lệ thì hiện lại và số câu của exam tăng theo.
-- Migration `20261203000100_question_reports.sql`, `20261203000200_question_editing.sql`, `20261203000300_question_revision_history.sql` và `20261204000100_report_followup.sql`, `20261204000200_shell_state.sql` `20261205000100_study_goals.sql` và `20261206000100_notes_by_exam.sql` chỉ **thêm** bảng/cột/hàm nên áp lên cloud **trước** khi push code. Sau khi code mới chạy, `scripts/import-questions.ts` mới (bỏ qua câu đã sửa) phải là bản dùng để import, vì bản cũ sẽ ghi đè câu đã sửa.
+### Câu hỏi bị báo lỗi và câu bị ẩn
+
+Luồng từng bước (người học báo, admin sửa, đóng report, người học nhận phản hồi) kèm ví dụ ở [business-flows.md](business-flows.md) mục 7 và 8. Ở đây chỉ ghi những điều cần cho người vận hành:
+
+- **Chỗ làm việc:** `/admin/reports` (hàng đợi câu bị báo, badge ở menu), tab **Needs review (n)** (`/admin/review`: câu bị ẩn vì lỗi nguồn, 25 câu mỗi trang, lọc theo exam, mỗi dòng nêu lý do bằng đúng chữ của import như "only 1 option(s)", "no correct answer"), `/admin/questions/[id]` (sửa) và `/admin/questions/[id]/history` (lịch sử). Hàng đợi chỉ liệt kê câu còn nằm trong file (`is_active`): câu đã bị bỏ khỏi file luôn ẩn nên không phải việc cần làm.
+- **Luật khi sửa:** giống hệt import (`src/lib/question-validation.ts`), nên câu lưu xong luôn hiển thị được. Câu nhóm (HOTSPOT / DRAG DROP) sửa ở dạng dòng chữ `group1:Câu | Yes, No` và `group1:No`. Lưu một câu đang bị ẩn (`needs_review`) hợp lệ thì nó hiện lại và số câu của exam tăng theo.
+- **Ghi chú cho người báo (Note to the reporters):** hiện cho mọi người đang có report mở trên câu đó, nên **đừng ghi đáp án vào ghi chú**: họ có thể gặp lại câu này trong bài thi bấm giờ. Không gửi email; người báo thấy ở **My reports**.
+- **Câu đã sửa trong app thuộc về DB:** `npm run import:questions` bỏ qua nó (không ghi, không ẩn) và in "kept N edited in the app"; `exams.question_count` được tính lại từ DB; file JSON gốc **không** tự cập nhật. Muốn cho file ghi đè lại một câu: `update public.questions set edited_at = null where id = '…'` rồi import.
+- **Hoàn tác:** **Restore the version before this edit** đưa câu về như trước lần sửa đó (và bỏ các lần sửa sau nó). Khôi phục cũng là một lần sửa mới nên hoàn tác tiếp được. Bản cũ không còn hợp lệ thì không khôi phục được: dùng Edit question.
+- **Migration của tính năng này** (`20261203000100_question_reports`, `20261203000200_question_editing`, `20261203000300_question_revision_history`, `20261204000100_report_followup`, `20261204000200_shell_state`, `20261205000100_study_goals`, `20261206000100_notes_by_exam`) chỉ **thêm** bảng/cột/hàm nên áp lên cloud **trước** khi push code. Sau khi code mới chạy, phải dùng bản mới của `scripts/import-questions.ts` (bỏ qua câu đã sửa) để import, vì bản cũ sẽ ghi đè câu đã sửa.
 
 ## 3. Tài khoản và quyền
 
-- **Tạo tài khoản:** đăng nhập admin → Users → **Add user**: nhập email, nhập hoặc bấm **Generate** để sinh mật khẩu tạm (14 ký tự, bỏ ký tự dễ nhầm), **Copy** rồi gửi cho người dùng. Người đó **phải tự đổi mật khẩu** ở lần đăng nhập đầu (trang Account). Sau khi tạo, trang chuyển sang bước tick exam.
-  Nếu chưa cấu hình `SUPABASE_SERVICE_ROLE_KEY` ở Vercel thì form báo thiếu khoá. Cách thay thế: Supabase → Authentication → Users → Add user (tick Auto Confirm).
-- **Cấp quyền:** `/admin/users/[id]` → tick exam (có nút chọn cả hãng) → Save access; có hiệu lực ngay.
-- **Gõ nhầm email:** `/admin/users/[id]` → mục Email → Change email (giữ nguyên dữ liệu; người đó bị đăng xuất).
-- **Quên mật khẩu:** `/admin/users/[id]` → mục Password → Set new password (người đó bị đăng xuất mọi nơi và phải đổi lại khi đăng nhập). Người dùng tự đổi mật khẩu ở `/account` (bấm vào chữ cái đầu ở góc phải).
-- **Xoá tài khoản:** `/admin/users/[id]` → Delete account → gõ lại email → xác nhận. **Không hoàn tác được**; xoá luôn bài làm, ghi chú, đánh dấu, tiến độ, quyền exam của người đó.
-- **Nhật ký:** `/admin/users` → "Recent admin activity" (15 thao tác gần nhất).
-- **Admin không bị sửa/xoá từ giao diện.** Tạo admin đầu tiên / thêm admin: tạo tài khoản rồi chạy trong SQL editor (local: `docker exec -i supabase_db_cloud-cert-prep psql -U postgres`):
-  ```sql
-  insert into public.admins (user_id) select id from auth.users where email = 'admin@example.com';
-  ```
-- **Tạo tài khoản đầu tiên ở local (không có đăng ký):**
-  ```bash
-  node --env-file=.env.local -e 'require("@supabase/supabase-js").createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY).auth.admin.createUser({email:"you@example.com",password:"mat-khau-dai",email_confirm:true}).then(r=>console.log(r.error??"ok"))'
-  ```
-- **Admin quên mật khẩu:** không có đường qua giao diện (cố ý). Đặt lại trong Supabase → Authentication → Users → chọn người dùng → Send password recovery / đổi mật khẩu.
+Từng bước kèm hệ quả của mỗi thao tác: [business-flows.md](business-flows.md) mục 3. Ở đây là nơi bấm và những điều cần cho người vận hành.
 
-- **Mục tiêu học:** mỗi người tự đặt trên `/dashboard` → **Study goals** (exam, ngày thi tuỳ chọn, số câu mỗi ngày; tối đa 5 mục tiêu), admin không phải làm gì. Một người chưa được cấp exam nào thì không thấy khối này. Xoá một mục tiêu không xoá câu trả lời nên đặt lại là chuỗi trở lại. Nếu số "hôm nay" lệch so với ngày của người dùng: mục tiêu giữ múi giờ trình duyệt lúc lưu, hãy mở **Edit** → **Save goal** để cập nhật. Chi tiết cách tính: [data-model.md](data-model.md) mục 7.
+- **Tạo tài khoản:** admin → Users → **Add user**: nhập email, nhập hoặc bấm **Generate** để sinh mật khẩu tạm (14 ký tự, bỏ ký tự dễ nhầm), **Copy** rồi gửi cho người dùng; trang chuyển sang bước tick exam. Cần `SUPABASE_SERVICE_ROLE_KEY` ở Vercel: thiếu thì form báo thiếu khoá. Cách thay thế: Supabase → Authentication → Users → Add user (tick Auto Confirm).
+- **Cấp quyền:** `/admin/users/[id]` → tick exam (có nút chọn cả hãng) → Save access; có hiệu lực ngay.
+- **Gõ nhầm email / quên mật khẩu / xoá tài khoản:** cũng ở `/admin/users/[id]`, các mục Email (Change email), Password (Set new password) và Delete account (gõ lại email để xác nhận). Xoá **không hoàn tác được**. Người dùng tự đổi mật khẩu ở `/account` (bấm vào chữ cái đầu ở góc phải).
+- **Nhật ký:** `/admin/users` → "Recent admin activity" (15 thao tác gần nhất).
+- **Admin không bị sửa hay xoá từ giao diện.** Tạo admin đầu tiên, hoặc thêm admin, là một dòng SQL chạy tay: [getting-started.md](getting-started.md) mục 3.
+- **Admin quên mật khẩu:** không có đường qua giao diện (cố ý). Đặt lại trong Supabase → Authentication → Users → chọn người dùng → Send password recovery hoặc đổi mật khẩu.
+- **Mục tiêu học:** mỗi người tự đặt ở `/dashboard` → **Study goals**, admin không phải làm gì. Nếu số "hôm nay" lệch so với ngày của người dùng: mục tiêu giữ múi giờ trình duyệt lúc lưu, hãy mở **Edit** → **Save goal** để cập nhật. Cách tính: [data-model.md](data-model.md) mục 7.
 
 ## 4. Sao lưu dữ liệu
 

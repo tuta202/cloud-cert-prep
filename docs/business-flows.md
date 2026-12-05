@@ -159,7 +159,7 @@ Dữ liệu đề đến từ nguồn bên ngoài nên có câu sai. Luồng s�
 
 1. **Linh báo lỗi.** Làm câu 17, thấy đáp án "đúng" lạ, bấm **Report** và chọn loại lỗi, ví dụ *The correct answer is wrong* (ghi chú ≤ 1.000 ký tự). Hệ thống tự ghi kèm đáp án Linh đã chọn và phiên bản của câu lúc báo; Linh không thể giả mạo hai thứ này.
 2. **Admin thấy badge** ở mục **Reports** trong menu. Minh mở `/admin/reports`, chọn câu: thấy câu hỏi, **đáp án đúng**, giải thích, và từng report (loại lỗi, ghi chú, người báo, đáp án họ chọn).
-3. **Sửa:** Minh bấm **Edit question**, sửa đề, lựa chọn, đáp án đúng hoặc giải thích (có xem trước Markdown), rồi lưu. Luật kiểm tra giống hệt lúc import nên câu lưu xong luôn hiển thị được.
+3. **Sửa:** Minh bấm **Edit question**, sửa đề, lựa chọn, đáp án đúng hoặc giải thích (có xem trước Markdown), rồi lưu. Admin cũng thấy liên kết "Edit this question" ngay trong màn làm bài. Luật kiểm tra giống hệt lúc import nên câu lưu xong luôn hiển thị được.
 4. **Đóng report:** **Mark as resolved** (hoặc **Dismiss** nếu báo sai), kèm ô **Note to the reporters** (tuỳ chọn). *Đừng ghi đáp án vào ghi chú*: người khác có thể gặp lại câu này trong bài thi.
 5. **Linh nhận phản hồi** ở mục **My reports** (badge số phản hồi chưa đọc, nhãn "New"). Hệ thống không gửi email.
 
