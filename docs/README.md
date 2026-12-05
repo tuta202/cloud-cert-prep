@@ -35,11 +35,14 @@ không xem được đáp án hay đề của exam không được cấp. Bộ t
 | Bạn là / bạn muốn | Đọc |
 |---|---|
 | **Mới vào dự án**, muốn hiểu hệ thống làm gì và người dùng đi qua những bước nào | [business-flows.md](business-flows.md): luồng nghiệp vụ kèm ví dụ |
-| Muốn biết các thành phần ghép với nhau thế nào, cấu trúc thư mục, màn làm bài | [architecture.md](architecture.md) |
+| Muốn chạy thử ở máy, biết các biến môi trường, tạo admin đầu tiên | [getting-started.md](getting-started.md) |
+| Muốn biết các thành phần ghép với nhau thế nào, cấu trúc thư mục, màn làm bài, cài như app | [architecture.md](architecture.md) |
 | Cần biết bảng nào, hàm nào, cách chấm điểm, cách tính mục tiêu, cách nạp đề | [data-model.md](data-model.md) |
 | Quan tâm bảo mật: vì sao đáp án không lộ, mô hình tấn công, rủi ro còn lại | [security.md](security.md) |
 | Quan tâm tốc độ: số đo, cache, ảnh, việc còn mở | [performance.md](performance.md) |
-| Cài đặt, deploy, nạp đề, tạo tài khoản, xử lý câu bị báo lỗi, sao lưu, bẫy khi sửa code | [operations.md](operations.md) |
+| Deploy, nạp đề, tạo tài khoản, xử lý câu bị báo lỗi, sao lưu, các vấn đề đã biết | [operations.md](operations.md) |
+| Sửa code: kiểm thử, các bẫy đã gặp, quy ước khi thêm migration; cách đóng góp | [development.md](development.md), [../CONTRIBUTING.md](../CONTRIBUTING.md) |
+| Báo một lỗ hổng bảo mật | [../SECURITY.md](../SECURITY.md) |
 
 Nếu chỉ có 15 phút: đọc [business-flows.md](business-flows.md) mục 1 đến 5, rồi mục "Ý tưởng thiết kế" bên dưới.
 
@@ -70,25 +73,25 @@ Mỗi ý có một câu giải thích và nơi đọc chi tiết.
 | Câu hỏi nhóm | HOTSPOT / DRAG DROP: mỗi hàng chọn Yes/No hoặc một giá trị; vẫn chấm bằng cùng quy tắc "đúng cả tập đáp án" | [business-flows.md](business-flows.md) mục 4.3, [data-model.md](data-model.md) |
 | Mục tiêu học | Mỗi người đặt ngày thi và số câu mỗi ngày cho từng exam; đếm ngược, chuỗi ngày, 7 ngày gần nhất. **Tính khi đọc, không lưu** | [business-flows.md](business-flows.md) mục 5, [data-model.md](data-model.md) mục 7 |
 | Ghi chú theo exam | Trang `/notes` gom ghi chú theo từng exam; `/exams` liệt kê mọi exam được cấp | [architecture.md](architecture.md) |
-| Tiện ích khi làm bài | Phím tắt, đánh cờ câu, xem lại trước khi nộp, đổi cỡ chữ, phóng to ảnh, gạch đáp án, giao diện Sáng/Tối/Hệ thống không bị nháy, cài như một app, chế độ tập trung | [architecture.md](architecture.md), [operations.md](operations.md) |
+| Tiện ích khi làm bài | Phím tắt, đánh cờ câu, xem lại trước khi nộp, đổi cỡ chữ, phóng to ảnh, gạch đáp án, giao diện Sáng/Tối/Hệ thống không bị nháy, cài như một app, chế độ tập trung | [architecture.md](architecture.md) mục 6 và 9 |
 
 **Dữ liệu và vận hành**
 
 | Ý tưởng | Nghĩa là gì | Chi tiết |
 |---|---|---|
 | Nạp đề không sợ nạp lại | So băm nội dung, chỉ ghi khi đổi; câu bị bỏ khỏi file chỉ bị **ẩn** chứ không xoá (giữ lịch sử làm bài); câu lỗi tự vào hàng đợi chờ admin sửa | [business-flows.md](business-flows.md) mục 8, [data-model.md](data-model.md) mục 5 |
-| Admin sửa câu hỏi ngay trong app | Có lịch sử trước/sau và khôi phục; câu đã sửa tay không bị lần nạp đề sau ghi đè | [business-flows.md](business-flows.md) mục 7, [operations.md](operations.md) |
-| Dùng chung bộ giao diện với `devnotes` | Dự án anh em (blog và sổ ghi chú) dùng cùng token và component; `npm run check:ui-sync` để hai bản không lệch nhau. Có `npm run backup` cho dữ liệu | [operations.md](operations.md), [../../devnotes/docs/](../../devnotes/docs/README.md) |
+| Admin sửa câu hỏi ngay trong app | Có lịch sử trước/sau và khôi phục; câu đã sửa tay không bị lần nạp đề sau ghi đè | [business-flows.md](business-flows.md) mục 7, [operations.md](operations.md) mục 2 |
+| Dùng chung bộ giao diện với `devnotes` | Dự án anh em (blog và sổ ghi chú) dùng cùng token và component; `npm run check:ui-sync` để hai bản không lệch nhau. Có `npm run backup` cho dữ liệu | [development.md](development.md) mục 2, [operations.md](operations.md) mục 4, [../../devnotes/docs/](../../devnotes/docs/README.md) |
 
 ## Số liệu nhanh (thời điểm viết)
 
-- 123 exam, 9 hãng. 29.925 câu hỏi trong database, trong đó 29.153 câu **dùng được**; 772 câu bị ẩn vì dữ liệu nguồn lỗi (lý do ở [operations.md](operations.md) mục 7).
-- 24 migration SQL; 95 unit test (Vitest) và hơn 200 phép thử bảo mật (`check:security`).
+- 123 exam, 9 hãng. 29.925 câu hỏi trong database, trong đó 29.153 câu **dùng được**; 772 câu bị ẩn vì dữ liệu nguồn lỗi (lý do ở [operations.md](operations.md) mục 5).
+- Migration SQL ở `supabase/migrations/` (xếp theo tên tệp); số unit test: chạy `npm test`; hơn 200 phép thử bảo mật (`npm run check:security`).
 - Bản chạy thật: https://cloud-cert-prep.vercel.app (Vercel, vùng `hkg1`) + một dự án Supabase.
 
 ## Lưu ý cho người (hoặc AI) sửa code
 
 - `AGENTS.md` ở gốc repo nhắc: phiên bản Next.js này có thay đổi lớn so với kiến thức cũ, hãy đọc `node_modules/next/dist/docs/` trước khi viết code mới.
-- Những bẫy riêng của dự án (cache component, token màu cho giao diện tối, `cn()` không gộp class xung đột, bộ giao diện dùng chung với devnotes…) nằm ở mục "Bẫy khi sửa code" trong [operations.md](operations.md).
-- Thêm hàm RPC hay bảng mới: bật RLS, tự kiểm tra quyền, rồi thêm phép thử vào `scripts/security-check.mjs` (xem [operations.md](operations.md)).
-- Có thay đổi database kèm code? Đọc "Thứ tự an toàn khi có thay đổi DB" trong [operations.md](operations.md) mục 3 trước khi push.
+- Những bẫy riêng của dự án (cache component, token màu cho giao diện tối, `cn()` không gộp class xung đột, bộ giao diện dùng chung với devnotes…) nằm ở mục "Bẫy khi sửa code" trong [development.md](development.md).
+- Thêm hàm RPC hay bảng mới: bật RLS, tự kiểm tra quyền, rồi thêm phép thử vào `scripts/security-check.mjs` (xem [development.md](development.md) mục 3).
+- Có thay đổi database kèm code? Đọc "Thứ tự an toàn khi có thay đổi DB" trong [operations.md](operations.md) mục 1 trước khi push.

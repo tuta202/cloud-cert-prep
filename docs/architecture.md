@@ -160,3 +160,16 @@ Những quyết định bố cục dưới đây có lý do rõ ràng; đổi th
   Admin khác không bị sửa/xoá được từ giao diện (và không tự xoá mình).
 - Mọi thao tác trên ghi vào bảng `admin_audit` (xem "Recent admin activity" ở `/admin/users`).
 - Cờ admin là một dòng trong bảng `admins`, đặt tay một lần bằng SQL, **không bao giờ từ giao diện**.
+
+## 9. Cài đặt như một app (PWA) và chế độ tập trung
+
+**Cài đặt.** Site có web app manifest (`src/app/manifest.ts`), biểu tượng trong `public/` và một service worker (`public/sw.js`, chỉ đăng ký ở production). Trình duyệt hiện "Install app" (Chrome, Edge) hoặc
+"Add to Home Screen" (Safari, Android); cài xong, app mở trong cửa sổ riêng, vào thẳng dashboard.
+
+- Service worker giữ lại script và style đã build để khởi động nhanh hơn, và hiện một trang ngắn "You are offline" khi không tải được trang.
+- Nó **cố ý không lưu trang** (trang chứa đáp án và ghi chú riêng của từng người; máy dùng chung sẽ lộ sau khi đăng xuất), nên **không đọc ngoại tuyến được**. Bài thi đang mở thì vẫn tự xếp hàng đợi các đáp án để gửi khi có mạng (mục 6).
+- Vẽ lại biểu tượng: `node scripts/make-pwa-icons.mjs`. Buộc làm mới các tệp đã cache: đổi `VERSION` trong `public/sw.js`. Muốn thử service worker phải `npm run build && npm start` (nó không đăng ký ở `next dev`).
+- `proxy.ts` phải loại `manifest.webmanifest` và `sw.js` khỏi matcher, nếu không trình duyệt (tải hai tệp này không kèm cookie) bị chuyển về trang đăng nhập và app không cài được; `tests/pwa.test.ts` canh điều này.
+
+**Chế độ tập trung (màn làm bài).** Nút **Focus** (biểu tượng mũi tên góc) ở hàng đầu của phiên làm bài, hoặc **Shift+F** (chữ F không có Shift là chọn đáp án F), ẩn thanh bên và thanh trên để câu hỏi chiếm cả cửa sổ;
+**Esc** hoặc bấm nút lần nữa để hiện lại. Không được nhớ: luôn tắt khi rời màn làm bài. Cài đặt kỹ thuật (thuộc tính `data-focus` trên `<html>`, `data-focus-hide`, `data-focus-bar`) ở [development.md](development.md) mục 2.

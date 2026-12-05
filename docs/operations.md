@@ -1,32 +1,8 @@
-# Vận hành: cài đặt, deploy, dữ liệu, kiểm thử, bẫy đã biết
+# Vận hành: deploy, nạp đề, tài khoản, sao lưu
 
-## 1. Biến môi trường
+Dành cho người chạy hệ thống. Cài đặt local và biến môi trường ở [getting-started.md](getting-started.md); kiểm thử và bẫy khi sửa code ở [development.md](development.md).
 
-| Biến | Dùng ở | Ghi chú |
-|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | trình duyệt + server + script | URL dự án Supabase (local: `http://127.0.0.1:54321`) |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | trình duyệt + server | Khoá công khai (`sb_publishable_…` hoặc anon). An toàn khi lộ: mọi quyền do RLS/RPC giữ. |
-| `SUPABASE_SERVICE_ROLE_KEY` | **chỉ server** (action tạo tài khoản) + script import/test | **Bí mật**, bỏ qua mọi RLS. Vercel: **không** đặt tiền tố `NEXT_PUBLIC_`. Không commit, không dán vào chat. |
-
-`.env.local` bị git ignore; mẫu ở `.env.example`. `next.config.ts` đọc `NEXT_PUBLIC_SUPABASE_URL` để cho phép tối ưu ảnh logo từ đúng host.
-
-## 2. Chạy ở máy cá nhân
-
-Cần Docker.
-
-```bash
-npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,realtime,storage-api,postgres-meta,supavisor
-npx supabase status -o env        # chép API_URL, PUBLISHABLE/ANON key, SERVICE_ROLE key vào .env.local
-npm run import:questions -- ../data   # nạp đề (xem mục 4)
-npm run dev                        # http://localhost:3000
-```
-
-- Migration trong `supabase/migrations/` tự áp khi `supabase start`. Cấu hình ở `supabase/config.jsonc`; **sửa file này cần khởi động lại stack** (`npx supabase stop` rồi `start`).
-  `supabase stop` giữ nguyên dữ liệu (có backup), **không** dùng `--no-backup` nếu không muốn mất.
-- Local **không có Storage service** (đã loại khi `start`) nên ảnh logo trỏ về bucket cloud; `next.config.ts` cho phép `**.supabase.co` khi không ở production.
-- Đăng ký công khai đã tắt cả local. Tạo tài khoản đầu tiên bằng Admin API (khoá service local) rồi đặt admin, xem mục 5.
-
-## 3. Deploy: Vercel + Supabase cloud
+## 1. Deploy: Vercel + Supabase cloud
 
 **Thứ tự an toàn khi có thay đổi DB:**
 
@@ -42,11 +18,11 @@ có thể chặn câu lệnh "destructive" nhầm, hãy đọc kỹ rồi xác n
 - Authentication → URL Configuration: Site URL là domain Vercel, thêm `https://<domain>/auth/callback` vào redirect URLs.
 - Storage: bucket công khai `exam-logos` (tạo bởi migration `…exam_logos.sql`).
 
-**Vercel:** 3 biến ở mục 1 (Production). Mỗi lần push `main`, Vercel tự build. Đổi biến môi trường cần **redeploy** mới có hiệu lực.
+**Vercel:** 3 biến ở [getting-started.md](getting-started.md) mục 2 (Production). Mỗi lần push `main`, Vercel tự build. Đổi biến môi trường cần **redeploy** mới có hiệu lực.
 
 **Push code:** `git push origin main` (xác thực bằng token GitHub của chủ dự án). Trạng thái build xem ở trang commit trên GitHub hoặc Vercel.
 
-## 4. Nạp / cập nhật đề
+## 2. Nạp / cập nhật đề
 
 File JSON nguồn nằm ngoài git (`data/` bị loại `*.json`). Quy trình chi tiết ở [data-model.md](data-model.md) mục 5.
 
@@ -68,10 +44,10 @@ npm run import:questions -- ../data             # ghi thật (cần SUPABASE_SER
 - **Hàng đợi câu bị ẩn (`needs_review`):** tab **Needs review (n)** trong `/admin/reports` (`/admin/review`): mỗi trang 25 câu, lọc theo exam, mỗi dòng nêu lý do bằng đúng chữ của import ("only 1 option(s)", "no correct answer", ...). **Edit question** mở form sửa; lưu hợp lệ thì quay lại hàng đợi (đúng trang và bộ lọc cũ) và câu hiện lại cho người học. Chỉ liệt kê câu còn nằm trong file (`is_active`): câu đã bị bỏ khỏi file luôn ẩn nên không phải việc cần làm.
 - **Câu đã sửa trong app thuộc về DB:** `npm run import:questions` bỏ qua nó (không ghi, không ẩn) và in "kept N edited in the app"; `exams.question_count` được tính lại từ DB. File JSON gốc **không** tự cập nhật. Muốn cho file ghi đè lại một câu: `update public.questions set edited_at = null where id = '…'` rồi import.
 - **Hoàn tác:** `/admin/questions/[id]` → **History (n)**: mỗi lần sửa hiện trước / sau; **Restore the version before this edit** đưa câu về như trước lần sửa đó (và bỏ các lần sửa sau nó). Khôi phục cũng là một lần sửa mới nên có thể hoàn tác tiếp; lịch sử chia trang (20 lần mỗi trang) nên xem và khôi phục được cả các lần sửa cũ. Bản cũ không hợp lệ thì không khôi phục được, dùng Edit question.
-- Câu đang bị ẩn vì lỗi nguồn (`needs_review`, xem mục 7) sửa được bằng chính form này: lưu hợp lệ thì hiện lại và số câu của exam tăng theo.
+- Câu đang bị ẩn vì lỗi nguồn (`needs_review`, xem mục 5) sửa được bằng chính form này: lưu hợp lệ thì hiện lại và số câu của exam tăng theo.
 - Migration `20261203000100_question_reports.sql`, `20261203000200_question_editing.sql`, `20261203000300_question_revision_history.sql` và `20261204000100_report_followup.sql`, `20261204000200_shell_state.sql` `20261205000100_study_goals.sql` và `20261206000100_notes_by_exam.sql` chỉ **thêm** bảng/cột/hàm nên áp lên cloud **trước** khi push code. Sau khi code mới chạy, `scripts/import-questions.ts` mới (bỏ qua câu đã sửa) phải là bản dùng để import, vì bản cũ sẽ ghi đè câu đã sửa.
 
-## 5. Tài khoản và quyền
+## 3. Tài khoản và quyền
 
 - **Tạo tài khoản:** đăng nhập admin → Users → **Add user**: nhập email, nhập hoặc bấm **Generate** để sinh mật khẩu tạm (14 ký tự, bỏ ký tự dễ nhầm), **Copy** rồi gửi cho người dùng. Người đó **phải tự đổi mật khẩu** ở lần đăng nhập đầu (trang Account). Sau khi tạo, trang chuyển sang bước tick exam.
   Nếu chưa cấu hình `SUPABASE_SERVICE_ROLE_KEY` ở Vercel thì form báo thiếu khoá. Cách thay thế: Supabase → Authentication → Users → Add user (tick Auto Confirm).
@@ -92,20 +68,7 @@ npm run import:questions -- ../data             # ghi thật (cần SUPABASE_SER
 
 - **Mục tiêu học:** mỗi người tự đặt trên `/dashboard` → **Study goals** (exam, ngày thi tuỳ chọn, số câu mỗi ngày; tối đa 5 mục tiêu), admin không phải làm gì. Một người chưa được cấp exam nào thì không thấy khối này. Xoá một mục tiêu không xoá câu trả lời nên đặt lại là chuỗi trở lại. Nếu số "hôm nay" lệch so với ngày của người dùng: mục tiêu giữ múi giờ trình duyệt lúc lưu, hãy mở **Edit** → **Save goal** để cập nhật. Chi tiết cách tính: [data-model.md](data-model.md) mục 7.
 
-## 6. Kiểm thử
-
-```bash
-npm test                # Vitest: validate import, câu hỏi nhóm, validate form đăng nhập, danh mục báo lỗi, mục tiêu học, ghi chú theo exam (95 test)
-npm run lint && npx tsc --noEmit
-npm run build           # bắt lỗi server-only, cache component…
-npm run check:ui-sync   # so bộ UI dùng chung với repo devnotes (../devnotes); bỏ qua nếu không có thư mục đó
-npm run check:security  # tấn công thử API local như người ngoài (216 phép thử); cần `supabase start` **và đã áp mọi migration** trong `supabase/migrations/` (nếu thiếu, script dừng sớm với lỗi kiểu `relation ... does not exist`)
-```
-
-`check:security` tạo tài khoản tạm bằng Admin API (khoá service local), xoá sau khi chạy, và từ chối chạy nếu URL không phải localhost. Nếu bị ngắt giữa chừng có thể để lại tài khoản `*@example.test`;
-xoá bằng `delete from auth.users where email like '%@example.test'` ở DB local (cẩn thận nếu bạn tự có tài khoản thử trùng đuôi này).
-
-## 6b. Sao lưu dữ liệu
+## 4. Sao lưu dữ liệu
 
 Dữ liệu chỉ nằm trong database (câu hỏi đã sửa tay trong app, tài khoản, bài làm, ghi chú, mục tiêu, report) nên cần một bản sao riêng. Gói free của Supabase không bảo đảm backup.
 
@@ -122,7 +85,7 @@ npm run backup -- --out <thư mục>  # ghi chỗ khác
 - Chạy định kỳ: ví dụ mỗi tuần một lần bằng cron, `0 9 * * 1 cd /đường/dẫn/cloud-cert-prep && npm run backup`; script không tự xoá bản cũ, bạn tự dọn các thư mục cũ trong `backups/`.
 - Chưa có script khôi phục tự động: bản sao đọc được bằng `zcat bảng.jsonl.gz`, và import lại bằng `insert` / `upsert` khi cần.
 
-## 7. Vấn đề đã biết
+## 5. Vấn đề đã biết
 
 **Câu hỏi bị ẩn (772 / 29.925, lý do ở dữ liệu nguồn):** 587 câu rỗng (không có nội dung hoặc đáp án); 58 câu SIMULATION chỉ có chữ (cần thao tác trên giao diện mô phỏng nên không làm được dạng trắc nghiệm);
 122 câu có đáp án nhưng không có lựa chọn; 3 câu có đáp án nằm ngoài các lựa chọn; 2 câu nhóm có đáp án không khớp. Danh sách chi tiết xuất bằng `--dry-run`.
@@ -134,23 +97,7 @@ npm run backup -- --out <thư mục>  # ghi chỗ khác
 - Cỡ chữ, giao diện Sáng/Tối, đáp án đã gạch lưu ở `localStorage` (theo từng trình duyệt/thiết bị, không theo tài khoản).
 - Cloud đang `mailer_autoconfirm = true` (email không cần xác nhận).
 
-## 8. Bẫy khi sửa code
-
-- **Next.js 16 khác bản cũ:** đọc `node_modules/next/dist/docs/` trước (xem `AGENTS.md`). Middleware nay là `proxy.ts`; có Cache Components, nên dữ liệu động phải nằm trong `<Suspense>` sau `await connection()`.
-- **Server Component không được import module có hook** (vd. `useSyncExternalStore`): vì vậy `theme-init.ts` (script thuần) tách khỏi `theme.ts` (hook).
-- **`cn()` không gộp class Tailwind xung đột** (khác `tailwind-merge`): đừng truyền `absolute` vào component đã có `relative`; bọc thêm một `<div>` hoặc dùng prop kích cỡ có sẵn. Class tuỳ ý (arbitrary) phải viết nguyên văn, không nối chuỗi động.
-- **Token dark mode khai báo hai lần** trong `globals.css` (media query + `[data-theme="dark"]`): giữ hai khối giống hệt nhau.
-- **`typography` margin:** muốn bỏ margin đoạn văn trong Markdown dùng `[&_p]:my-0`; `Badge` tự đặt `display` nên muốn ẩn phải bọc trong thẻ khác.
-- **Câu hỏi nhóm** dùng chung cột với câu thường (`group1:… | a, b`); mọi chỗ hiển thị câu hỏi phải gọi `parseGroups` (UI làm bài, xem câu qua ghi chú, kết quả).
-- **Đổi `next.config.ts`** (header, ảnh): `next dev` tự khởi động lại; **đổi `supabase/config.jsonc`** thì phải khởi động lại stack Supabase local.
-- **Đừng để client đọc `correct_answers`/`explanation`:** không `select("*")` trên `questions`; dùng `QUESTION_COLUMNS`.
-- **Luật kiểm tra câu hỏi chỉ có một nơi:** `src/lib/question-validation.ts` (`prepareQuestion`). Import và form sửa đều gọi nó; đừng viết lại luật ở chỗ khác. `admin_update_question` chỉ kiểm tra thêm cấu trúc cơ bản ở DB.
-- **Bộ UI dùng chung với devnotes là bản sao chép tay.** Danh sách file nằm ở `scripts/check-ui-sync.mjs` (`components/ui/*` dùng chung, `lib/cn|paging|theme|theme-init`, token CSS trong `globals.css`). Sửa một file trong danh sách thì sửa cả bên kia rồi chạy `npm run check:ui-sync` ở cả hai repo; `tint.ts`, `zoom-image.tsx`, `sign-in-form.tsx`, `theme-menu.tsx` khác nhau có chủ đích nên không nằm trong danh sách.
-- **PWA:** `proxy.ts` phải loại `manifest.webmanifest` và `sw.js` khỏi matcher: trình duyệt tải hai file này không kèm cookie, nếu qua proxy sẽ bị chuyển về trang đăng nhập và app không cài được (`tests/pwa.test.ts` canh điều này). Service worker (`public/sw.js`) **cố ý không lưu trang** (trang chứa đáp án và ghi chú của từng người, máy dùng chung sẽ lộ sau khi đăng xuất); chỉ lưu `/_next/static/` và hiện trang "offline" khi mất mạng. Đổi `VERSION` trong `sw.js` để làm mới cache. Service worker chỉ đăng ký ở production, nên muốn thử phải `npm run build && npm start`.
-- **Chế độ tập trung** là thuộc tính `data-focus` trên `<html>` (`lib/use-focus-mode.ts`), chỉ `exam-runner` bật/tắt và luôn tắt khi rời trang. Phần tử nào của khung trang cần ẩn thì gắn `data-focus-hide` (đã có ở thanh bên và thanh trên); thanh thao tác cố định dưới đáy dùng `data-focus-bar` để bỏ khoảng chừa cho thanh bên.
-- **Mọi RPC mới** phải: `revoke execute … from public, anon`, tự kiểm tra quyền, đặt `search_path`; bảng mới phải bật RLS. Rồi thêm phép thử vào `scripts/security-check.mjs`.
-
-## 9. Gợi ý việc tiếp theo
+## 6. Gợi ý việc tiếp theo
 
 1. Bật MFA (TOTP) cho tài khoản admin; cân nhắc CAPTCHA/giới hạn tốc độ nếu mở đăng ký lại.
 2. "Quên mật khẩu" tự phục vụ qua email (cần SMTP riêng, gói Free của Supabase giới hạn vài email mỗi giờ).

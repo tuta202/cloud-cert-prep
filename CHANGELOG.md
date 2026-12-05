@@ -1,0 +1,55 @@
+# Changelog
+
+All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+The project is deployed continuously from `main` and has no numbered releases yet, so entries are grouped by date.
+
+## [Unreleased]
+
+### Changed
+- Documentation reorganised: a short `README.md`; `docs/` split into getting started, business flows, development and operations; community files added (`LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, this changelog, GitHub issue and pull request templates).
+
+## 2026-12-05
+
+### Added
+- `docs/business-flows.md`: how learners and admins use the app, with worked examples.
+
+## 2026-12-04
+
+### Added
+- Installable app (PWA) and a focus mode for the exam screen.
+
+## 2026-12-03
+
+### Added
+- A UI kit shared with `devnotes` (`npm run check:ui-sync`), an error boundary for the exam screen and `npm run backup`.
+
+## 2026-12-02
+
+### Added
+- **Report a question**, fix it in the app (admins), keep its history, tell reporters what happened, and a review queue for questions hidden because of source errors.
+- **Study goals per exam** (exam date, questions per day, streak) and an **All exams** page instead of the exam grid on the dashboard.
+- **My notes grouped by exam**, in two levels.
+
+### Changed
+- Page numbers in pagination; one database call for the layout; a cheaper count of questions that need review.
+- Breadcrumb in the top bar on wide screens, a scrollable side rail that keeps the current page in view, title and greeting in the top bar of the dashboard; the "Search my notes" bar was removed.
+
+## 2026-11-30
+
+### Added
+- Admin users page: "Last active" from session refreshes.
+
+## 2026-11-29
+
+### Added
+- Many exam vendors and the new question-bank format; vendor pages, question counts, and **per-exam access control**; a logo on every exam card (official Google Cloud and more Microsoft badges), served through the image optimizer (resized WebP, 30-day cache).
+- Grouped questions (HOTSPOT / DRAG DROP).
+- A review step before submitting, better phone layouts, and a Light / Dark / System theme menu.
+- Account management by admins (reset password, change email, delete, forced change of temporary passwords) with an audit log; self sign-up removed.
+- `npm run check:security`, a black-box access-control test against a local Supabase, and basic security headers.
+- AZ-900 in the exam catalog; the system documentation.
+
+## 2026-11-28
+
+### Added
+- First version: practice and timed exams, email and password sign-in, "I don't know", a range pool, bookmarks, notes, a dashboard of sessions in progress, and a minimalist education-style interface.

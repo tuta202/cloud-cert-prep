@@ -50,7 +50,7 @@ Các việc admin khác trên trang của từng người (`/admin/users/[id]`):
 | Xoá tài khoản | **Delete account**, gõ lại email để xác nhận | **Không hoàn tác**: xoá luôn bài làm, ghi chú, đánh dấu, tiến độ, quyền |
 
 Mọi thao tác trên được ghi vào nhật ký (**Recent admin activity** ở trang Users). Admin khác không bị sửa hay xoá từ giao diện; cờ admin chỉ
-đặt tay bằng SQL một lần (xem [operations.md](operations.md) mục 5).
+đặt tay bằng SQL một lần (xem [getting-started.md](getting-started.md) mục 3).
 
 ## 4. Hai chế độ làm bài
 
@@ -226,5 +226,7 @@ Vì quy tắc nằm ở database nên dù ai gọi thẳng API bằng khoá côn
 | Các thành phần và luồng request, cách màn làm bài giữ đáp án không mất | [architecture.md](architecture.md) |
 | Bảng, hàm RPC, mô hình câu hỏi, cách tính mục tiêu | [data-model.md](data-model.md) |
 | Vì sao đáp án không lộ, test tấn công | [security.md](security.md) |
-| Cài đặt, deploy, nạp đề, xử lý report, sao lưu | [operations.md](operations.md) |
+| Cài đặt và chạy ở máy cá nhân | [getting-started.md](getting-started.md) |
+| Deploy, nạp đề, tài khoản, xử lý report, sao lưu | [operations.md](operations.md) |
+| Kiểm thử và các bẫy khi sửa code | [development.md](development.md) |
 | Số đo tốc độ và cách tối ưu | [performance.md](performance.md) |
