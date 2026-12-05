@@ -17,6 +17,7 @@ xoá bằng `delete from auth.users where email like '%@example.test'` ở DB lo
 
 ## 2. Bẫy khi sửa code
 
+- **Việc dở không được mất vì lỡ tay.** Ba công cụ dùng chung (nằm trong danh sách đồng bộ với devnotes): `useCloseGuard` + `<CloseWarning>` (`components/ui/close-guard.tsx`, cùng prop `guard` của `Dialog` để Esc không đóng thẳng) hỏi "Keep waiting / Close anyway" khi đóng hộp thoại còn việc dở; `useLeaveWarning` (`components/use-leave-warning.ts`) hỏi khi bấm link trong app hoặc đóng tab lúc còn thay đổi chưa lưu (`beforeunload` một mình không bắt được việc bấm link nội bộ; nút Back không chặn được). Form gọi server action thì tắt nút lúc đang chạy: `SubmitButton` (`components/ui/submit-button.tsx`), còn `ConfirmSubmit` đã tự làm. Nếu không, bấm đúp chạy action hai lần.
 - **Next.js 16 khác bản cũ:** đọc `node_modules/next/dist/docs/` trước (xem `AGENTS.md`). Middleware nay là `proxy.ts`; có Cache Components, nên dữ liệu động phải nằm trong `<Suspense>` sau `await connection()`.
 - **Server Component không được import module có hook** (vd. `useSyncExternalStore`): vì vậy `theme-init.ts` (script thuần) tách khỏi `theme.ts` (hook).
 - **`cn()` không gộp class Tailwind xung đột** (khác `tailwind-merge`): đừng truyền `absolute` vào component đã có `relative`; bọc thêm một `<div>` hoặc dùng prop kích cỡ có sẵn. Class tuỳ ý (arbitrary) phải viết nguyên văn, không nối chuỗi động.

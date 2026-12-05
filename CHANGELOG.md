@@ -8,6 +8,11 @@ The project is deployed continuously from `main` and has no numbered releases ye
 ### Added
 - GitHub Actions CI (`.github/workflows/ci.yml`): lint, type check and unit tests on every push to `main` and every pull request.
 
+### Fixed
+- Starting a practice session or closing a report could run twice on a double click (two sessions, two closings). The buttons are now off while the server works; the confirm dialogs ("Start new session", "Abandon exam" and the like) do the same.
+- Leaving the page by a link inside the app now asks first when answers of a running exam are not saved yet, when a question is being edited with unsaved changes, or when the ticked exams of a user are not saved (closing the tab already asked for the exam).
+- Closing the "Report a problem" dialog by accident (Esc, a click outside) no longer throws away the details already typed: it asks first.
+
 ### Changed
 - Documentation reorganised: a short `README.md`; `docs/` split into getting started, business flows, development and operations; community files added (`LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, this changelog, GitHub issue and pull request templates).
 

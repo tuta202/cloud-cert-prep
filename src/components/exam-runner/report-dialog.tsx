@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { CloseWarning, useCloseGuard, type CloseGuard } from "@/components/ui/close-guard";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
@@ -19,18 +20,26 @@ type Props = {
 
 /** "Report a problem with this question". The form is mounted only while open, so it starts empty every time. */
 export function ReportDialog({ open, onClose, onSubmit, canReportSolution, alreadyReported }: Props) {
+  // Details that were typed are not thrown away by a stray Esc or a click outside.
+  const [typed, setTyped] = useState(false);
+  const guard = useCloseGuard(typed, onClose);
   return (
-    <Dialog open={open} onClose={onClose} label="Report a problem with this question">
-      <ReportForm onClose={onClose} onSubmit={onSubmit} canReportSolution={canReportSolution} alreadyReported={alreadyReported} />
+    <Dialog open={open} onClose={guard.requestClose} guard={typed} label="Report a problem with this question">
+      <ReportForm onClose={onClose} guard={guard} onTyped={setTyped} onSubmit={onSubmit} canReportSolution={canReportSolution} alreadyReported={alreadyReported} />
     </Dialog>
   );
 }
 
-function ReportForm({ onClose, onSubmit, canReportSolution, alreadyReported }: Omit<Props, "open">) {
+function ReportForm({ onClose, guard, onTyped, onSubmit, canReportSolution, alreadyReported }: Omit<Props, "open"> & { guard: CloseGuard; onTyped: (typed: boolean) => void }) {
   const [category, setCategory] = useState<ReportCategory | null>(null);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasText = message.trim() !== "";
+  useEffect(() => {
+    onTyped(hasText);
+    return () => onTyped(false); // the form is gone (sent, or closed): nothing left to protect
+  }, [hasText, onTyped]);
   const choices = REPORT_CATEGORIES.filter((c) => canReportSolution || !c.needsSolution);
 
   async function send(e: React.FormEvent) {
@@ -54,6 +63,8 @@ function ReportForm({ onClose, onSubmit, canReportSolution, alreadyReported }: O
           {alreadyReported ? "You already reported this question. Sending again replaces your report." : "Tell us what is wrong with this question. An administrator will review it."}
         </p>
       </div>
+
+      <CloseWarning guard={guard}>You have started writing a report. If you close now, what you wrote is lost.</CloseWarning>
 
       <fieldset className="space-y-1">
         <legend className="sr-only">What is wrong?</legend>
@@ -103,7 +114,7 @@ function ReportForm({ onClose, onSubmit, canReportSolution, alreadyReported }: O
       )}
 
       <div className="flex gap-2 pt-1">
-        <Button type="button" variant="secondary" size="lg" onClick={onClose} className="flex-1">
+        <Button type="button" variant="secondary" size="lg" onClick={guard.requestClose} className="flex-1">
           Cancel
         </Button>
         <Button type="submit" size="lg" disabled={sending} className="flex-1">

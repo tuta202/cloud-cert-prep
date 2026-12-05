@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 import { Markdown } from "@/components/markdown";
+import { useLeaveWarning } from "@/components/use-leave-warning";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RequiredMark, RequiredNote, Textarea } from "@/components/ui/input";
@@ -40,6 +41,11 @@ export function QuestionEditor({ id, questionText, options, correctAnswers, expl
   );
   const [rawOptions, setRawOptions] = useState(options.join("\n"));
   const [rawCorrect, setRawCorrect] = useState(correctAnswers.join("\n"));
+
+  // What the form held when it opened, to tell whether there is anything to lose. (After a successful save the page moves on by itself: no link is clicked.)
+  const fingerprint = () => JSON.stringify([text, expl, items.map((i) => [i.text, i.correct]), rawOptions, rawCorrect]);
+  const [opened] = useState(fingerprint);
+  useLeaveWarning(fingerprint() !== opened, "This question has changes that are not saved. Leave this page and lose them?");
 
   const update = (key: number, patch: Partial<Item>) => setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)));
   const move = (index: number, by: -1 | 1) =>

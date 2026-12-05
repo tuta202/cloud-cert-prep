@@ -10,7 +10,8 @@ import { letter } from "@/types/db";
 import { Markdown } from "@/components/markdown";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClass } from "@/components/ui/button";
+import { buttonClass } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { Card } from "@/components/ui/card";
 import { FlashMessage } from "@/components/ui/flash-message";
 import { Textarea } from "@/components/ui/input";
@@ -173,8 +174,8 @@ async function Detail({ params, searchParams }: { params: Promise<{ questionId: 
               <span className="block text-label text-fg-muted">Everyone with an open report on this question sees it in My reports. Do not write the answer in it.</span>
             </label>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" name="status" value="resolved">Mark as resolved</Button>
-              <Button type="submit" name="status" value="dismissed" variant="secondary">Dismiss</Button>
+              <SubmitButton name="status" value="resolved">Mark as resolved</SubmitButton>
+              <SubmitButton name="status" value="dismissed" variant="secondary">Dismiss</SubmitButton>
             </div>
           </form>
         </Card>

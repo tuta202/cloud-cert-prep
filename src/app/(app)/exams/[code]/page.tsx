@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { FlashMessage } from "@/components/ui/flash-message";
 import { AbandonButton } from "@/components/exam-runner/abandon-button";
 import { PracticePool } from "@/components/exam-runner/practice-pool";
@@ -130,7 +131,9 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
                 Start new session
               </ConfirmSubmit>
             ) : (
-              <button className={buttonClass({ size: "lg", className: "w-full" })}>Start practice</button>
+              <SubmitButton size="lg" className="w-full" pendingLabel="Starting…">
+                Start practice
+              </SubmitButton>
             )}
           </form>
         </Card>

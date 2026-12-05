@@ -17,6 +17,7 @@ import { QUESTION_COLUMNS, letter, type AnswerState, type Question, type Reveal 
 import { GRID_PAGE_SIZE, QuestionGrid } from "./question-grid";
 import { NoteEditor } from "./note-editor";
 import { Explanation } from "./explanation";
+import { useLeaveWarning } from "@/components/use-leave-warning";
 import { ReportDialog } from "./report-dialog";
 import { reportError, type ReportCategory } from "@/lib/reports";
 import { TextSizeControl } from "./text-size-control";
@@ -353,7 +354,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     void flushUnsaved();
   }
 
-  // Timed exam: retry as soon as the connection or the tab is back, and warn before leaving with answers not saved.
+  // Timed exam: retry as soon as the connection or the tab is back.
   useEffect(() => {
     if (!live) return;
     const retryNow = () => {
@@ -365,21 +366,17 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       void flushRef.current();
     };
     const onVisible = () => document.visibilityState === "visible" && retryNow();
-    const guard = (e: BeforeUnloadEvent) => {
-      if (unsaved.current.size === 0) return;
-      e.preventDefault();
-      e.returnValue = "";
-    };
     window.addEventListener("online", retryNow);
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("beforeunload", guard);
     return () => {
       window.removeEventListener("online", retryNow);
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("beforeunload", guard);
       if (retryTimer.current) clearTimeout(retryTimer.current);
     };
   }, [live]);
+
+  // Leaving (closing the tab, or a link inside the app) with answers that are not saved yet would lose them: ask first. The queue is a ref, so it is asked when leaving.
+  useLeaveWarning(live ? () => unsaved.current.size > 0 : false, "Some answers are not saved yet. If you leave now they are lost. Leave anyway?");
 
   /** `force` is for the deadline: whatever could not be saved by then is lost either way. */
   async function submit(force = false) {

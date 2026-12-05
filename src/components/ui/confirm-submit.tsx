@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 
@@ -22,10 +23,12 @@ type Props = {
 export function ConfirmSubmit({ children, title, description, confirmLabel, variant = "primary", size, className, disabled }: Props) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  // After "confirm" the server action runs for a moment: the trigger stays off meanwhile, or a second round of ask-and-confirm would run it twice.
+  const { pending } = useFormStatus();
 
   return (
     <>
-      <Button ref={trigger} type="button" variant={variant} size={size} className={className} disabled={disabled} onClick={() => setOpen(true)}>
+      <Button ref={trigger} type="button" variant={variant} size={size} className={className} disabled={disabled || pending} aria-busy={pending || undefined} onClick={() => setOpen(true)}>
         {children}
       </Button>
       <Dialog open={open} onClose={() => setOpen(false)} label={title}>

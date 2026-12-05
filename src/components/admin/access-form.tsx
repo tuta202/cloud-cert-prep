@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useLeaveWarning } from "@/components/use-leave-warning";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { providerLabel, providerRank } from "@/lib/providers";
@@ -29,6 +30,7 @@ export function AccessForm({ userId, exams, initial, action }: { userId: string;
     });
 
   const changed = selected.size !== initial.length || initial.some((id) => !selected.has(id));
+  useLeaveWarning(changed, "The exams you ticked are not saved. Leave this page and lose them?");
 
   return (
     <form action={action} className="space-y-6">
