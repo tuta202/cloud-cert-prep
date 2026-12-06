@@ -10,7 +10,10 @@ const POOLS = ["all", "unanswered", "bookmarked", "noted"];
  * Failures go back to the exam page as a short code, never as text: the page maps the code to a sentence
  * (see ERRORS in page.tsx), so nobody can put their own words on the banner with a crafted link.
  */
-const errorCode = (message?: string) => (/no questions match/i.test(message ?? "") ? "empty" : /not signed in/i.test(message ?? "") ? "signin" : "generic");
+const errorCode = (message?: string): "empty" | "signin" | "running" | "generic" => {
+  const m = message ?? "";
+  return /no questions match/i.test(m) ? "empty" : /not signed in/i.test(m) ? "signin" : /already running/i.test(m) ? "running" : "generic";
+};
 const back = (code: string, error: "empty" | "signin" | "generic" | "running"): never => redirect(`/exams/${code}?error=${error}`);
 
 /**
@@ -49,13 +52,8 @@ export async function startTimed(formData: FormData) {
 
   const supabase = await createClient();
 
-  // One running exam per exam title: a second clock would silently keep ticking in the background.
-  const { data: running } = await supabase
-    .from("attempts").select("id")
-    .eq("exam_id", examId).eq("mode", "timed").eq("status", "in_progress").gt("deadline_at", new Date().toISOString())
-    .limit(1).maybeSingle();
-  if (running) back(code, "running");
-
+  // One running exam per exam title is decided by the database itself (create_attempt refuses a second one, even for two requests at
+  // the same moment) and comes back as the "running" code.
   const { data: id, error } = await supabase.rpc("create_attempt", {
     p_exam_id: examId,
     p_mode: "timed",

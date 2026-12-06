@@ -61,7 +61,7 @@ Mọi thao tác trên được ghi vào nhật ký (**Recent admin activity** �
 | Có chấm điểm tổng, so mức đạt | Không. Chỉ "N of M correct" | Có: điểm %, **Passed / Not passed** theo `pass_percent` của exam |
 | Ghi vào tiến độ | Mỗi lần kiểm tra một câu | Khi nộp bài |
 | Chọn câu thế nào | Một pool hoặc một khoảng số câu | Đề đầy đủ hoặc tuỳ chỉnh (số câu, số phút, pool, xáo trộn) |
-| Bao nhiêu bài cùng lúc | Bắt đầu phiên mới thì phiên luyện tập đang mở **bị đóng** | **Một bài đang chạy cho mỗi exam** (một đồng hồ thứ hai sẽ chạy ngầm không ai biết) |
+| Bao nhiêu bài cùng lúc | Bắt đầu phiên mới thì phiên luyện tập đang mở **bị đóng** | **Một bài đang chạy cho mỗi exam** (một đồng hồ thứ hai sẽ chạy ngầm không ai biết); luật này do **database** giữ (`create_attempt` có khoá theo người và exam), nên bấm đúp hay mở hai tab cũng chỉ ra một bài |
 
 ### 4.1 Luyện tập
 

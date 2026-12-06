@@ -595,6 +595,20 @@ try {
     console.log("SKIP  notes checks: the first exam has fewer than 3 usable questions");
   }
 
+  // ---- Starting a timed exam twice at once
+  console.log("\n== One running timed exam ==");
+  const timedBody = { p_exam_id: X, p_mode: "timed", p_config: { count: 2, durationSec: 600, showAnswer: false } };
+  r = await b("POST", "/rest/v1/rpc/create_attempt", { body: timedBody });
+  check("a second timed exam of the same exam is refused while the first runs", denied(r) && /already running/i.test(JSON.stringify(r.json)), r);
+  const running = () => Number(sql(`select count(*) from public.attempts where user_id='${B.uid}' and exam_id='${X}' and mode='timed' and status='in_progress' and deadline_at > now()`));
+  check("…and only one is running", running() === 1);
+  // The first run ends (its time is up): now several requests arrive at the same moment, as a double submit or two tabs would send them.
+  sql(`update public.attempts set deadline_at = now() - interval '1 minute' where id='${timed}'`);
+  const burst = await Promise.all(Array.from({ length: 24 }, () => b("POST", "/rest/v1/rpc/create_attempt", { body: timedBody })));
+  const made = burst.filter((x) => x.status === 200 && typeof x.json === "string").length;
+  check("24 simultaneous starts create exactly one timed exam", made === 1 && running() === 1, { made, running: running(), statuses: burst.map((x) => x.status) });
+  check("…and the others are told one is running", burst.filter((x) => x.status !== 200).every((x) => /already running/i.test(JSON.stringify(x.json))), burst.map((x) => x.json));
+
   console.log("\n== Access revoked ==");
   sql(`delete from public.exam_access where user_id='${B.uid}'`);
   r = await b("GET", "/rest/v1/questions?select=id&limit=5");

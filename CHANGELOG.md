@@ -9,6 +9,7 @@ The project is deployed continuously from `main` and has no numbered releases ye
 - GitHub Actions CI (`.github/workflows/ci.yml`): lint, type check and unit tests on every push to `main` and every pull request.
 
 ### Fixed
+- **Two timed exams of the same exam could start at once.** The rule "one running timed exam per exam" was only checked by the app before it called the database, so a double submit or two tabs could both pass the check (24 simultaneous starts made 5 or 6 exams). The rule now lives in `create_attempt` behind a lock per person and exam: the second start waits, sees the running exam and is refused with the usual message. New migration `20261207000200_one_running_exam` (apply BEFORE deploying the app change). `check:security` fires 24 starts at once and expects exactly one; run without the lock it fails.
 - Starting a practice session or closing a report could run twice on a double click (two sessions, two closings). The buttons are now off while the server works; the confirm dialogs ("Start new session", "Abandon exam" and the like) do the same.
 - Leaving the page by a link inside the app now asks first when answers of a running exam are not saved yet, when a question is being edited with unsaved changes, or when the ticked exams of a user are not saved (closing the tab already asked for the exam).
 - Closing the "Report a problem" dialog by accident (Esc, a click outside) no longer throws away the details already typed: it asks first.
