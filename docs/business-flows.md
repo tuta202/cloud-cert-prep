@@ -149,7 +149,7 @@ Những điều cần biết:
 
 - **Bookmark** một câu để gom lại; sau đó chọn pool **Bookmarked** để luyện lại đúng các câu đó.
 - **Ghi chú** riêng cho từng câu (tối đa 5.000 ký tự). Pool **With my notes** luyện lại những câu có ghi chú.
-- Trang **My notes** (`/notes`) gom ghi chú **theo exam**: trước hết một thẻ cho mỗi exam (số ghi chú, lần sửa gần nhất), bấm vào để xem ghi chú của exam đó theo thứ tự câu hỏi, 25 ghi chú mỗi trang.
+- Trang **My notes** (`/notes`) gom ghi chú **theo exam**: trước hết một thẻ cho mỗi exam (số ghi chú, lần sửa gần nhất), bấm vào để xem ghi chú của exam đó theo thứ tự câu hỏi, 20 ghi chú mỗi trang.
 - Mở lại một câu từ ghi chú (`/questions/[id]`) thì thấy cả đáp án, nhưng **chỉ khi người đó có ghi chú trên câu ấy và còn quyền với exam**.
 - Ghi chú và đánh dấu của một exam **biến mất khỏi tầm nhìn** khi admin thu hồi quyền exam, và hiện lại khi được cấp lại.
 

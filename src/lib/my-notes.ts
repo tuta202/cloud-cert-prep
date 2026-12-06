@@ -4,7 +4,7 @@
  */
 
 /** Notes shown on one page of /notes/[code]. */
-export const NOTES_PER_PAGE = 25;
+export const NOTES_PER_PAGE = 20;
 
 /** One exam the person has notes in (a row of my_notes_summary). `note_count` arrives as a number or a string, depending on the driver. */
 export type NotesExam = {
