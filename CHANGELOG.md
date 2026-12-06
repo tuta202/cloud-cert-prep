@@ -17,6 +17,8 @@ The project is deployed continuously from `main` and has no numbered releases ye
 - Closing the "Report a problem" dialog by accident (Esc, a click outside) no longer throws away the details already typed: it asks first.
 
 ### Changed
+- **Lists show 20 per page** (My notes of an exam and the Needs review queue; they were 25), like the question history already did.
+- **Page titles take one row.** The title, its one-line description and the page's buttons now share a row instead of stacking, so the content starts about 40 px higher on every page. The component is part of the UI kit shared with devnotes.
 - Documentation reorganised: a short `README.md`; `docs/` split into getting started, business flows, development and operations; community files added (`LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, this changelog, GitHub issue and pull request templates).
 
 ## 2026-12-05

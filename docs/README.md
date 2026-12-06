@@ -1,6 +1,6 @@
 # CloudCert Prep — tài liệu hệ thống
 
-> Cập nhật lần cuối: 2026-12-05 (viết lại trang này cho dễ đọc, thêm [business-flows.md](business-flows.md)). Đây là điểm bắt đầu: đọc trang này trước.
+> Cập nhật lần cuối: 2026-12-06 (danh sách 20 mục mỗi trang, tiêu đề trang gọn một hàng; trước đó: viết lại trang này cho dễ đọc, thêm [business-flows.md](business-flows.md)). Đây là điểm bắt đầu: đọc trang này trước.
 
 ## Hệ thống này là gì
 
@@ -81,7 +81,7 @@ Mỗi ý có một câu giải thích và nơi đọc chi tiết.
 |---|---|---|
 | Nạp đề không sợ nạp lại | So băm nội dung, chỉ ghi khi đổi; câu bị bỏ khỏi file chỉ bị **ẩn** chứ không xoá (giữ lịch sử làm bài); câu lỗi tự vào hàng đợi chờ admin sửa | [business-flows.md](business-flows.md) mục 8, [data-model.md](data-model.md) mục 5 |
 | Admin sửa câu hỏi ngay trong app | Có lịch sử trước/sau và khôi phục; câu đã sửa tay không bị lần nạp đề sau ghi đè | [business-flows.md](business-flows.md) mục 7, [operations.md](operations.md) mục 2 |
-| Dùng chung bộ giao diện với `devnotes` | Dự án anh em (blog và sổ ghi chú) dùng cùng token và component; `npm run check:ui-sync` để hai bản không lệch nhau. Có `npm run backup` cho dữ liệu | [development.md](development.md) mục 2, [operations.md](operations.md) mục 4, [../../devnotes/docs/](../../devnotes/docs/README.md) |
+| Dùng chung bộ giao diện với `devnotes` | Dự án anh em (sổ ghi chú cá nhân) dùng cùng token và component; `npm run check:ui-sync` để hai bản không lệch nhau. Có `npm run backup` cho dữ liệu | [development.md](development.md) mục 2, [operations.md](operations.md) mục 4, [../../devnotes/docs/](../../devnotes/docs/README.md) |
 
 ## Số liệu nhanh (thời điểm viết)
 
