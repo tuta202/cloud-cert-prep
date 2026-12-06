@@ -5,6 +5,10 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Changed (shared UI kit, from the devnotes UI audit)
+- **Buttons are taller on a touch screen** (small 40 px, normal 44 px; unchanged with a mouse).
+- **Secondary text is darker** (`--fg-subtle` #5b6b82, at least 4.5:1 on every light surface; it was 4.37:1 on the soft grey tiles).
+
 ### Added
 - GitHub Actions CI (`.github/workflows/ci.yml`): lint, type check and unit tests on every push to `main` and every pull request.
 - **`check:security` now runs on GitHub** (`.github/workflows/security.yml`): a local Supabase on the runner, every migration, six made-up exams from `supabase/ci-seed.sql` (the real exam bank is not in the repository), then the attack test. It runs when `supabase/`, the script or the workflow changes, and by hand. It had never run on GitHub before, so the first run may need a small fix.
