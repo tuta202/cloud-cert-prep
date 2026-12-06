@@ -8,6 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { parseGroups } from "@/lib/grouped";
 import { QUESTION_COLUMNS, type Question } from "@/types/db";
 
+export const metadata = { title: "Question" };
+
 async function QuestionPage({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;

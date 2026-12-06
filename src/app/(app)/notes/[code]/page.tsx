@@ -14,6 +14,11 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 
+export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
+  const { code } = await params;
+  return { title: `My notes · ${decodeURIComponent(code)}` };
+}
+
 type Props = { params: Promise<{ code: string }>; searchParams: Promise<{ page?: string }> };
 
 /** The notes of one exam, in question order, a page at a time. */

@@ -20,6 +20,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LocalDateTime } from "@/components/local-time";
 import { closeReports } from "./actions";
 
+export const metadata = { title: "Report" };
+
 type Question = {
   id: string;
   exam_code: string;

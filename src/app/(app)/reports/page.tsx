@@ -10,6 +10,8 @@ import { LocalDateTime } from "@/components/local-time";
 import { MarkReportsSeen } from "@/components/mark-reports-seen";
 import { NewMark } from "@/components/new-mark";
 
+export const metadata = { title: "My reports" };
+
 type Row = {
   id: string;
   exam_code: string;

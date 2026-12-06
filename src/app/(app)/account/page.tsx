@@ -6,6 +6,8 @@ import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 
+export const metadata = { title: "Account" };
+
 async function Account() {
   await connection();
   const supabase = await createClient();

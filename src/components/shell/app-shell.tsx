@@ -238,7 +238,7 @@ function Breadcrumbs({ className }: { className?: string }) {
           <li key={c.label} className="flex items-center gap-1.5">
             {i > 0 && <IconChevronRight className="size-3.5 text-fg-subtle" />}
             {c.href && i < crumbs.length - 1 ? (
-              <Link href={c.href} className="text-fg-muted transition-colors hover:text-fg">{c.label}</Link>
+              <Link href={c.href} className="inline-flex min-h-6 items-center text-fg-muted transition-colors hover:text-fg">{c.label}</Link>
             ) : (
               <span aria-current="page" className="font-medium text-fg">{c.label}</span>
             )}
@@ -261,6 +261,10 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
 
   return (
     <ToastProvider>
+      {/* First stop for the keyboard: jumps over the side bar and top bar to the page itself. */}
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-body focus:font-medium focus:text-on-brand">
+        Skip to content
+      </a>
       <div className="min-h-dvh bg-surface">
         <div className="flex min-h-dvh w-full lg:gap-8 lg:p-3">
           {/* Floating, rounded icon rail (desktop) */}
@@ -328,7 +332,7 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
               </div>
             </header>
 
-            <main className="px-4 pb-10 pt-4 sm:px-6 lg:px-0 lg:pt-1">
+            <main id="main-content" className="px-4 pb-10 pt-4 sm:px-6 lg:px-0 lg:pt-1">
               <Breadcrumbs className="mb-4 lg:hidden" />
               {children}
             </main>

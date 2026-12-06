@@ -20,6 +20,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatTile } from "@/components/ui/stat-tile";
 import { startPractice } from "./actions";
 
+export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
+  const { code } = await params;
+  return { title: decodeURIComponent(code) };
+}
+
 type Overview = {
   available: number;
   max_number: number;

@@ -5,6 +5,16 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Fixed and changed (UI audit)
+Every page was checked at phone, tablet and desktop width, light and dark, with a script (overflow, names of controls, size of tap targets, contrast, headings, landmarks) and by hand through a practice session.
+- **The practice screen no longer scrolls sideways on a phone.** The row above the question (focus, text size, "0 checked", "Finish session") could not wrap and pushed the page wider than the screen, cutting off "Finish session" and the bottom bar. It wraps now.
+- **The "open question list" button in the bottom bar showed no icon** (its padding squeezed the icon to 2 px), so on phones and tablets there was no visible way to jump to another question. Fixed.
+- **Every page has its own title** ("Progress · CloudCert Prep", "AWS · CloudCert Prep", …) instead of the same name everywhere; the practice and result pages have a heading for screen readers (the practice page had none), and the vendor page no longer skips a heading level.
+- **Skip link.** The first Tab shows "Skip to content" and jumps over the side bar and top bar.
+- **The theme menu works with the keyboard** (focus moves into it, arrows / Home / End, Escape returns to its button, Tab closes it).
+- Small tap targets enlarged: the breadcrumb, "Back to results", "Show more", "I don't know · show the answer" (at least 24 px, 32–40 px for the last two).
+- "1018 question(s)" now reads "1018 questions are" (and "1 question is"); "Statistics" on the dashboard has its own chart icon instead of repeating the target of "Study goals"; the 404 and error pages no longer sit in a second `<main>` taller than the screen; the "Edit this question" link opens with `rel="noopener noreferrer"`.
+
 ### Changed (shared UI kit, from the devnotes UI audit)
 - **Buttons are taller on a touch screen** (small 40 px, normal 44 px; unchanged with a mouse).
 - **Secondary text is darker** (`--fg-subtle` #5b6b82, at least 4.5:1 on every light surface; it was 4.37:1 on the soft grey tiles).

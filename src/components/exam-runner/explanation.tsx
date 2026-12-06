@@ -34,7 +34,7 @@ export function Explanation({ children, className }: { children: string; classNa
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="mt-2 text-meta font-medium text-fg underline underline-offset-4 transition-colors hover:text-fg-muted"
+          className="mt-1 inline-flex min-h-8 items-center text-meta font-medium text-fg underline underline-offset-4 transition-colors hover:text-fg-muted"
         >
           {open ? "Show less" : "Show more"}
         </button>

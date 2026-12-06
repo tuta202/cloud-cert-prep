@@ -11,6 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LocalDateTime } from "@/components/local-time";
 import { ReportsTabs } from "@/components/admin/reports-tabs";
 
+export const metadata = { title: "Reports" };
+
 type Row = {
   question_id: string;
   exam_code: string;

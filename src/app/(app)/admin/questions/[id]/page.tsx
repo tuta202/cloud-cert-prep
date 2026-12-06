@@ -16,6 +16,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LocalDateTime } from "@/components/local-time";
 
+export const metadata = { title: "Edit question" };
+
 type Question = {
   id: string;
   exam_code: string;

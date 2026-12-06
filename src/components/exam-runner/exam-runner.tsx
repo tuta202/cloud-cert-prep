@@ -660,7 +660,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
           <IconArrowRight className="size-4" />
         </Button>
       )}
-      <Button variant="secondary" size="lg" onClick={() => setGridOpen(true)} aria-label="Open question list" className="w-11 shrink-0 px-0 xl:hidden">
+      <Button variant="secondary" size="lg" onClick={() => setGridOpen(true)} aria-label="Open question list" className="w-11 shrink-0 px-0! xl:hidden">
         <IconGrid />
       </Button>
     </div>
@@ -692,22 +692,24 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
 
   return (
     <div className="pb-24 xl:pb-0" style={{ "--exam-scale": scale } as React.CSSProperties}>
+      {/* The page has no visible title of its own (the header row is the breadcrumb): name it for screen readers. */}
+      <h1 className="sr-only">{reviewing ? `Review: ${examTitle}` : live ? `Mock exam: ${examTitle}` : `Practice: ${examTitle}`}</h1>
       <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:gap-8">
         <div className="w-full max-w-3xl space-y-4 xl:max-w-none">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-meta">
             {reviewing ? (
-              <Link href={`/attempts/${attemptId}/result`} className="inline-flex items-center gap-1.5 text-fg-muted transition-colors hover:text-fg">
+              <Link href={`/attempts/${attemptId}/result`} className="inline-flex min-h-6 items-center gap-1.5 text-fg-muted transition-colors hover:text-fg">
                 <IconArrowLeft className="size-4" />
                 Back to results
               </Link>
             ) : (
               <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
-                <Link href="/dashboard" className="shrink-0 text-fg-muted transition-colors hover:text-fg">Dashboard</Link>
+                <Link href="/dashboard" className="inline-flex min-h-6 shrink-0 items-center text-fg-muted transition-colors hover:text-fg">Dashboard</Link>
                 <IconChevronRight className="size-3.5 shrink-0 text-fg-subtle" />
-                <Link href={`/exams/${examCode}`} className="truncate font-medium text-fg transition-colors hover:underline">{examTitle}</Link>
+                <Link href={`/exams/${examCode}`} className="inline-flex min-h-6 min-w-0 items-center truncate font-medium text-fg transition-colors hover:underline">{examTitle}</Link>
               </nav>
             )}
-            <span className="flex shrink-0 items-center gap-3">
+            <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2">
               <FocusButton />
               <TextSizeControl scale={scale} canSmaller={canSmaller} canLarger={canLarger} onSmaller={smaller} onLarger={larger} />
               <span className="text-fg-muted tabular-nums">
@@ -831,7 +833,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
             {isAdmin && q && (
               <p className="-mt-1 text-label text-fg-muted">
                 Administrator:{" "}
-                <Link href={`/admin/questions/${qid}`} target="_blank" className="font-medium text-fg underline underline-offset-4 hover:text-fg-muted">
+                <Link href={`/admin/questions/${qid}`} target="_blank" rel="noopener noreferrer" className="font-medium text-fg underline underline-offset-4 hover:text-fg-muted">
                   Edit this question
                 </Link>{" "}
                 (opens in a new tab; reload here to see the change)
@@ -965,7 +967,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                       type="button"
                       onClick={showAnswer}
                       disabled={!q || checking}
-                      className="text-meta font-medium text-fg-muted underline-offset-4 transition-colors hover:text-fg hover:underline disabled:opacity-50"
+                      className="inline-flex min-h-10 items-center text-meta font-medium text-fg-muted underline-offset-4 transition-colors hover:text-fg hover:underline disabled:opacity-50"
                     >
                       I don&apos;t know · show the answer
                     </button>
@@ -1008,7 +1010,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
         <div className="space-y-4 p-5">
           <h2 className="text-section font-semibold">{practicing ? "Finish session?" : "Review before you submit"}</h2>
           {practicing ? (
-            <p className="text-meta text-fg-muted">{`${total - answeredCount} question(s) are not checked yet and will show as skipped.`}</p>
+            <p className="text-meta text-fg-muted">{`${total - answeredCount} ${total - answeredCount === 1 ? "question is" : "questions are"} not checked yet and will show as skipped.`}</p>
           ) : (
             <>
               <p className="text-meta text-fg-muted">

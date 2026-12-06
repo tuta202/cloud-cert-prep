@@ -11,6 +11,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LocalDateTime } from "@/components/local-time";
 
+export const metadata = { title: "Users" };
+
 type UserRow = { id: string; email: string; created_at: string; last_active: string | null; is_admin: boolean; exam_count: number };
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Never");

@@ -18,6 +18,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LocalDateTime } from "@/components/local-time";
 import { restoreRevision } from "./actions";
 
+export const metadata = { title: "Question history" };
+
 type Revision = { id: number; edited_at: string; editor_email: string | null; before: unknown; after: unknown };
 type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; restored?: string; page?: string }> };
 

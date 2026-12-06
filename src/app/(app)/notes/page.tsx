@@ -10,6 +10,8 @@ import { EXAM_GRID } from "@/components/exam-card";
 import { NotesExamCard } from "@/components/notes/notes-exam-card";
 import { notesLabel, type NotesExam } from "@/lib/my-notes";
 
+export const metadata = { title: "My notes" };
+
 /** The exams the person has notes in, most recently edited first. The notes themselves are one level down, at /notes/[code]. */
 async function Exams() {
   await connection();

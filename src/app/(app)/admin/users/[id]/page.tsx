@@ -14,6 +14,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FlashMessage } from "@/components/ui/flash-message";
 import { saveAccess } from "./actions";
 
+export const metadata = { title: "User access" };
+
 type TargetUser = { id: string; email: string; created_at: string; last_sign_in_at: string | null; is_admin: boolean; exam_ids: string[] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

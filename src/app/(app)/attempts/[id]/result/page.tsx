@@ -10,6 +10,8 @@ import { Card } from "@/components/ui/card";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 
+export const metadata = { title: "Results" };
+
 function fmt(sec: number) {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
   return h ? `${h}h ${m}m ${s}s` : `${m}m ${s}s`;

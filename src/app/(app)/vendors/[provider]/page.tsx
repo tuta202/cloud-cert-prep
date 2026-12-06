@@ -8,6 +8,11 @@ import { EXAM_GRID, ExamGrid } from "@/components/exam-card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 
+export async function generateMetadata({ params }: { params: Promise<{ provider: string }> }) {
+  const { provider } = await params;
+  return { title: providerLabel(decodeURIComponent(provider)) };
+}
+
 async function VendorExams({ params }: { params: Promise<{ provider: string }> }) {
   await connection();
   const { provider } = await params;
@@ -22,6 +27,7 @@ async function VendorExams({ params }: { params: Promise<{ provider: string }> }
         title={providerLabel(slug)}
         description={`${exams.length} ${exams.length === 1 ? "exam" : "exams"} · ${questions.toLocaleString("en-US")} questions`}
       />
+      <h2 className="sr-only">Exams</h2>
       <ExamGrid exams={exams} />
     </div>
   );

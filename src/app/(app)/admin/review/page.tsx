@@ -14,6 +14,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ReportsTabs } from "@/components/admin/reports-tabs";
 import { cn } from "@/lib/cn";
 
+export const metadata = { title: "Needs review" };
+
 type Result = { total: number; items: ReviewItem[]; exams: { code: string; title: string; count: number }[] };
 type SearchParams = Promise<{ exam?: string; page?: string; saved?: string }>;
 

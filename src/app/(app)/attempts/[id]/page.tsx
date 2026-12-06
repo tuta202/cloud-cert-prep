@@ -6,6 +6,8 @@ import { getMyAccess } from "@/lib/access";
 import { ExamRunner } from "@/components/exam-runner/exam-runner";
 import { Skeleton } from "@/components/ui/skeleton";
 
+export const metadata = { title: "Exam session" };
+
 type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ q?: string }> };
 
 async function Attempt({ params, searchParams }: Params) {

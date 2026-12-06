@@ -4,6 +4,8 @@ import { ThemeMenu } from "@/components/theme-menu";
 import { IconCap, IconClock, IconNote, IconPlay } from "@/components/ui/icons";
 import { PROVIDERS } from "@/lib/providers";
 
+export const metadata = { title: "Sign in" };
+
 async function AuthError({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const { error } = await searchParams;
   if (!error) return null;
@@ -33,7 +35,11 @@ function Brand({ className }: { className?: string }) {
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <main className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+    <>
+    <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-body focus:font-medium focus:text-on-brand">
+      Skip to content
+    </a>
+    <main id="main-content" className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       {/* Brand panel (desktop) */}
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-sidebar p-12 text-sidebar-fg lg:flex">
         <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 size-[28rem] rounded-full bg-sidebar-active/20 blur-3xl" />
@@ -102,5 +108,6 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </footer>
       </section>
     </main>
+    </>
   );
 }

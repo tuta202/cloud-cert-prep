@@ -9,11 +9,13 @@ import { GoalsPanel } from "@/components/goals/goals-panel";
 import { ActivityChart } from "@/components/ui/activity-chart";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { IconClock, IconPlay, IconTarget } from "@/components/ui/icons";
+import { IconBarChart, IconClock, IconPlay } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatTile } from "@/components/ui/stat-tile";
 import { cn } from "@/lib/cn";
+
+export const metadata = { title: "Progress" };
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -162,7 +164,7 @@ export default function DashboardPage() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <section className="space-y-4">
           <h2 className="flex items-center gap-2 text-section font-semibold tracking-tight">
-            <IconTarget className="size-5 text-fg-muted" />Statistics
+            <IconBarChart className="size-5 text-fg-muted" />Statistics
           </h2>
           <Suspense fallback={<Skeleton className="h-24 rounded-2xl" />}><Statistics /></Suspense>
           <Suspense fallback={<Skeleton className="h-60 rounded-2xl" />}><Activity /></Suspense>
