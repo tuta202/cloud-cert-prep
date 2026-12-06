@@ -7,6 +7,7 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ### Added
 - GitHub Actions CI (`.github/workflows/ci.yml`): lint, type check and unit tests on every push to `main` and every pull request.
+- **`check:security` now runs on GitHub** (`.github/workflows/security.yml`): a local Supabase on the runner, every migration, six made-up exams from `supabase/ci-seed.sql` (the real exam bank is not in the repository), then the attack test. It runs when `supabase/`, the script or the workflow changes, and by hand. It had never run on GitHub before, so the first run may need a small fix.
 
 ### Fixed
 - **The browser's Back and Forward buttons now ask before leaving a page with unsaved work** (answers of a running exam that are not saved yet, a question being edited, the ticked exams of a user), like a click on a link already did. It uses the Navigation API; a browser without it behaves as before.
