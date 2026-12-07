@@ -1,6 +1,6 @@
 # Mô hình dữ liệu, hàm RPC và quy trình import
 
-Nguồn sự thật là thư mục `supabase/migrations/` (24 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
+Nguồn sự thật là thư mục `supabase/migrations/` (25 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
 
 ## 1. Bảng (schema `public`)
 
@@ -75,7 +75,7 @@ Tất cả bị thu hồi quyền với `anon`; chỉ `authenticated` gọi đư
 |---|---|---|
 | `get_my_access()` | security definer | `{is_admin, exam_ids, unseen_answers, open_reports}` của người gọi. Hai số cuối là badge ở menu (phản hồi chưa đọc cho report của mình; số câu có report đang mở, chỉ tính cho admin, người khác luôn 0), gộp vào đây để layout chỉ gọi DB một lần. |
 | `is_admin()`, `my_exam_ids()` | security definer | Admin → mọi exam đã publish; còn lại → exam trong `exam_access`. Dùng trong RLS. |
-| `create_attempt(exam, mode, config)` | security definer | Kiểm tra quyền exam, chọn câu (nguồn: tất cả / chưa làm / đã đánh dấu / có ghi chú; khoảng số câu; số lượng; xáo trộn), đặt hạn giờ cho thi thử. |
+| `create_attempt(exam, mode, config)` | security definer | Kiểm tra quyền exam, chọn câu (nguồn: tất cả / chưa làm / đã đánh dấu / có ghi chú; khoảng số câu; số lượng; xáo trộn), đặt hạn giờ cho thi thử. **Thi thử là nguyên tử:** một người không thể có hai bài thi thử đang chạy của cùng một exam, kể cả khi hai yêu cầu tới cùng lúc (bấm đúp, hai tab): việc kiểm "đã có bài đang chạy chưa" nằm trong hàm, sau một khoá theo (người, exam), nên yêu cầu thứ hai đợi, thấy bài đang chạy và bị từ chối (migration `20261207000200_one_running_exam`). |
 | `start_practice(exam, config)` | security definer | Tạo phiên luyện tập **và** đóng phiên luyện tập cũ trong cùng một transaction (chọn rỗng thì phiên cũ còn nguyên). |
 | `save_answer(attempt, question, selected)` | security definer | Lưu đáp án (không chấm). Từ chối khi bài đã đóng hoặc quá hạn + 5 s. |
 | `check_answer(…)` | security definer | Chấm một câu và trả `correct_answers` + `explanation`. Chỉ khi bài cho phép lộ đáp án (xem `private.can_reveal`). |

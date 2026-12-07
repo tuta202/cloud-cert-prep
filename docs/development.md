@@ -9,7 +9,7 @@ npm test                # Vitest: validate import, câu hỏi nhóm, validate fo
 npm run lint && npx tsc --noEmit
 npm run build           # bắt lỗi server-only, cache component…
 npm run check:ui-sync   # so bộ UI dùng chung với repo devnotes (../devnotes); bỏ qua nếu không có thư mục đó
-npm run check:security  # tấn công thử API local như người ngoài (216 phép thử); cần `supabase start` **và đã áp mọi migration** trong `supabase/migrations/` (nếu thiếu, script dừng sớm với lỗi kiểu `relation ... does not exist`)
+npm run check:security  # tấn công thử API local như người ngoài (217 phép thử, đếm thật ngày 2026-12-07); cần `supabase start` **và đã áp mọi migration** trong `supabase/migrations/` (nếu thiếu, script dừng sớm với lỗi kiểu `relation ... does not exist`)
 ```
 
 `check:security` tạo tài khoản tạm bằng Admin API (khoá service local), xoá sau khi chạy, và từ chối chạy nếu URL không phải localhost. Nếu bị ngắt giữa chừng có thể để lại tài khoản `*@example.test`;
@@ -29,6 +29,7 @@ xoá bằng `delete from auth.users where email like '%@example.test'` ở DB lo
 - **Luật kiểm tra câu hỏi chỉ có một nơi:** `src/lib/question-validation.ts` (`prepareQuestion`). Import và form sửa đều gọi nó; đừng viết lại luật ở chỗ khác. `admin_update_question` chỉ kiểm tra thêm cấu trúc cơ bản ở DB.
 - **Bộ UI dùng chung với devnotes là bản sao chép tay.** Danh sách file nằm ở `scripts/check-ui-sync.mjs` (`components/ui/*` dùng chung, `lib/cn|paging|theme|theme-init`, token CSS trong `globals.css`). Sửa một file trong danh sách thì sửa cả bên kia rồi chạy `npm run check:ui-sync` ở cả hai repo; `tint.ts`, `zoom-image.tsx`, `sign-in-form.tsx`, `theme-menu.tsx` khác nhau có chủ đích nên không nằm trong danh sách.
 - **PWA:** `proxy.ts` phải loại `manifest.webmanifest` và `sw.js` khỏi matcher: trình duyệt tải hai file này không kèm cookie, nếu qua proxy sẽ bị chuyển về trang đăng nhập và app không cài được (`tests/pwa.test.ts` canh điều này). Service worker (`public/sw.js`) **cố ý không lưu trang** (trang chứa đáp án và ghi chú của từng người, máy dùng chung sẽ lộ sau khi đăng xuất); chỉ lưu `/_next/static/` và hiện trang "offline" khi mất mạng. Đổi `VERSION` trong `sw.js` để làm mới cache. Service worker chỉ đăng ký ở production, nên muốn thử phải `npm run build && npm start`.
+- **`git pull` có thể kéo theo migration mới, và DB local sẽ tụt lại** (trang hoặc `check:security` báo lỗi vì thiếu hàm/cột). Áp bằng `npx supabase migration up`; dump trước (`docker exec supabase_db_cloud-cert-prep pg_dump …`) nếu dữ liệu local quan trọng.
 - **Chế độ tập trung** là thuộc tính `data-focus` trên `<html>` (`lib/use-focus-mode.ts`), chỉ `exam-runner` bật/tắt và luôn tắt khi rời trang. Phần tử nào của khung trang cần ẩn thì gắn `data-focus-hide` (đã có ở thanh bên và thanh trên); thanh thao tác cố định dưới đáy dùng `data-focus-bar` để bỏ khoảng chừa cho thanh bên.
 - **Mọi RPC mới** phải: `revoke execute … from public, anon`, tự kiểm tra quyền, đặt `search_path`; bảng mới phải bật RLS. Rồi thêm phép thử vào `scripts/security-check.mjs`.
 

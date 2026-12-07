@@ -95,6 +95,8 @@ src/
     admin/                     form cấp quyền, form tạo tài khoản
     goals/                     Study goals: thẻ mục tiêu (dải màu theo hãng, logo chứng chỉ, liên kết tới exam), hộp thoại đặt mục tiêu, khối trên dashboard
     ui/                        nút, input, dialog, toast, icon… (không dùng thư viện UI ngoài)
+    notes/                     thẻ exam của trang My notes
+    (gốc)                      sign-in-form, theme-menu, markdown, zoom-image, service-worker, use-leave-warning (hỏi trước khi rời trang còn việc dở), use-menu (bàn phím cho menu)
   lib/
     supabase/{client,server,proxy,admin}.ts   bốn kiểu client (trình duyệt / server / proxy / service_role)
     admin-guard.ts            kiểm tra "người gọi là admin" trước khi dùng service_role; tải tài khoản đích; ghi nhật ký
@@ -104,9 +106,12 @@ src/
     auth-validation.ts         kiểm tra form đăng nhập + việc thông báo lỗi Auth
     goals.ts                   mục tiêu học: luật form (khớp DB), nhãn đếm ngược / chuỗi / nhịp độ (thuần, có test)
     theme*.ts, reading-scale.ts   giao diện Sáng/Tối, cỡ chữ (localStorage)
+    my-notes.ts, reports.ts, review-queue.ts, question-diff.ts, question-validation.ts   ghi chú theo exam, báo lỗi, hàng đợi review, so sánh trước/sau khi sửa câu, luật form sửa câu (thuần, có test)
+    paging.ts, providers.ts, tint.ts   phân trang, danh mục hãng, màu theo hãng
 scripts/                       import dữ liệu, logo, kiểm thử bảo mật, kiểm tra đồng bộ UI với devnotes
-supabase/migrations/           24 file SQL, áp dụng theo thứ tự tên
-tests/                         Vitest: validate import, câu nhóm, validate form, mục tiêu học
+supabase/migrations/           25 file SQL, áp dụng theo thứ tự tên (+ supabase/ci-seed.sql: đề giả cho job bảo mật trên GitHub)
+tests/                         Vitest (10 tệp): validate import và đề, câu nhóm, validate form, mục tiêu học, báo lỗi, ghi chú theo exam, so sánh câu hỏi, phân trang, PWA (hai test cần file đề thật trong data/ bị bỏ qua khi không có)
+.github/workflows/             ci.yml (lint, kiểu, test) và security.yml (check:security trên Supabase local dựng trên runner)
 ```
 
 ## 6. Thiết kế màn làm bài (`ExamRunner`)

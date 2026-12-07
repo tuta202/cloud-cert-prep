@@ -1,6 +1,6 @@
 # CloudCert Prep — tài liệu hệ thống
 
-> Cập nhật lần cuối: 2026-12-06 (danh sách 20 mục mỗi trang, tiêu đề trang gọn một hàng; trước đó: viết lại trang này cho dễ đọc, thêm [business-flows.md](business-flows.md)). Đây là điểm bắt đầu: đọc trang này trước.
+> Cập nhật lần cuối: 2026-12-07 (rà soát lại số liệu: 25 migration, 217 phép thử bảo mật; trước đó: danh sách 20 mục mỗi trang, tiêu đề trang gọn một hàng; trước đó: viết lại trang này cho dễ đọc, thêm [business-flows.md](business-flows.md)). Đây là điểm bắt đầu: đọc trang này trước.
 
 ## Hệ thống này là gì
 
