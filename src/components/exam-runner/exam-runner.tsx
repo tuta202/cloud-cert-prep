@@ -119,12 +119,11 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       const st = data as {
         answers: { question_id: string; selected: string[]; is_correct: boolean | null }[];
         bookmarks: string[];
-        notes: (string | { question_id: string; content: string })[]; // ids only; older servers also sent the text
+        notes: string[];
       };
       setAnswers(Object.fromEntries(st.answers.map((a) => [a.question_id, { selected: a.selected, isCorrect: a.is_correct }])));
       setBookmarks(new Set(st.bookmarks));
-      setNoted(new Set(st.notes.map((n) => (typeof n === "string" ? n : n.question_id))));
-      setNotes(Object.fromEntries(st.notes.filter((n) => typeof n !== "string").map((n) => [n.question_id, n.content])));
+      setNoted(new Set(st.notes));
       setStateLoaded(true);
     })();
     return () => {

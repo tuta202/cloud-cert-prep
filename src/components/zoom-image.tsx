@@ -18,7 +18,7 @@ export function ZoomImage({ src, alt }: { src: string; alt: string }) {
         aria-label={alt ? `Enlarge image: ${alt}` : "Enlarge image"}
         className="block max-w-full cursor-zoom-in rounded-lg"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- Markdown images have no known width and height, which next/image needs */}
         <img
           src={src}
           alt={alt}
@@ -44,7 +44,7 @@ export function ZoomImage({ src, alt }: { src: string; alt: string }) {
               >
                 <IconClose className="size-5" />
               </button>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- Markdown images have no known width and height, which next/image needs */}
               <img
                 src={src}
                 alt={alt}

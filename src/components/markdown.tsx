@@ -22,7 +22,7 @@ export function Markdown({ children, className = "", zoom = true }: { children: 
             typeof src !== "string" ? null : zoom ? (
               <ZoomImage src={src} alt={alt ?? ""} />
             ) : (
-              // eslint-disable-next-line @next/next/no-img-element
+              // eslint-disable-next-line @next/next/no-img-element -- Markdown images have no known width and height, which next/image needs
               <img src={src} alt={alt ?? ""} loading="lazy" className="h-auto max-w-full rounded-lg border border-border" />
             ),
         }}
