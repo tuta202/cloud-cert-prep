@@ -56,7 +56,7 @@ function ReportForm({ onClose, guard, onTyped, onSubmit, canReportSolution, alre
   }
 
   return (
-    <form onSubmit={send} className="space-y-4 p-5">
+    <form method="post" onSubmit={send} className="space-y-4 p-5">
       <div className="space-y-1">
         <h2 className="text-section font-semibold">Report a problem</h2>
         <p className="text-meta text-fg-muted">

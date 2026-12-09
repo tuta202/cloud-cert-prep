@@ -69,7 +69,7 @@ export function QuestionGrid({ questionIds, index, page, answers, bookmarks, fla
         </div>
       </div>
 
-      <form onSubmit={submitJump} className="flex gap-2">
+      <form method="post" onSubmit={submitJump} className="flex gap-2">
         <Input
           value={jump}
           onChange={(e) => setJump(e.target.value)}
