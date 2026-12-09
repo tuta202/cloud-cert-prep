@@ -1,58 +1,9 @@
 // `npm run check:security`: black-box access test against the LOCAL stack, as three outsiders with the public key (signed out, no exam access, exam X wanting exam Y). Run it after any change to RLS, grants or functions. It refuses anything but localhost, so it never creates accounts on the cloud.
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { localStack } from "./lib/check-kit.mjs";
 
-const env = Object.fromEntries(
-  readFileSync(new URL("../.env.local", import.meta.url), "utf8")
-    .split("\n").filter((l) => l.includes("="))
-    .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]),
-);
-const URL_ = env.NEXT_PUBLIC_SUPABASE_URL;
-const KEY = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(URL_ ?? "")) {
-  console.error(`Refusing to run: NEXT_PUBLIC_SUPABASE_URL is "${URL_}", not a local Supabase.`);
-  process.exit(2);
-}
-const DB_CONTAINER = process.env.SUPABASE_DB_CONTAINER ?? "supabase_db_cloud-cert-prep";
-const sql = (s) =>
-  execFileSync("docker", ["exec", "-i", DB_CONTAINER, "psql", "-U", "postgres", "-d", "postgres", "-At", "-F", " ", "-c", s]).toString().trim();
-
-async function call(method, path, { token, body, headers = {} } = {}) {
-  const r = await fetch(`${URL_}${path}`, {
-    method,
-    headers: { apikey: KEY, Authorization: `Bearer ${token ?? KEY}`, "Content-Type": "application/json", ...headers },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const text = await r.text();
-  let json;
-  try { json = JSON.parse(text); } catch { json = text; }
-  return { status: r.status, json };
-}
-
-const short = (x) => (JSON.stringify(x) ?? "").slice(0, 160);
-const denied = (r) => r.status >= 400;
-const emptyOrDenied = (r) => r.status >= 400 || (Array.isArray(r.json) && r.json.length === 0);
-let failed = 0;
-function check(name, ok, detail) {
-  if (!ok) failed++;
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `  <-- ${short(detail)}`}`);
-}
+const { sql, call, denied, emptyOrDenied, check, signUp, dropUsers, done } = localStack("supabase_db_cloud-cert-prep");
 const PATCH = { Prefer: "return=representation" };
 const NIL = "00000000-0000-0000-0000-000000000000";
-
-// Self sign-up is switched off, so test accounts are created the way an admin's server does it: through the Admin API
-// with the local service key (never printed, and the script refuses to run against anything but localhost).
-const SERVICE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
-async function signUp(prefix) {
-  if (!SERVICE_KEY) throw new Error("SUPABASE_SERVICE_ROLE_KEY (local) is needed in .env.local to create test accounts.");
-  const email = `${prefix}-${Date.now()}@example.test`;
-  const password = "Test-pass-12345";
-  const made = await call("POST", "/auth/v1/admin/users", { token: SERVICE_KEY, body: { email, password, email_confirm: true } });
-  if (!made.json.id) throw new Error(`could not create test account: ${short(made)}`);
-  const login = await call("POST", "/auth/v1/token?grant_type=password", { body: { email, password } });
-  if (!login.json.access_token) throw new Error(`test account could not sign in: ${short(login)}`);
-  return { token: login.json.access_token, uid: made.json.id };
-}
 
 const created = [];
 const restores = []; // questions the editing checks change, put back in `finally`
@@ -620,10 +571,7 @@ try {
     } catch { /* best effort */ }
   }
   try { sql(`update public.exams e set question_count=(select count(*) from public.questions x where x.exam_id=e.id and x.is_active and not x.needs_review)`); } catch { /* best effort */ }
-  for (const id of created) {
-    try { sql(`delete from auth.users where id='${id}'`); } catch { /* best effort */ }
-  }
+  dropUsers(created);
 }
 
-console.log(failed === 0 ? "\nAll checks passed." : `\n${failed} check(s) FAILED.`);
-process.exit(failed === 0 ? 0 : 1);
+done();
