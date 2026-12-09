@@ -17,14 +17,7 @@ export type PreviewGroup = { id: string; promptNode: React.ReactNode | null; cho
 // Only the explanation is rendered in the browser, and only after "Show answer": load the Markdown code on demand.
 const Markdown = dynamic(() => import("@/components/markdown").then((m) => m.Markdown), { ssr: false });
 
-/**
- * A question on its own, opened from a note. Nothing about answering is recorded: there are no options to pick
- * and no session; "Show answer" only reads the solution. The note stays editable.
- *
- * The question text and the options are rendered on the server and arrive as ready-made nodes, so the Markdown
- * library and the database client never ship to the browser for this page; the database is reached through
- * server actions instead.
- */
+/** Nothing about answering is recorded here. Text and options arrive as server-rendered nodes, so the Markdown library and the database client never ship to the browser. */
 export function QuestionPreview({
   questionId, number, examTitle, examCode, initialNote, questionNode, optionNodes, groups,
 }: {
@@ -131,7 +124,6 @@ export function QuestionPreview({
         )}
       </article>
 
-      {/* On wide screens the note sits beside the question and takes all the remaining width, with a taller box to write in. */}
       <aside className="xl:sticky xl:top-6 xl:[&_textarea]:min-h-80" aria-label="My note">
         <NoteEditor questionId={questionId} initial={initialNote} loaded onSaved={() => {}} persist={saveQuestionNote} />
       </aside>

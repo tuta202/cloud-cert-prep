@@ -18,7 +18,7 @@ type Props = {
   alreadyReported: boolean;
 };
 
-/** "Report a problem with this question". The form is mounted only while open, so it starts empty every time. */
+/** The form is mounted only while open, so it starts empty every time. */
 export function ReportDialog({ open, onClose, onSubmit, canReportSolution, alreadyReported }: Props) {
   // Details that were typed are not thrown away by a stray Esc or a click outside.
   const [typed, setTyped] = useState(false);

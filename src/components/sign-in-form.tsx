@@ -19,7 +19,7 @@ function FieldError({ id, message }: { id: string; message: string | null }) {
   );
 }
 
-/** Email + password sign-in. There is no sign-up here: an administrator creates the accounts. */
+/** No sign-up here: an administrator creates the accounts. */
 export function SignInForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");

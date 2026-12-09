@@ -7,11 +7,7 @@ import { authErrorMessage, confirmError, newPasswordError, passwordError } from 
 
 export type ChangePasswordState = { error?: string; done?: boolean };
 
-/**
- * Change your own password. The current password is checked first, on the server, with a throw-away client so the real
- * session is untouched (a session left open on a shared computer cannot silently change it). The "must change it" mark
- * is cleared only after the new password was saved, so it cannot be cleared without a password actually being set.
- */
+/** The current password is checked with a throw-away client, so a session left open on a shared computer cannot change it. The "must change it" mark is cleared only after the new password is saved. */
 export async function changePassword(_prev: ChangePasswordState, formData: FormData): Promise<ChangePasswordState> {
   const current = String(formData.get("current") ?? "");
   const next = String(formData.get("next") ?? "");

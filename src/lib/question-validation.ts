@@ -5,7 +5,6 @@ import { parseGroupAnswer, parseGroups } from "./grouped";
  * (scripts/lib/questions.ts) and by the admin's question editor, so the two cannot disagree.
  */
 
-/** Non-breaking spaces become ordinary spaces, then the ends are trimmed. */
 export const clean = (s: string) => s.replace(/ /g, " ").trim();
 
 export type QuestionInput = { question_text: string; options: string[]; correct_answers: string[]; explanation?: string };

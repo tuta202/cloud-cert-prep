@@ -261,13 +261,11 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
 
   return (
     <ToastProvider>
-      {/* First stop for the keyboard: jumps over the side bar and top bar to the page itself. */}
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-body focus:font-medium focus:text-on-brand">
         Skip to content
       </a>
       <div className="min-h-dvh bg-surface">
         <div className="flex min-h-dvh w-full lg:gap-8 lg:p-3">
-          {/* Floating, rounded icon rail (desktop) */}
           <aside data-focus-hide className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-[72px] shrink-0 self-start lg:block">
             <div className="flex h-full flex-col items-center rounded-[22px] bg-sidebar py-5 shadow-xl shadow-slate-900/10">
               <Logo />
@@ -278,7 +276,6 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
             </div>
           </aside>
 
-          {/* Mobile drawer */}
           <Dialog open={drawer} onClose={() => setDrawer(false)} label="Navigation" variant="left">
             <div className="flex h-full min-h-dvh flex-col bg-sidebar p-4 text-sidebar-fg">
               <div className="mb-6 flex items-center justify-between">

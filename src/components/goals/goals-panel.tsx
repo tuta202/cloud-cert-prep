@@ -8,7 +8,6 @@ import { MAX_GOALS, type Goal } from "@/lib/goals";
 import { GoalCard } from "./goal-card";
 import { GoalDialog, type GoalExam } from "./goal-dialog";
 
-/** The "Study goals" section of the dashboard: a card per goal and the dialog that creates or edits one. */
 export function GoalsPanel({ goals, exams }: { goals: Goal[]; exams: GoalExam[] }) {
   const [dialog, setDialog] = useState<{ editing: Goal | null } | null>(null);
   const canAdd = goals.length < MAX_GOALS && exams.some((e) => !goals.some((g) => g.exam_id === e.id));

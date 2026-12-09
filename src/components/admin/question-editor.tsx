@@ -30,7 +30,6 @@ type Props = {
 
 type Item = { key: number; text: string; correct: boolean };
 
-/** Edit one question: text, options, correct answers and explanation, with a live preview of the Markdown. */
 export function QuestionEditor({ id, questionText, options, correctAnswers, explanation, grouped, prefixed, cancelHref, returnTo }: Props) {
   const [state, formAction, pending] = useActionState<EditQuestionState, FormData>(saveQuestion, {});
   const [text, setText] = useState(questionText);

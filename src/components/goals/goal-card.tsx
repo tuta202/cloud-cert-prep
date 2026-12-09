@@ -13,7 +13,7 @@ import type { GoalExam } from "./goal-dialog";
 const weekday = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
 const longDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
 
-/** The certificate's logo on a white tile, as on the exam cards, so badges and vendor marks look alike on every pastel background. */
+/** A white tile, so badges and vendor marks look alike on every pastel background. */
 function LogoTile({ url }: { url: string | null }) {
   return (
     <span className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-black/5" aria-hidden>
@@ -26,10 +26,6 @@ function LogoTile({ url }: { url: string | null }) {
   );
 }
 
-/**
- * One exam's goal. The top band carries the certificate (logo, name, vendor and code) on the vendor's colour, like the exam cards,
- * and links to the exam. Below it: the countdown, today's progress against the daily target, the streak and the last seven days.
- */
 export function GoalCard({ goal, exam, index = 0, onEdit }: { goal: Goal; exam?: GoalExam; index?: number; onEdit: () => void }) {
   const done = goal.today >= goal.daily_target;
   const pct = todayPercent(goal.today, goal.daily_target);
@@ -90,8 +86,7 @@ export function GoalCard({ goal, exam, index = 0, onEdit }: { goal: Goal; exam?:
             <IconFlame className={cn("size-4", goal.streak > 0 && "text-warning-fg")} />
             {streakLabel(goal.streak)}
           </p>
-          {/* Seven equal columns across the card. A day shows a tick when the target was reached, the number of answers when it was
-              not, and a dashed empty circle when there were none. Today is marked by a ring and the word "Today". */}
+          {/* A tick when the target was reached, the count when it was not, a dashed circle when there were none; today has a ring. */}
           <ol className="mt-3 grid grid-cols-7 gap-1" aria-label="Last 7 days">
             {goal.last7.map((d, i) => {
               const isToday = i === goal.last7.length - 1;

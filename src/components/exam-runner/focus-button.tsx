@@ -5,10 +5,7 @@ import { toggleFocusMode, useFocusMode } from "@/lib/use-focus-mode";
 
 const corners = (inward: boolean) => (inward ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5");
 
-/**
- * Focus mode toggle in the exam header: the icon points outwards (go full window) or inwards (come back), and the
- * button is outlined while it is on. The text stays "Focus" (hidden on phones) so the row does not shift when it is pressed.
- */
+/** The text stays "Focus" (hidden on phones), so the row does not shift when it is pressed. */
 export function FocusButton() {
   const on = useFocusMode();
   return (

@@ -7,13 +7,7 @@ import { isUuid } from "@/lib/admin-guard";
 import { asSnapshot, sameContent } from "@/lib/question-diff";
 import { prepareQuestion } from "@/lib/question-validation";
 
-/**
- * Put a question back the way it was before one of its edits.
- *
- * It is an ordinary edit with the old content: the same rules run (`prepareQuestion`), `admin_update_question` checks the
- * caller is an administrator with their own session, and a new revision is written. So the history only grows, and a
- * restore can itself be undone. Results go back to the page as short codes, which the page turns into fixed sentences.
- */
+/** An ordinary edit with the old content: the same rules and admin check run and a new revision is written, so the history only grows and a restore can be undone. */
 export async function restoreRevision(formData: FormData) {
   const questionId = String(formData.get("questionId") ?? "");
   const revisionId = String(formData.get("revisionId") ?? "");

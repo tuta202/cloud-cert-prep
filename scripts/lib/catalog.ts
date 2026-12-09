@@ -1,14 +1,9 @@
-/**
- * Maps a question-bank file name (without .json) to the exam it belongs to.
- * The files themselves carry no exam title, so it lives here. Edit titles in the DB afterwards if you like.
- * Where the official title is not certain the title is just the vendor + exam code.
- */
+/** The bank files carry no exam title, so it lives here. Where the official title is uncertain it is the vendor + exam code. */
 export type CatalogEntry = { code: string; title: string; provider: string };
 
 const e = (provider: string, code: string, title: string): CatalogEntry => ({ provider, code, title });
 
 export const CATALOG: Record<string, CatalogEntry> = {
-  // AWS
   "aws-certified-advanced-networking-specialty-ans-c01": e("aws", "ANS-C01", "AWS Certified Advanced Networking – Specialty"),
   "aws-certified-ai-practitioner-aif-c01": e("aws", "AIF-C01", "AWS Certified AI Practitioner"),
   "aws-certified-cloud-practitioner-clf-c02": e("aws", "CLF-C02", "AWS Certified Cloud Practitioner"),
@@ -25,7 +20,6 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "aws-certified-solutions-architect-associate-saa-c03": e("aws", "SAA-C03", "AWS Certified Solutions Architect – Associate"),
   "aws-certified-solutions-architect-professional-sap-c02": e("aws", "SAP-C02", "AWS Certified Solutions Architect – Professional"),
 
-  // Google Cloud
   "associate-cloud-engineer": e("gcp", "GCP-ACE", "Associate Cloud Engineer"),
   "associate-data-practitioner": e("gcp", "GCP-ADP", "Associate Data Practitioner"),
   "associate-google-workspace-administrator": e("gcp", "GCP-AGWA", "Associate Google Workspace Administrator"),
@@ -44,7 +38,6 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "professional-machine-learning-engineer": e("gcp", "GCP-PMLE", "Professional Machine Learning Engineer"),
   "professional-security-operations-engineer": e("gcp", "GCP-PSOE", "Professional Security Operations Engineer"),
 
-  // Microsoft
   "ab-210": e("microsoft", "AB-210", "Microsoft AB-210"),
   "ab-250": e("microsoft", "AB-250", "Microsoft AB-250"),
   "ab-400": e("microsoft", "AB-400", "Microsoft AB-400"),
@@ -71,7 +64,6 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "sc-500": e("microsoft", "SC-500", "Microsoft SC-500"),
   "sc-900": e("microsoft", "SC-900", "Security, Compliance, and Identity Fundamentals (SC-900)"),
 
-  // CompTIA
   "220-1201": e("comptia", "220-1201", "CompTIA A+ Core 1 (220-1201)"),
   "220-1202": e("comptia", "220-1202", "CompTIA A+ Core 2 (220-1202)"),
   "ca1-005": e("comptia", "CA1-005", "CompTIA CA1-005"),
@@ -93,7 +85,6 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "sy0-801": e("comptia", "SY0-801", "CompTIA Security+ (SY0-801)"),
   "xk0-006": e("comptia", "XK0-006", "CompTIA Linux+ (XK0-006)"),
 
-  // PMI
   "capm": e("pmi", "CAPM", "Certified Associate in Project Management (CAPM)"),
   "cpmai": e("pmi", "CPMAI", "PMI Certified Professional in Managing AI (CPMAI)"),
   "dassm": e("pmi", "DASSM", "Disciplined Agile Scrum Master (DASSM)"),
@@ -107,14 +98,12 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "pmo-cp": e("pmi", "PMO-CP", "PMO Certified Professional (PMO-CP)"),
   "pmp": e("pmi", "PMP", "Project Management Professional (PMP)"),
 
-  // Scrum.org
   "psk-i": e("scrum", "PSK-I", "Professional Scrum with Kanban (PSK I)"),
   "psm-i": e("scrum", "PSM-I", "Professional Scrum Master (PSM I)"),
   "psm-ii": e("scrum", "PSM-II", "Professional Scrum Master (PSM II)"),
   "pspo-i": e("scrum", "PSPO-I", "Professional Scrum Product Owner (PSPO I)"),
   "pspo-ii": e("scrum", "PSPO-II", "Professional Scrum Product Owner (PSPO II)"),
 
-  // ISTQB
   "ata": e("istqb", "ATA", "ISTQB ATA"),
   "atm": e("istqb", "ATM", "ISTQB ATM"),
   "atta": e("istqb", "ATTA", "ISTQB ATTA"),
@@ -134,7 +123,6 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "ctfl-v4-0": e("istqb", "CTFL-4.0", "ISTQB Foundation Level v4.0 (CTFL)"),
   "istqb-agile-public": e("istqb", "ISTQB-AGILE", "ISTQB Agile (public)"),
 
-  // NVIDIA
   "nca-aiio": e("nvidia", "NCA-AIIO", "NVIDIA NCA-AIIO"),
   "nca-genl": e("nvidia", "NCA-GENL", "NVIDIA NCA-GENL"),
   "nca-genm": e("nvidia", "NCA-GENM", "NVIDIA NCA-GENM"),
@@ -144,7 +132,6 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "ncp-aio": e("nvidia", "NCP-AIO", "NVIDIA NCP-AIO"),
   "ncp-ousd": e("nvidia", "NCP-OUSD", "NVIDIA NCP-OUSD"),
 
-  // Claude
   "cca-f": e("claude", "CCA-F", "Claude CCA-F"),
   "ccao-f": e("claude", "CCAO-F", "Claude CCAO-F"),
   "ccar-p": e("claude", "CCAR-P", "Claude CCAR-P"),

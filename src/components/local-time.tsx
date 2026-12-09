@@ -13,11 +13,7 @@ function format(iso: string, hourOnly: boolean) {
   return `${d.toLocaleDateString("en-GB", DATE)}, ${d.toLocaleTimeString("en-GB", HOUR)}h`;
 }
 
-/**
- * A timestamp in the viewer's own time zone. The server renders in UTC, so the text is filled in on the client
- * (the server snapshot is empty) to avoid showing UTC hours to someone in another zone.
- * `hourOnly` drops the minutes: "30 Nov 2026, 21h".
- */
+/** The server renders in UTC, so the text is filled in on the client. `hourOnly`: "30 Nov 2026, 21h". */
 export function LocalDateTime({ iso, fallback = "Never", hourOnly = false }: { iso: string | null; fallback?: string; hourOnly?: boolean }) {
   const text = useSyncExternalStore(
     noSubscribe,

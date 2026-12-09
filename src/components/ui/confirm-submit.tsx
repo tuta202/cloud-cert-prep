@@ -16,10 +16,7 @@ type Props = {
   disabled?: boolean;
 };
 
-/**
- * A submit button that asks first. It sits inside a <form>: the trigger opens a dialog and
- * "confirm" submits that form (server action included), "cancel" leaves everything untouched.
- */
+/** Sits inside a <form>: "confirm" submits that form, "cancel" leaves everything untouched. */
 export function ConfirmSubmit({ children, title, description, confirmLabel, variant = "primary", size, className, disabled }: Props) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);

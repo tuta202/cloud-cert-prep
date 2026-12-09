@@ -9,7 +9,7 @@ import { providerLabel, providerRank } from "@/lib/providers";
 
 export type AccessExam = { id: string; code: string; title: string; provider: string; question_count: number };
 
-/** Tick the exams a user may use. Submits every ticked exam id as `exam`, plus the `userId`. */
+/** Submits every ticked exam id as `exam`, plus `userId`. */
 export function AccessForm({ userId, exams, initial, action }: { userId: string; exams: AccessExam[]; initial: string[]; action: (formData: FormData) => void | Promise<void> }) {
   const [selected, setSelected] = useState(() => new Set(initial));
   const [filter, setFilter] = useState("");

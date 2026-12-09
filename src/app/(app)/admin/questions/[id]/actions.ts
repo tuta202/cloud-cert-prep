@@ -13,14 +13,9 @@ export type EditQuestionState = { errors?: string[] };
 const lines = (v: FormDataEntryValue | null) =>
   String(v ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
-/** "only 1 option(s)" -> "Only 1 option(s)." */
 const sentence = (p: string) => p.charAt(0).toUpperCase() + p.slice(1) + ".";
 
-/**
- * Save an edited question. The same rules the import applies (`prepareQuestion`) run first, so a question saved here is
- * always one learners can be shown. `admin_update_question` then checks that the caller is an administrator with their
- * own session and records the change, so no elevated key is involved.
- */
+/** Runs the import's own rules (`prepareQuestion`) first, so a saved question can always be shown. `admin_update_question` checks the caller is an admin with their own session: no elevated key. */
 export async function saveQuestion(_prev: EditQuestionState, formData: FormData): Promise<EditQuestionState> {
   const id = String(formData.get("id") ?? "");
   if (!isUuid(id)) return { errors: ["That question was not found."] };

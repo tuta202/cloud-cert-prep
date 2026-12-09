@@ -21,7 +21,6 @@ export const providerShort = (slug: string) => PROVIDERS.find((p) => p.slug === 
 
 export type Vendor = { slug: string; label: string; short: string; count: number };
 
-/** Vendors that have at least one exam, in display order, with their exam counts. */
 export function vendorsOf(exams: { provider: string }[]): Vendor[] {
   const counts = new Map<string, number>();
   for (const e of exams) counts.set(e.provider, (counts.get(e.provider) ?? 0) + 1);

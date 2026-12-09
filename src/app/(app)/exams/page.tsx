@@ -11,7 +11,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata = { title: "All exams" };
 
-/** Every exam the person may use, one section per vendor. The dashboard only shows progress; this is the catalogue. */
 async function Catalogue() {
   await connection();
   let list;

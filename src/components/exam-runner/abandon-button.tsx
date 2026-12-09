@@ -3,7 +3,6 @@
 import { abandonTimed } from "@/app/(app)/exams/[code]/actions";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 
-/** Discard a timed exam that is still running. */
 export function AbandonButton({ attemptId, code }: { attemptId: string; code: string }) {
   return (
     <form action={abandonTimed}>

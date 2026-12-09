@@ -4,11 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { Button, buttonClass } from "@/components/ui/button";
 
-/**
- * Error boundary of the exam screen and the result page. It sits inside the app shell, so the navigation stays and only this
- * page is replaced. `retry()` fetches the page again: the attempt is read from the database, so answers that were already
- * saved are back; an answer chosen in the last moments before the crash may not have reached the server.
- */
+/** `retry()` reads the attempt again from the database: saved answers come back; one chosen in the last moments may be lost. */
 export default function AttemptError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);

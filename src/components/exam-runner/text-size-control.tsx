@@ -2,7 +2,6 @@
 
 import { cn } from "@/lib/cn";
 
-/** A− / A+ for the reading size of the question, options and explanation. */
 export function TextSizeControl({
   scale, canSmaller, canLarger, onSmaller, onLarger, className,
 }: { scale: number; canSmaller: boolean; canLarger: boolean; onSmaller: () => void; onLarger: () => void; className?: string }) {

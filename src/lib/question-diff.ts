@@ -20,7 +20,6 @@ export function asSnapshot(v: unknown): Snapshot | null {
   return { question_text: o.question_text, options: o.options, correct_answers: o.correct_answers, explanation: typeof o.explanation === "string" ? o.explanation : "" };
 }
 
-/** What an edit changed, field by field (only the fields that differ). */
 export function changedFields(before: Snapshot, after: Snapshot): FieldChange[] {
   return FIELDS.flatMap(({ field, label, show }) => {
     const b = show(before);

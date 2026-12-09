@@ -1,15 +1,4 @@
-/*
- * Service worker: makes the site installable and keeps it usable on a weak connection.
- *
- *   - /_next/static/*   (scripts, styles, fonts: their file names change when the content does)   cache first
- *   - page loads        network only; when the network fails, a short "you are offline" page
- *   - everything else   (API calls to Supabase, images, form posts...)                            never touched: the browser does it
- *
- * Pages are deliberately NOT saved. They hold one person's answers, notes and progress, and a copy kept on a shared
- * computer would outlive signing out. An exam that is already open keeps working through a dropped connection by itself
- * (it queues the answers and retries); only reloading the page needs the network.
- * To change what is cached, change VERSION: old caches are deleted when the new worker starts.
- */
+/* Caches only /_next/static (file names change with the content) and an offline page. Pages are deliberately NOT saved: they hold one person's answers and notes, and a copy on a shared computer would outlive signing out. To change what is cached, change VERSION. */
 const VERSION = "v1";
 const STATIC = `ccp-static-${VERSION}`;
 

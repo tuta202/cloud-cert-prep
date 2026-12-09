@@ -7,7 +7,6 @@ export type Dashboard = {
   notes: number;
   mocks: number;
   activity: { day: string; n: number }[];
-  /** study goals of the person, one per exam (see src/lib/goals.ts) */
   goals: Goal[];
   open: { id: string; mode: "practice" | "timed"; current_index: number; total: number; answered: number; started_at: string; exam_title: string }[];
 };

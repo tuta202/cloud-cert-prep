@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 
-// Lets the site be installed on a phone or laptop and opened like an app (public/sw.js and the icons in public/ complete it).
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "CloudCert Prep",

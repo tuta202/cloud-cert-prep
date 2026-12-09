@@ -39,7 +39,6 @@ type Props = {
   deadlineAt: string | null;
   startedAt: string | null;
   serverNow: string;
-  /** Administrators get a link to edit the question on screen. */
   isAdmin?: boolean;
 };
 
@@ -47,7 +46,7 @@ type Props = {
 const FS_BASE = "[font-size:calc(1rem*var(--exam-scale,1))]";
 const FS_LG = "sm:[font-size:calc(1.125rem*var(--exam-scale,1))]";
 const FS_META = "[font-size:calc(0.875rem*var(--exam-scale,1))]";
-/** Minutes-left warnings (seconds). */
+/** Seconds left at which to warn. */
 const WARN_AT = [600, 300, 60];
 
 function clock(sec: number) {
@@ -96,7 +95,6 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const [questions, setQuestions] = useState<Record<string, Question>>({});
   const [answers, setAnswers] = useState<Record<string, AnswerState>>({});
   const [bookmarks, setBookmarks] = useState<Set<string>>(new Set());
-  // Questions this person has an open report on, and whether the report dialog is showing.
   const [reported, setReported] = useState<Set<string>>(new Set());
   const [reportOpen, setReportOpen] = useState(false);
   const [flagged, setFlagged] = useState<Set<string>>(() => new Set(initialFlagged));
@@ -168,7 +166,6 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       : null;
   const noteReady = stateLoaded && (!noted.has(qid) || notes[qid] !== undefined);
 
-  // Initial load: this attempt's answers plus its bookmarks and notes, in a single call.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -200,7 +197,6 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     };
   }, [supabase, attemptId, strikeKey]);
 
-  // Load the current question plus a window around it.
   useEffect(() => {
     const ids = questionIds.slice(Math.max(0, index - 1), index + 5).filter((id) => !questions[id]);
     if (ids.length === 0) return;
@@ -246,14 +242,12 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       });
   }, [supabase, questionIds, index, stateLoaded, noted, notes]);
 
-  // Which questions already have an open report from this person (one small request when the session opens).
   useEffect(() => {
     supabase.rpc("my_reported_question_ids").then(({ data }) => {
       if (Array.isArray(data)) setReported(new Set(data as string[]));
     });
   }, [supabase]);
 
-  // Re-show the solution for questions that were already checked.
   useEffect(() => {
     if (!saved || saved.isCorrect === null || drafts[qid] !== undefined || results[qid]) return;
     supabase.rpc("reveal_answer", { p_attempt_id: attemptId, p_question_id: qid }).then(({ data, error }) => {
@@ -346,7 +340,6 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     flushRef.current = flushUnsaved;
   });
 
-  /** Live exam: remember the pick at once and save it in the background. */
   function persist(selectedNow: string[]) {
     const id = qid;
     setAnswers((prev) => ({ ...prev, [id]: { selected: selectedNow, isCorrect: null } }));
@@ -446,7 +439,6 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     });
   }
 
-  /** Grouped questions: choose the value of one row; the other rows keep their pick. */
   function pickRow(rowId: string, choice: string) {
     if (locked || !q || !groups) return;
     const next = [...selected.filter((a) => !a.startsWith(`group${rowId}:`)), groupAnswer(rowId, choice)];

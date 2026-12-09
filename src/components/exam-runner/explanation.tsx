@@ -5,7 +5,6 @@ import { Markdown } from "@/components/markdown";
 
 const LIMIT = 260; // px: about ten lines of text before it is folded
 
-/** The explanation of an answer. Long ones are folded behind "Show more" so the result stays easy to scan. */
 export function Explanation({ children, className }: { children: string; className?: string }) {
   const content = useRef<HTMLDivElement>(null);
   const [tall, setTall] = useState(false);

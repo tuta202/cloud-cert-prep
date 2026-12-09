@@ -1,16 +1,4 @@
-// Backup of the data that lives only in the database: `npm run backup` (needs .env.local with the project URL and the service-role key).
-//
-//   npm run backup                       writes backups/cloud-cert-prep-<date-time>/
-//   npm run backup -- --out <folder>     writes there instead (the folder is created)
-//
-// What you get: one compressed file per table (`<table>.jsonl.gz`, one JSON row per line), the list of accounts (`auth-users.jsonl.gz`:
-// id, email, dates and metadata) and a `manifest.json` with the row counts. It reads everything through the API with the service-role key,
-// which bypasses every rule, so run it from your own machine only and keep the result private: it holds e-mail addresses, answers,
-// notes and the correct answers of every question. `/backups/` is ignored by git.
-//
-// What it does NOT hold: passwords (the API never gives them out) and the database objects (tables, functions, policies; those are in
-// supabase/migrations). So it is the safety copy of the CONTENT: questions you edited in the app, accounts, attempts, notes, goals,
-// reports. A full restore of the database, passwords included, needs pg_dump or Supabase's own backups (see docs/operations.md).
+// `npm run backup [-- --out <folder>]`: every table and the account list as gzipped JSON lines. Uses the service-role key, which bypasses every rule: run it on your own machine and keep the result private. No passwords and no schema (a full restore is in docs/operations.md).
 import { createWriteStream, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { join, resolve } from "node:path";

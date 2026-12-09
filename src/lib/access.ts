@@ -12,10 +12,7 @@ export type Access = {
   openReports: number;
 };
 
-/**
- * Who the caller is, which exams they may use and the numbers on the menu badges. One database call per request (React `cache`), shared by the
- * layout and the page. The database enforces the same rule on questions and attempts; this is for what to show.
- */
+/** One database call per request (React `cache`), shared by the layout and the page. The database enforces the same rules; this is only for what to show. */
 export const getMyAccess = cache(async (): Promise<Access> => {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_my_access");

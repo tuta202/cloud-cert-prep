@@ -21,7 +21,6 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
 
 type Props = { params: Promise<{ code: string }>; searchParams: Promise<{ page?: string }> };
 
-/** The notes of one exam, in question order, a page at a time. */
 async function ExamNotes({ params, searchParams }: Props) {
   await connection();
   const code = decodeURIComponent((await params).code);

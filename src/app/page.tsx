@@ -40,7 +40,6 @@ export default function Home({ searchParams }: PageProps<"/">) {
       Skip to content
     </a>
     <main id="main-content" className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      {/* Brand panel (desktop) */}
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-sidebar p-12 text-sidebar-fg lg:flex">
         <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 size-[28rem] rounded-full bg-sidebar-active/20 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-24 size-[26rem] rounded-full bg-accent/10 blur-3xl" />
@@ -76,7 +75,6 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </ul>
       </aside>
 
-      {/* Sign-in */}
       <section className="relative flex flex-col items-center justify-center px-5 py-12 sm:px-8">
         {/* wrapper: ThemeMenu's own root is already `relative`, and cn() does not resolve conflicting position classes */}
         <div className="absolute right-3 top-3">

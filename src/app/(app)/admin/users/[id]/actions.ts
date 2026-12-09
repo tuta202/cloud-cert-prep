@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { adminCall, isUuid, loadManageableUser, logAdmin } from "@/lib/admin-guard";
 import { emailError, normalizeEmail, passwordError } from "@/lib/auth-validation";
 
-/** Replace the exams a user may use with the ticked ones. The database refuses anyone who is not an admin. */
+/** The database refuses anyone who is not an admin. */
 export async function saveAccess(formData: FormData) {
   const userId = String(formData.get("userId") ?? "");
   if (!isUuid(userId)) redirect("/admin/users");
@@ -22,12 +22,7 @@ export async function saveAccess(formData: FormData) {
 
 export type AccountActionState = { error?: string; done?: boolean };
 
-/**
- * Set a new password for someone else (they forgot theirs, or the first one was typed wrong).
- * Only an admin gets past `adminCall`; the target must not be an admin (admins change their own password on the Account
- * page, so one admin cannot take over another). The person is signed out everywhere and must choose their own
- * password at the next sign-in.
- */
+/** The target must not be an admin (admins change their own password on the Account page), so one admin cannot take over another. The person is signed out everywhere and must choose a new password. */
 export async function resetPassword(_prev: AccountActionState, formData: FormData): Promise<AccountActionState> {
   const call = await adminCall();
   if (!call.ok) return { error: call.error };
@@ -50,7 +45,7 @@ export async function resetPassword(_prev: AccountActionState, formData: FormDat
   return { done: true };
 }
 
-/** Fix a wrongly typed email. The account keeps its data and exam access; the person is signed out everywhere. */
+/** Keeps the account's data and exam access; the person is signed out everywhere. */
 export async function changeEmail(_prev: AccountActionState, formData: FormData): Promise<AccountActionState> {
   const call = await adminCall();
   if (!call.ok) return { error: call.error };
@@ -75,11 +70,7 @@ export async function changeEmail(_prev: AccountActionState, formData: FormData)
   redirect(`/admin/users/${user.id}?emailChanged=1`);
 }
 
-/**
- * Delete an account for good. The admin must type the account's email (checked here, not only in the browser).
- * Every table with the person's data (attempts and answers, notes, bookmarks, progress, exam access) is removed by
- * ON DELETE CASCADE when the user row goes. The log line keeps only the email, so the action stays traceable.
- */
+/** The typed email is checked here, not only in the browser. ON DELETE CASCADE removes every table of the person's data; the log keeps only the email. */
 export async function deleteUser(_prev: AccountActionState, formData: FormData): Promise<AccountActionState> {
   const call = await adminCall();
   if (!call.ok) return { error: call.error };

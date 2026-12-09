@@ -7,10 +7,7 @@ import { Select } from "@/components/ui/select";
 
 type PoolOption = { value: string; label: string; n: number };
 
-/**
- * Which questions to practice: a pool (all, not answered, bookmarked, with notes) or a range of question numbers.
- * Submits `source` ("range" for a range) plus `from` / `to` when a range is chosen.
- */
+/** Submits `source` ("range" for a range) plus `from` / `to` when a range is chosen. */
 export function PracticePool({ label, options, max }: { label: string; options: PoolOption[]; max: number }) {
   const [source, setSource] = useState("all");
   const [from, setFrom] = useState(1);

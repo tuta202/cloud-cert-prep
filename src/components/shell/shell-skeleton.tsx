@@ -1,9 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/**
- * Placeholder with the same geometry as AppShell, shown while the server checks the session and loads
- * the nav. It keeps the first paint from being a blank page and avoids layout shift when the real shell arrives.
- */
+/** Same geometry as AppShell, so the first paint is not blank and nothing shifts when the shell arrives. */
 export function ShellSkeleton() {
   return (
     <div className="min-h-dvh bg-surface" aria-busy="true" aria-label="Loading">

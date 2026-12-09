@@ -6,10 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/admin-guard";
 import { REPORT_MESSAGE_MAX } from "@/lib/reports";
 
-/**
- * Close every open report on a question as resolved or dismissed. `admin_resolve_reports` checks that the caller is an
- * administrator with their own session, so no elevated key is involved.
- */
+/** `admin_resolve_reports` checks the caller is an admin with their own session: no elevated key. */
 export async function closeReports(formData: FormData) {
   const questionId = String(formData.get("questionId") ?? "");
   const status = String(formData.get("status") ?? "");

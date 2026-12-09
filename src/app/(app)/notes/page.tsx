@@ -12,7 +12,6 @@ import { notesLabel, type NotesExam } from "@/lib/my-notes";
 
 export const metadata = { title: "My notes" };
 
-/** The exams the person has notes in, most recently edited first. The notes themselves are one level down, at /notes/[code]. */
 async function Exams() {
   await connection();
   const supabase = await createClient();

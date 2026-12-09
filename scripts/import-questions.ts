@@ -1,13 +1,4 @@
-/**
- * Import question banks into Supabase.
- *
- *   npm run import:questions -- ../data --dry-run     (a folder: every *.json in it)
- *   npm run import:questions -- ../data/pmp.json      (one file)
- *
- * The exam (code, title, vendor) comes from scripts/lib/catalog.ts, keyed by the file name.
- * Idempotent: rows are matched on (exam, source_id) and only written when content_hash changes.
- * Questions missing from the file are soft-hidden (is_active = false), never deleted.
- */
+/** `npm run import:questions -- <folder or file> [--dry-run]`. Idempotent: rows match on (exam, source_id) and are written only when content_hash changes; questions missing from the file are hidden, never deleted. */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -82,7 +73,6 @@ async function main() {
       if (error) throw error;
     }
 
-    // 2. Diff against what is stored.
     // A question an admin edited by hand in the app (edited_at is set) belongs to the database from then on: the file
     // is not allowed to overwrite it or hide it, otherwise the next import would quietly undo the fix.
     const existing = new Map<string, { hash: string; active: boolean; edited: boolean }>();
@@ -103,7 +93,6 @@ async function main() {
     });
     const toHide = [...existing].filter(([id, e]) => e.active && !e.edited && !inFile.has(id)).map(([id]) => id);
 
-    // 3. Write in batches.
     for (let i = 0; i < toWrite.length; i += 500) {
       const batch = toWrite.slice(i, i + 500).map((r) => ({ ...r, exam_id: examId, updated_at: new Date().toISOString() }));
       const { error } = await db.from("questions").upsert(batch, { onConflict: "exam_id,source_id" });

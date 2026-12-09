@@ -1,6 +1,5 @@
 import type { NextConfig } from "next";
 
-// Cheap browser-side hardening: no framing (clickjacking), no MIME sniffing, no referrer leaks, no unused device APIs.
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -8,9 +7,7 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
 ];
 
-// Exam logos live in a public Supabase Storage bucket. They are served through Next's image optimizer (resized to what
-// the card shows, WebP, cached for a month) instead of straight from the bucket, whose files are 256px PNGs sent with
-// "no-cache". Replacing a logo under the same file name can take up to the cache time to show: use a new file name.
+// Logos go through Next's image optimizer (resized, WebP, cached for a month). Replacing one under the same file name can take that long to show: use a new name.
 const LOGO_PATH = "/storage/v1/object/public/exam-logos/**";
 const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL) : null;
 

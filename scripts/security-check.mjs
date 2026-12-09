@@ -1,12 +1,4 @@
-// Black-box access-control test against the LOCAL Supabase stack: `npm run check:security`.
-//
-// It plays three outsiders using only the public key, as a real attacker calling the API directly would:
-//   1. nobody (not signed in), 2. a fresh account with no exam access, 3. a user who has exam X and wants exam Y.
-// Every attempt to read questions/answers of an exam the user was not granted, to escalate, or to tamper with an
-// attempt must fail. Run it after any change to a migration (RLS, grants, functions).
-//
-// Test accounts are created in the local database (Admin API) and deleted at the end. It refuses to run against anything
-// but localhost, so it can never create accounts on the cloud project.
+// `npm run check:security`: black-box access test against the LOCAL stack, as three outsiders with the public key (signed out, no exam access, exam X wanting exam Y). Run it after any change to RLS, grants or functions. It refuses anything but localhost, so it never creates accounts on the cloud.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -69,7 +61,6 @@ try {
   const qY = sql(`select id from public.questions where exam_id='${Y}' and is_active and not needs_review limit 1`);
   if (!X || !Y || !qY) throw new Error("Need at least two published exams with questions in the local database.");
 
-  // ---------------------------------------------------------------- not signed in
   console.log("== Not signed in ==");
   let r = await call("GET", "/rest/v1/questions?select=id&limit=3");
   check("questions: refused or empty", emptyOrDenied(r), r);
@@ -107,7 +98,6 @@ try {
   r = await call("POST", "/auth/v1/signup", { body: { email: `selfsignup-${Date.now()}@example.test`, password: "Test-pass-12345" } });
   check("self sign-up is refused (accounts are created by an admin)", r.status >= 400 && r.json?.error_code === "signup_disabled", r);
 
-  // ---------------------------------------------------------------- account without access
   const A = await signUp("nobody");
   created.push(A.uid);
   const a = (m, p, o = {}) => call(m, p, { token: A.token, ...o });
@@ -213,7 +203,6 @@ try {
   r = await call("GET", "/rest/v1/questions?select=correct_answers&limit=1", { token: forged });
   check("forged service_role token rejected", r.status === 401 || r.status === 403, r);
 
-  // ---------------------------------------------------------------- user with exam X only
   const B = await signUp("granted");
   created.push(B.uid);
   sql(`insert into public.exam_access(user_id, exam_id) values ('${B.uid}','${X}')`);
@@ -264,7 +253,6 @@ try {
   r = await b("POST", "/rest/v1/attempt_answers", { body: { attempt_id: timed, question_id: tq, selected: ["A"], is_correct: true } });
   check("cannot write attempt_answers directly", denied(r), r);
 
-  // ---- Reports: allowed for an exam the person may use, and only there
   console.log("\n== Reports ==");
   const rq = ids[0];
   r = await b("POST", "/rest/v1/rpc/report_question", { body: { p_question_id: qY, p_category: "typo", p_message: "x" } });
@@ -303,7 +291,6 @@ try {
   check("an open report can still be edited at the limit", r.status < 300, r);
   sql(`delete from public.question_reports where reporter_id='${B.uid}'`);
 
-  // ---- Question editing: administrators only
   console.log("\n== Question editing ==");
   const snap = (id) => sql(`select row_to_json(t) from (select question_text, options, correct_answers, explanation, content_hash, needs_review from public.questions where id='${id}') t`);
   const eq = ids[0], hq = ids[2];
@@ -329,7 +316,6 @@ try {
   r = await c("POST", "/rest/v1/rpc/admin_get_question_for_edit", { body: { p_question_id: eq } });
   check("admin can read a question for editing", r.status === 200 && r.json?.id === eq && Array.isArray(r.json.correct_answers), r);
 
-  // ---- Report follow-up: the reporter sees what happened, and only they do
   console.log("\n== Report follow-up ==");
   sql(`insert into public.question_reports (question_id, reporter_id, content_hash, category, message) values ('${eq}', '${B.uid}', 'x', 'typo', 'follow-up')`);
   r = await b("POST", "/rest/v1/rpc/my_reports", { body: {} });
@@ -433,7 +419,6 @@ try {
   r = await c("POST", "/rest/v1/rpc/admin_list_needs_review", { body: { p_exam_code: xCode } });
   check("the repaired question left the review queue", r.status === 200 && !r.json.items.some((i) => i.id === hq), r);
 
-  // ---------------------------------------------------------------- study goals
   console.log("\n== Study goals ==");
   const TZ = "Asia/Ho_Chi_Minh";
   const localDate = (plusDays) => sql(`select ((now() at time zone '${TZ}')::date + ${plusDays})::text`);
@@ -538,7 +523,6 @@ try {
     console.log("SKIP  streak checks: the first exam has fewer than 14 usable questions");
   }
 
-  // ---------------------------------------------------------------- my notes by exam
   console.log("\n== My notes by exam ==");
   const E = await signUp("notes");
   created.push(E.uid);
@@ -595,7 +579,6 @@ try {
     console.log("SKIP  notes checks: the first exam has fewer than 3 usable questions");
   }
 
-  // ---- Starting a timed exam twice at once
   console.log("\n== One running timed exam ==");
   const timedBody = { p_exam_id: X, p_mode: "timed", p_config: { count: 2, durationSec: 600, showAnswer: false } };
   r = await b("POST", "/rest/v1/rpc/create_attempt", { body: timedBody });

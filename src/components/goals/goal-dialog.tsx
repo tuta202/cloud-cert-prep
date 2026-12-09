@@ -14,7 +14,6 @@ export type GoalExam = { id: string; code: string; title: string; provider: stri
 type Props = {
   open: boolean;
   onClose: () => void;
-  /** exams the person may use, each with its code and title */
   exams: GoalExam[];
   /** every existing goal: exams that already have one cannot be picked for a new goal */
   goals: Goal[];
@@ -22,7 +21,6 @@ type Props = {
   editing: Goal | null;
 };
 
-/** Create, change or remove the goal of one exam. */
 export function GoalDialog({ open, onClose, exams, goals, editing }: Props) {
   return (
     <Dialog open={open} onClose={onClose} label={editing ? "Edit study goal" : "Set a study goal"}>

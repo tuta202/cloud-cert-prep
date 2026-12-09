@@ -22,11 +22,7 @@ type Props = {
   className?: string;
 };
 
-/**
- * Styled replacement for the native <select>, whose open list is drawn by the OS and cannot be themed.
- * Follows the ARIA select-only combobox pattern (arrow keys, Home/End, Enter/Space, Esc, type-ahead).
- * Submits its value through a hidden input, so it works inside a plain <form action>.
- */
+/** Replaces the native <select>, whose open list cannot be themed. ARIA select-only combobox; submits through a hidden input. */
 export function Select({
   name,
   options,

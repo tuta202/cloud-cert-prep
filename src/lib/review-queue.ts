@@ -1,6 +1,5 @@
 import { prepareQuestion } from "./question-validation";
 
-/** Questions hidden from learners because the import found a problem, shown a page at a time. */
 export const REVIEW_PAGE_SIZE = 20;
 
 export type ReviewItem = {

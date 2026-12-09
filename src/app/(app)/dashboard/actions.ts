@@ -6,10 +6,7 @@ import { GOAL_ERRORS, goalErrorCode, parseGoalInput } from "@/lib/goals";
 
 export type GoalState = { error?: string; done?: boolean };
 
-/**
- * Create or change the goal of one exam. The form is checked here with the same rules as the database (src/lib/goals.ts);
- * the database checks again, and its answers come back as short codes mapped to fixed sentences, never as raw text.
- */
+/** Checked here with the database's rules (src/lib/goals.ts); the database checks again and answers with short codes mapped to fixed sentences, never raw text. */
 export async function saveGoal(_prev: GoalState, formData: FormData): Promise<GoalState> {
   const parsed = parseGoalInput({
     examId: String(formData.get("examId") ?? ""),

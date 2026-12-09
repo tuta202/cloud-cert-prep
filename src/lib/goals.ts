@@ -1,7 +1,4 @@
-/**
- * Study goals: the rules for the goal form and the wording of the goal cards. Pure functions (no database, no React), so they can be
- * tested. The database enforces the same limits (set_exam_goal in 20261205000100_study_goals.sql); this file only gives friendlier answers sooner.
- */
+/** Pure rules for the goal form and cards. The database enforces the same limits (set_exam_goal); this only answers sooner and friendlier. */
 
 export const MIN_DAILY_TARGET = 1;
 export const MAX_DAILY_TARGET = 500;
@@ -19,7 +16,6 @@ export type Goal = {
   days_left: number | null;
   daily_target: number;
   timezone: string;
-  /** questions answered today */
   today: number;
   /** days in a row on which the target was reached (today counts once it is reached) */
   streak: number;
@@ -42,7 +38,6 @@ export const GOAL_ERRORS = {
 } as const;
 export type GoalErrorCode = keyof typeof GOAL_ERRORS;
 
-/** Maps the message of a database error to one of the codes above. */
 export function goalErrorCode(message?: string): GoalErrorCode {
   const m = message ?? "";
   if (/not signed in/i.test(m)) return "signin";
@@ -80,7 +75,6 @@ export function isValidTimeZone(tz: string): boolean {
   }
 }
 
-/** Today's date (YYYY-MM-DD) as the wall clock reads in the given time zone. */
 export function todayIn(timeZone: string, now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
@@ -120,19 +114,16 @@ export function streakLabel(streak: number): string {
   return streak <= 0 ? "No streak yet" : `${plural(streak, "day", "days")} in a row`;
 }
 
-/** What today's progress means: "Goal reached" or how many questions are still missing. */
 export function todayLabel(today: number, target: number): string {
   if (today >= target) return today > target ? `Goal reached, +${today - target} extra` : "Goal reached";
   return `${plural(target - today, "question", "questions")} to go today`;
 }
 
-/** Width of the progress bar, 0 to 100. */
 export function todayPercent(today: number, target: number): number {
   if (target <= 0) return 0;
   return Math.min(100, Math.round((today / target) * 100));
 }
 
-/** Whether the daily target is enough to meet every remaining question before the exam, in one sentence. null when there is nothing to say. */
 export function paceHint(g: Pick<Goal, "remaining" | "per_day_needed" | "daily_target" | "days_left">): string | null {
   if (g.remaining === 0) return "You have answered every question at least once. Use the time to repeat the ones you got wrong.";
   if (g.per_day_needed === null || g.days_left === null) return null;

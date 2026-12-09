@@ -34,7 +34,6 @@ export function parseGroupAnswer(answer: string): { id: string; value: string } 
   return m ? { id: m[1], value: m[2].trim() } : null;
 }
 
-/** The picked/correct value of one row out of a list of "groupN:value" strings. */
 export const valueOfRow = (answers: string[], rowId: string) =>
   answers.map(parseGroupAnswer).find((a) => a?.id === rowId)?.value;
 

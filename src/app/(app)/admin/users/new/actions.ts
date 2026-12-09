@@ -6,11 +6,7 @@ import { emailError, normalizeEmail, passwordError } from "@/lib/auth-validation
 
 export type CreateUserState = { error?: string; email?: string };
 
-/**
- * Create an account (email + password) for someone. Anyone who is not an admin is refused before the service-role
- * client is even created. The account is confirmed at once (the admin typed the email, there is no inbox to check) and
- * marked so the person must choose their own password the first time they sign in.
- */
+/** Non-admins are refused before the service-role client exists. The account is confirmed at once and marked so the person must choose their own password. */
 export async function createUser(_prev: CreateUserState, formData: FormData): Promise<CreateUserState> {
   const email = normalizeEmail(String(formData.get("email") ?? ""));
   const password = String(formData.get("password") ?? "");

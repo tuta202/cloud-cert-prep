@@ -13,7 +13,6 @@ type Pools = { all: number; unanswered: number; bookmarked: number; noted: numbe
 type Props = { examId: string; code: string; defaultTotal: number; defaultMinutes: number; pools: Pools };
 type Mode = "full" | "custom";
 
-/** Timed exam setup: the real exam format, or your own questions, time and pool. */
 export function TimedSetup({ examId, code, defaultTotal, defaultMinutes, pools }: Props) {
   const fullCount = Math.min(defaultTotal, pools.all);
   const [mode, setMode] = useState<Mode>("full");

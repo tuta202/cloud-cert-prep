@@ -6,10 +6,7 @@ import { cn } from "@/lib/cn";
 import { IconArrowUpRight, IconCloud } from "@/components/ui/icons";
 import type { Exam } from "@/types/db";
 
-/**
- * The top part of the card is a white panel the full width of the card with the logo centred in it, so badges and
- * vendor marks look the same on every pastel background.
- */
+/** A white panel behind the logo, so badges and vendor marks look the same on every pastel card. */
 export function LogoPanel({ url }: { url: string | null }) {
   return (
     <div className="relative flex h-28 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-black/5 sm:h-36" aria-hidden>
@@ -53,7 +50,6 @@ export function ExamCard({ exam, index = 0 }: { exam: Exam; index?: number }) {
   );
 }
 
-/** Dense grid: 2 columns on a phone, up to 6 on a wide screen. */
 export const EXAM_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6";
 
 export function ExamGrid({ exams }: { exams: Exam[] }) {

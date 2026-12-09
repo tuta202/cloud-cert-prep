@@ -73,7 +73,6 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
     );
   }
 
-  // One call for the counts, pools, open sessions and recent sessions.
   const supabase = await createClient();
   const { data: ov, error: ovError } = await supabase.rpc("get_exam_overview", { p_exam_id: exam.id });
   if (ovError || !ov) throw new Error(`Could not load this exam: ${ovError?.message ?? "no data"}`);

@@ -14,12 +14,7 @@ const LABEL: Record<Status, string> = {
   error: "Could not save. Will retry on your next edit",
 };
 
-/**
- * Per-user, per-question note with debounced autosave. Remount with key={questionId}.
- * The saved text is handed in by the page, so opening a question costs no request; only edits do.
- * `persist` stores the text (empty text means "delete the note") and returns an error message, or null when it worked.
- * Taking it as a prop keeps this component independent of how the page talks to the database.
- */
+/** Remount with key={questionId}. `persist` stores the text (empty deletes the note) and returns an error message or null; as a prop it keeps this component free of database code. */
 export function NoteEditor({
   questionId, initial, loaded, onSaved, persist,
 }: {

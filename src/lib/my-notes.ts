@@ -1,9 +1,3 @@
-/**
- * My notes by exam: shared types and the small pure helpers of /notes and /notes/[code].
- * The data comes from the functions my_notes_summary and list_my_notes (20261206000100_notes_by_exam.sql).
- */
-
-/** Notes shown on one page of /notes/[code]. */
 export const NOTES_PER_PAGE = 20;
 
 /** One exam the person has notes in (a row of my_notes_summary). `note_count` arrives as a number or a string, depending on the driver. */
@@ -27,7 +21,6 @@ export type NoteRow = {
   total: number | string;
 };
 
-/** "1 note", "12 notes". */
 export const notesLabel = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "note" : "notes"}`;
 
 /** The question as one plain line: Markdown images and markers removed, whitespace collapsed (for a two-line preview). */

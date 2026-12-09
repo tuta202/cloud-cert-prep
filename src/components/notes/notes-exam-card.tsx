@@ -7,7 +7,6 @@ import { TINT_BG, tintFor } from "@/lib/tint";
 
 const edited = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-/** An exam the person has notes in: the same card as the exam catalogue (vendor colour, logo panel), linking to that exam's notes. */
 export function NotesExamCard({ exam, index = 0 }: { exam: NotesExam; index?: number }) {
   const count = Number(exam.note_count);
   return (

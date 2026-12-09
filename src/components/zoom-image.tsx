@@ -5,10 +5,7 @@ import { createPortal } from "react-dom";
 import { Dialog } from "@/components/ui/dialog";
 import { IconClose } from "@/components/ui/icons";
 
-/**
- * An image inside a question or explanation. Tapping it opens a large view (screenshots and diagrams are
- * unreadable at phone width); the browser's own pinch zoom works inside the viewer.
- */
+/** Tapping opens a large view: screenshots are unreadable at phone width. */
 export function ZoomImage({ src, alt }: { src: string; alt: string }) {
   const [open, setOpen] = useState(false);
   // Small screenshots would not look any bigger at their own size, so the viewer may scale them up to 3x.

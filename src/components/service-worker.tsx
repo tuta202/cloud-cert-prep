@@ -11,7 +11,6 @@ const subscribe = (cb: () => void) => {
   };
 };
 
-/** Registers public/sw.js (installable app, production only) and tells the person when the connection is gone. */
 export function ServiceWorker() {
   const online = useSyncExternalStore(subscribe, () => navigator.onLine, () => true);
   useEffect(() => {

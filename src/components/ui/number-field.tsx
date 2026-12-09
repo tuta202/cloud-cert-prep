@@ -15,7 +15,6 @@ type Props = {
   "aria-label"?: string;
 };
 
-/** Number input with − / + buttons instead of the browser's tiny spinner arrows. */
 export function NumberField({
   name,
   value,

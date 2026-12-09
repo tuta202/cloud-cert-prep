@@ -41,7 +41,6 @@ export async function startPractice(formData: FormData) {
 
 const SOURCES = ["all", "unanswered", "bookmarked", "noted"];
 
-/** Create a timed attempt. The server picks the questions and fixes the deadline. */
 export async function startTimed(formData: FormData) {
   const examId = String(formData.get("examId") ?? "");
   const code = String(formData.get("code") ?? "");
