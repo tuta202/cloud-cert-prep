@@ -5,6 +5,9 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Changed (Practice and exam screen width)
+- **The question and the question list are centred as one block** in the area right of the side bar, instead of spreading to both edges. The question column is at most 56rem (896 px), 60rem (960 px) from 1536 px wide; the 320 px list stays next to it (from 1280 px). Below 1280 px, where there is no list, the question column is centred too (it sat at the left before). The buttons in the bottom bar line up with the column, and the loading placeholder has the same width.
+
 ### Fixed and changed (UI audit)
 Every page was checked at phone, tablet and desktop width, light and dark, with a script (overflow, names of controls, size of tap targets, contrast, headings, landmarks) and by hand through a practice session.
 - **The practice screen no longer scrolls sideways on a phone.** The row above the question (focus, text size, "0 checked", "Finish session") could not wrap and pushed the page wider than the screen, cutting off "Finish session" and the bottom bar. It wraps now.

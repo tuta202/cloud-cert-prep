@@ -424,8 +424,10 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     <div className="pb-24 xl:pb-0" style={{ "--exam-scale": text.scale } as React.CSSProperties}>
       {/* The page has no visible title of its own (the header row is the breadcrumb): name it for screen readers. */}
       <h1 className="sr-only">{reviewing ? `Review: ${examTitle}` : live ? `Mock exam: ${examTitle}` : `Practice: ${examTitle}`}</h1>
-      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:gap-8">
-        <div className="w-full max-w-3xl space-y-4 xl:max-w-none">
+      {/* The question (up to 56rem, 60rem from 2xl) and the 320px navigator form one block, centred in the area right of the rail.
+          Below xl there is no navigator: the question alone is centred, up to 56rem. */}
+      <div className="xl:grid xl:grid-cols-[minmax(0,56rem)_320px] xl:items-start xl:justify-center xl:gap-8 2xl:grid-cols-[minmax(0,60rem)_320px]">
+        <div className="mx-auto w-full max-w-4xl space-y-4 xl:max-w-none">
           <ExamTopRow
             attemptId={attemptId}
             examCode={examCode}
@@ -540,7 +542,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       </div>
 
       <div data-focus-bar className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:p-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:left-24 xl:hidden">
-        {actionBar}
+        <div className="mx-auto max-w-4xl">{actionBar}</div>
       </div>
 
       <SubmitDialog

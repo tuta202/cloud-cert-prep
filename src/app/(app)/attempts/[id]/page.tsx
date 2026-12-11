@@ -54,7 +54,7 @@ async function Attempt({ params, searchParams }: Params) {
 
 export default function AttemptPage(props: Params) {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-3xl space-y-4" aria-busy="true"><Skeleton className="h-5 w-48" /><Skeleton className="h-96 rounded-xl" /></div>}>
+    <Suspense fallback={<div className="mx-auto max-w-4xl space-y-4" aria-busy="true"><Skeleton className="h-5 w-48" /><Skeleton className="h-96 rounded-xl" /></div>}>
       <Attempt {...props} />
     </Suspense>
   );
