@@ -2,10 +2,10 @@
 // mark as src/app/icon.svg. Run again only if the mark changes:  node scripts/make-pwa-icons.mjs
 import sharp from "sharp";
 
-const BG = "#111827";
+const BG = "#4f46e5";
 const GLYPH = `<g fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5"/></g>`;
 
-/** The mark on a dark square of `size` px. `glyph` is the share of the square the 24-unit drawing fills; `radius` rounds the square (0 = full bleed). */
+/** The mark on a square of the app's colour of `size` px. `glyph` is the share of the square the 24-unit drawing fills; `radius` rounds the square (0 = full bleed). */
 function icon(size, glyph, radius) {
   const g = size * glyph;
   const o = (size - g) / 2;

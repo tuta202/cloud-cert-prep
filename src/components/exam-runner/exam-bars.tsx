@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { ThemeMenu } from "@/components/theme-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { IconAlert, IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconChevronRight, IconClock, IconFlag, IconGrid } from "@/components/ui/icons";
+import { IconAlert, IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconClock, IconFlag, IconGrid } from "@/components/ui/icons";
 import { clock, type Pace } from "@/lib/exam-progress";
 import { FocusButton } from "./focus-button";
 import { TextSizeControl } from "./text-size-control";
@@ -14,7 +15,8 @@ export function ExamTopRow({
   examCode,
   examTitle,
   reviewing,
-  summary,
+  kind,
+  practice,
   text,
   onFinish,
   finishing,
@@ -23,36 +25,54 @@ export function ExamTopRow({
   examCode: string;
   examTitle: string;
   reviewing: boolean;
-  summary: string;
+  /** "Practice", "Mock exam" or "Review". */
+  kind: string;
+  /** Practice only: how far the session is. A timed exam counts in the timer bar. */
+  practice?: { checked: number; correct: number; total: number };
   text: { scale: number; canSmaller: boolean; canLarger: boolean; smaller: () => void; larger: () => void };
   /** Practice only: "Finish session". */
   onFinish?: () => void;
   finishing: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-meta">
-      {reviewing ? (
-        <Link href={`/attempts/${attemptId}/result`} className="inline-flex min-h-6 items-center gap-1.5 text-fg-muted transition-colors hover:text-fg">
-          <IconArrowLeft className="size-4" />
-          Back to results
-        </Link>
-      ) : (
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
-          <Link href="/dashboard" className="inline-flex min-h-6 shrink-0 items-center text-fg-muted transition-colors hover:text-fg">Dashboard</Link>
-          <IconChevronRight className="size-3.5 shrink-0 text-fg-subtle" />
-          <Link href={`/exams/${examCode}`} className="inline-flex min-h-6 min-w-0 items-center truncate font-medium text-fg transition-colors hover:underline">{examTitle}</Link>
-        </nav>
+    <div className="space-y-2.5 text-meta">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-56">
+          {reviewing ? (
+            <Link href={`/attempts/${attemptId}/result`} className="inline-flex min-h-6 items-center gap-1.5 text-fg-muted transition-colors hover:text-fg">
+              <IconArrowLeft className="size-4" />
+              Back to results
+            </Link>
+          ) : (
+            <Link href={`/exams/${examCode}`} className="block truncate text-body font-semibold text-fg hover:underline">
+              {examTitle}
+            </Link>
+          )}
+          <p className="truncate text-label text-fg-muted">{kind}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <FocusButton />
+          <TextSizeControl scale={text.scale} canSmaller={text.canSmaller} canLarger={text.canLarger} onSmaller={text.smaller} onLarger={text.larger} />
+          <span className="hidden lg:block">
+            <ThemeMenu />
+          </span>
+          {onFinish && (
+            <Button variant="secondary" size="sm" onClick={onFinish} disabled={finishing}>
+              Finish session
+            </Button>
+          )}
+        </div>
+      </div>
+      {practice && practice.total > 0 && (
+        <div className="flex items-center gap-3">
+          <div role="progressbar" aria-label="Questions checked" aria-valuemin={0} aria-valuemax={practice.total} aria-valuenow={practice.checked} className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+            <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${(practice.checked / practice.total) * 100}%` }} />
+          </div>
+          <p className="shrink-0 text-label tabular-nums text-fg-muted">
+            {practice.checked} checked · {practice.correct} correct
+          </p>
+        </div>
       )}
-      <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2">
-        <FocusButton />
-        <TextSizeControl scale={text.scale} canSmaller={text.canSmaller} canLarger={text.canLarger} onSmaller={text.smaller} onLarger={text.larger} />
-        <span className="text-fg-muted tabular-nums">{summary}</span>
-        {onFinish && (
-          <Button variant="secondary" size="sm" onClick={onFinish} disabled={finishing}>
-            Finish session
-          </Button>
-        )}
-      </span>
     </div>
   );
 }
@@ -198,7 +218,7 @@ export function ActionBar({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <Button variant="secondary" size="lg" onClick={onPrev} disabled={first} aria-label="Previous question" className="w-11 shrink-0 px-0 sm:w-auto sm:px-5">
+      <Button variant="secondary" size="lg" onClick={onPrev} disabled={first} aria-label="Previous question" className="w-11 shrink-0 px-0! sm:w-auto sm:px-5!">
         <IconArrowLeft className="size-4" />
         <span className="hidden sm:inline">Previous</span>
       </Button>

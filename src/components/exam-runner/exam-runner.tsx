@@ -433,7 +433,8 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
             examCode={examCode}
             examTitle={examTitle}
             reviewing={reviewing}
-            summary={live ? `${answeredCount}/${total} answered${bookmarks.size ? ` · ${bookmarks.size} bookmarked` : ""}` : reviewing ? "Review mode" : `${answeredCount} checked · ${correctCount} correct`}
+            kind={reviewing ? "Review" : live ? "Mock exam" : "Practice"}
+            practice={practicing ? { checked: answeredCount, correct: correctCount, total } : undefined}
             text={text}
             onFinish={practicing ? finishRequest : undefined}
             finishing={submitting}
@@ -441,7 +442,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
 
           {live && <TimerBar remaining={remaining} answered={answeredCount} total={total} perQuestion={perQuestion} pace={pace} saveState={queue.saveState} submitting={submitting} onReview={() => setConfirmOpen(true)} />}
 
-          <article className="rounded-2xl border border-border bg-surface p-3 sm:p-5">
+          <article className="rounded-2xl border border-border bg-surface p-3 shadow-sm sm:p-5">
             <header className="mb-3 flex items-start justify-between gap-3 border-b border-border-subtle pb-3">
               <div className="space-y-1.5">
                 <p className="text-meta font-medium text-fg-muted tabular-nums">
@@ -515,8 +516,6 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
               </>
             )}
 
-            <div className="mt-4 hidden border-t border-border-subtle pt-4 xl:block">{actionBar}</div>
-
             {result && (
               <section ref={resultRef} aria-live="polite" className="mt-4 scroll-mb-24 space-y-2 rounded-lg border border-border bg-surface-2 p-3 sm:p-4">
                 <p className={`flex items-center gap-2 text-card font-semibold ${result.isCorrect ? "text-success-fg" : "text-danger-fg"}`}>
@@ -532,16 +531,19 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
             )}
           </article>
 
+          {/* A wide screen: the buttons stay at the bottom of the window while a long question or explanation scrolls. */}
+          <div className="sticky bottom-3 z-10 hidden rounded-2xl border border-border bg-surface/95 p-3 shadow-lg shadow-black/5 backdrop-blur xl:block">{actionBar}</div>
+
           <NoteEditor key={`${qid}:${noteReady}`} questionId={qid} initial={notes[qid] ?? ""} loaded={noteReady} onSaved={onNoteSaved} persist={persistNote} />
           <p className="hidden text-label text-fg-muted xl:block">Shortcuts: A–F choose an answer · Enter check / next · ← → navigate · Shift+F focus mode</p>
         </div>
 
-        <aside className="hidden xl:sticky xl:top-20 xl:block" aria-label="Question navigator">
+        <aside className="hidden xl:sticky xl:top-4 xl:block" aria-label="Question navigator">
           {grid}
         </aside>
       </div>
 
-      <div data-focus-bar className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:p-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:left-24 xl:hidden">
+      <div data-focus-bar className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:p-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:left-56 xl:hidden">
         <div className="mx-auto max-w-4xl">{actionBar}</div>
       </div>
 

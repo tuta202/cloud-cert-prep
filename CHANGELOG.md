@@ -5,6 +5,14 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Changed (New look: indigo)
+- **CloudCert has its own look** and no longer has to match `devnotes`. Indigo is the one colour for buttons, the current page and progress; green and red mean only right and wrong. Light and dark themes; the browser tab and home-screen icons are indigo too.
+- **A labelled side bar** replaces the icon rail on wide screens.
+- **Exam screen:** one header row with the exam's name and a progress bar (on wide screens it replaces the top bar), and the Previous / Check / Next buttons stay at the bottom of the window.
+- Fixed: the Previous button on phones and the two page arrows of the question list were squeezed to almost nothing.
+- Fixed: the line of the 14-day chart dipped below zero just before a jump.
+- `npm run check:ui-sync` now compares only the shared code, not components or colours. `tests/theme-tokens.test.ts` keeps the colours readable.
+
 ### Added (Wrong last time)
 - **Practice the questions you got wrong.** The question pool of practice and of a customised timed exam has **Wrong last time**: the questions whose latest answer was wrong, "I don't know" included. Answering one right takes it off the list. In a timed exam only an answered, wrong question counts; a blank one does not.
 - Earlier sessions count too: the migration fills the list from the answers already stored.

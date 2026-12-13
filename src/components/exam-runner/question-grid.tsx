@@ -57,13 +57,13 @@ export function QuestionGrid({ questionIds, index, page, answers, bookmarks, fla
           </p>
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="secondary" size="sm" aria-label="Previous page" disabled={page === 0} onClick={() => onPage(page - 1)} className="w-8 px-0">
+          <Button variant="secondary" size="sm" aria-label="Previous page" disabled={page === 0} onClick={() => onPage(page - 1)} className="w-8 px-0!">
             <IconChevronLeft className="size-4" />
           </Button>
           <span className="w-11 text-center text-label font-medium tabular-nums text-fg-muted">
             {page + 1}/{pages}
           </span>
-          <Button variant="secondary" size="sm" aria-label="Next page" disabled={page >= pages - 1} onClick={() => onPage(page + 1)} className="w-8 px-0">
+          <Button variant="secondary" size="sm" aria-label="Next page" disabled={page >= pages - 1} onClick={() => onPage(page + 1)} className="w-8 px-0!">
             <IconChevronRight className="size-4" />
           </Button>
         </div>

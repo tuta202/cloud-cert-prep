@@ -62,7 +62,7 @@ The documentation is written in Vietnamese (technical terms kept). Start at [`do
 | `npm test` · `npm run lint` | Unit tests (Vitest) and ESLint |
 | `npm run import:questions -- <file or folder> [--dry-run]` | Load or update question banks |
 | `npm run check:security` | Attack the **local** API as an outsider (needs `supabase start`) |
-| `npm run check:ui-sync` | Check the shared UI kit matches `../devnotes` |
+| `npm run check:ui-sync` | Check the code shared with `../devnotes` matches |
 | `npm run backup` | Export every table and the account list to `backups/` (git-ignored) |
 
 ## Contributing, security and license

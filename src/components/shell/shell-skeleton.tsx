@@ -3,26 +3,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 /** Same geometry as AppShell, so the first paint is not blank and nothing shifts when the shell arrives. */
 export function ShellSkeleton() {
   return (
-    <div className="min-h-dvh bg-surface" aria-busy="true" aria-label="Loading">
-      <div className="flex min-h-dvh w-full lg:gap-8 lg:p-3">
-        <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-[72px] shrink-0 self-start lg:block">
-          <div className="flex h-full flex-col items-center rounded-[22px] bg-sidebar py-5 shadow-xl shadow-slate-900/10">
-            <span className="size-11 rounded-full bg-white/90" />
-            <div className="mt-6 flex flex-1 flex-col items-center gap-2">
-              {[0, 1, 2].map((i) => (
-                <span key={i} className="size-11 rounded-xl bg-white/10" />
-              ))}
-              <span className="my-1 h-px w-6 bg-white/10" />
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <span key={i} className="size-11 rounded-xl bg-white/5" />
-              ))}
-            </div>
-            <span className="size-11 rounded-xl bg-white/5" />
+    <div className="min-h-dvh bg-canvas" aria-busy="true" aria-label="Loading">
+      <div className="flex min-h-dvh w-full">
+        <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col gap-1 self-start border-r border-border bg-sidebar px-3 py-4 lg:flex">
+          <Skeleton className="h-11 rounded-xl" />
+          <div className="mt-4 flex flex-1 flex-col gap-1">
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              <Skeleton key={i} className="h-11 rounded-xl" />
+            ))}
           </div>
+          <Skeleton className="h-11 rounded-xl" />
         </aside>
 
-        <div className="min-w-0 flex-1 lg:pr-5">
-          <header className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:h-20 lg:px-0">
+        <div className="min-w-0 flex-1 lg:px-8">
+          <header className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-0">
             <Skeleton className="size-10 rounded-xl lg:hidden" />
             <Skeleton className="h-10 min-w-0 flex-1 rounded-xl sm:max-w-sm" />
             <div className="ml-auto flex items-center gap-2.5">

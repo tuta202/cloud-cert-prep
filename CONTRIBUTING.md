@@ -34,7 +34,7 @@ npx tsc --noEmit
 npm test
 npm run build            # when you changed routes, config or types
 npm run check:security   # when you changed a migration, RLS, a grant or a function (needs a local `supabase start` with every migration applied)
-npm run check:ui-sync    # when you changed the shared UI kit (needs ../devnotes next to this folder)
+npm run check:ui-sync    # when you changed a shared file (needs ../devnotes next to this folder)
 ```
 
 ### Database changes
@@ -44,9 +44,9 @@ npm run check:ui-sync    # when you changed the shared UI kit (needs ../devnotes
 - Add a check for anything new to `scripts/security-check.mjs`, and run it.
 - Additive migrations can be applied before the code is deployed; migrations that remove or change what running code calls need the opposite order. Say in the pull request which one yours is. Details: [docs/operations.md](docs/operations.md) section 1.
 
-### The shared UI kit
+### Shared code
 
-`components/ui/*`, a few `lib` files and the CSS tokens are copied by hand between this repository and
+A few hooks, `lib` files and scripts are copied by hand between this repository and
 [devnotes](https://github.com/tuta202/devnotes). If you change one of them, make the same change in both and run `npm run check:ui-sync` in each.
 
 ## Commit messages

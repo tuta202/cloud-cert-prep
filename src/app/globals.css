@@ -3,37 +3,37 @@
 
 /* Every colour in the UI comes from these variables. */
 :root {
-  --canvas: #e9ecf1;
+  --canvas: #f6f7fb;
   --surface: #ffffff;
-  --surface-2: #f4f5f8;
+  --surface-2: #eceef7;
 
-  --fg: #0f172a;
-  --fg-muted: #475569; /* 7:1 on white */
-  --fg-subtle: #5b6b82; /* placeholders and decoration: 4.5:1 on every light surface */
+  --fg: #171a2e;
+  --fg-muted: #4f5470;
+  --fg-subtle: #5f6482;
 
-  --border: #e5e7eb;
-  --border-subtle: #eef0f3;
+  --border: #e1e3ef;
+  --border-subtle: #eceef6;
 
-  --brand: #0f172a;
-  --brand-hover: #1e293b;
-  --brand-subtle: #eef1f6;
-  --brand-fg: #0f172a;
+  --brand: #4f46e5;
+  --brand-hover: #4338ca;
+  --brand-subtle: #eef0ff;
+  --brand-fg: #4338ca;
   --on-brand: #ffffff;
 
-  --accent: #3b82f6;
+  --accent: #4f46e5;
 
-  /* dark navy sidebar, same in light and dark mode */
-  --sidebar: #111827;
-  --sidebar-fg: #cbd5e1;
-  --sidebar-muted: #9aa8bd;
-  --sidebar-hover: #1f2937;
-  --sidebar-active: #2563eb;
+  /* side navigation: light like the page in the light theme */
+  --sidebar: #ffffff;
+  --sidebar-fg: #3c4160;
+  --sidebar-muted: #5f6482;
+  --sidebar-hover: #f2f3fa;
+  --sidebar-active: #eef0ff;
 
-  --tint-yellow: #fbf0c8;
-  --tint-green: #dcf3d2;
-  --tint-blue: #d9e7fb;
-  --tint-pink: #fbe0e8;
-  --tint-purple: #e6defb;
+  --tint-yellow: #f8f1da;
+  --tint-green: #e7f4e4;
+  --tint-blue: #e8effb;
+  --tint-pink: #faebef;
+  --tint-purple: #efebfb;
 
   /* fill / text / soft background per semantic colour (text variants meet 4.5:1 on white) */
   --success: #16a34a;
@@ -55,32 +55,36 @@
 
   --overlay: rgb(15 23 42 / 0.45);
   color-scheme: light;
+  --sidebar-active-fg: #4338ca;
+  --hero: #1e1b4b;
+  --hero-fg: #e0e1fb;
+  --hero-muted: #b4b6e3;
 }
 
 /* Dark palette: when the person chose Dark, or did not choose Light and the device prefers dark. The two blocks below must stay identical. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --canvas: #070a12;
-    --surface: #0f1420;
-    --surface-2: #171d2b;
+    --canvas: #0c0d16;
+    --surface: #141624;
+    --surface-2: #1d2033;
 
-    --fg: #f1f5f9;
-    --fg-muted: #b4bfd0;
-    --fg-subtle: #8b98ad;
+    --fg: #eef0fa;
+    --fg-muted: #b6bad4;
+    --fg-subtle: #9296b4;
 
-    --border: #232b3b;
-    --border-subtle: #1a2130;
+    --border: #2b2f48;
+    --border-subtle: #21243a;
 
-    --brand: #f1f5f9;
-    --brand-hover: #ffffff;
-    --brand-subtle: #1b2233;
-    --brand-fg: #f1f5f9;
-    --on-brand: #0f172a;
+    --brand: #8b93f8;
+    --brand-hover: #a5b4fc;
+    --brand-subtle: #24264c;
+    --brand-fg: #c7d2fe;
+    --on-brand: #10112b;
 
-    --accent: #60a5fa;
+    --accent: #a5b4fc;
 
-    --sidebar: #0a0e18;
-    --sidebar-hover: #161c2b;
+    --sidebar: #101220;
+    --sidebar-hover: #1b1e30;
 
     --tint-yellow: #3a3216;
     --tint-green: #1c3320;
@@ -103,31 +107,35 @@
 
     --overlay: rgb(0 0 0 / 0.6);
     color-scheme: dark;
+    --sidebar-fg: #cdd0e6;
+    --sidebar-muted: #9ea2c0;
+    --sidebar-active: #24264c;
+    --sidebar-active-fg: #c7d2fe;
   }
 }
 
 :root[data-theme="dark"] {
-  --canvas: #070a12;
-  --surface: #0f1420;
-  --surface-2: #171d2b;
+  --canvas: #0c0d16;
+  --surface: #141624;
+  --surface-2: #1d2033;
 
-  --fg: #f1f5f9;
-  --fg-muted: #b4bfd0;
-  --fg-subtle: #8b98ad;
+  --fg: #eef0fa;
+  --fg-muted: #b6bad4;
+  --fg-subtle: #9296b4;
 
-  --border: #232b3b;
-  --border-subtle: #1a2130;
+  --border: #2b2f48;
+  --border-subtle: #21243a;
 
-  --brand: #f1f5f9;
-  --brand-hover: #ffffff;
-  --brand-subtle: #1b2233;
-  --brand-fg: #f1f5f9;
-  --on-brand: #0f172a;
+  --brand: #8b93f8;
+  --brand-hover: #a5b4fc;
+  --brand-subtle: #24264c;
+  --brand-fg: #c7d2fe;
+  --on-brand: #10112b;
 
-  --accent: #60a5fa;
+  --accent: #a5b4fc;
 
-  --sidebar: #0a0e18;
-  --sidebar-hover: #161c2b;
+  --sidebar: #101220;
+  --sidebar-hover: #1b1e30;
 
   --tint-yellow: #3a3216;
   --tint-green: #1c3320;
@@ -150,6 +158,10 @@
 
   --overlay: rgb(0 0 0 / 0.6);
   color-scheme: dark;
+  --sidebar-fg: #cdd0e6;
+  --sidebar-muted: #9ea2c0;
+  --sidebar-active: #24264c;
+  --sidebar-active-fg: #c7d2fe;
 }
 
 @theme inline {
@@ -172,6 +184,10 @@
   --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-hover: var(--sidebar-hover);
   --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-active-fg: var(--sidebar-active-fg);
+  --color-hero: var(--hero);
+  --color-hero-fg: var(--hero-fg);
+  --color-hero-muted: var(--hero-muted);
   --color-tint-yellow: var(--tint-yellow);
   --color-tint-green: var(--tint-green);
   --color-tint-blue: var(--tint-blue);

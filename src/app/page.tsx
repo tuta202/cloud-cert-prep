@@ -25,7 +25,7 @@ const FEATURES = [
 function Brand({ className }: { className?: string }) {
   return (
     <div className={className}>
-      <span className="flex size-10 items-center justify-center rounded-full bg-white text-sidebar" aria-hidden>
+      <span className="flex size-10 items-center justify-center rounded-full bg-white text-hero" aria-hidden>
         <IconCap className="size-5" />
       </span>
       <span className="text-card font-semibold">CloudCert Prep</span>
@@ -40,16 +40,16 @@ export default function Home({ searchParams }: PageProps<"/">) {
       Skip to content
     </a>
     <main id="main-content" className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-sidebar p-12 text-sidebar-fg lg:flex">
-        <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 size-[28rem] rounded-full bg-sidebar-active/20 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-24 size-[26rem] rounded-full bg-accent/10 blur-3xl" />
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-hero p-12 text-hero-fg lg:flex">
+        <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 size-[28rem] rounded-full bg-brand/40 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-24 size-[26rem] rounded-full bg-accent/20 blur-3xl" />
 
         <Brand className="relative flex items-center gap-3 text-white" />
 
         <div className="relative max-w-lg space-y-10">
           <div className="space-y-4">
             <h2 className="text-balance text-4xl font-semibold leading-tight tracking-tight text-white">Practice smarter for your next certification.</h2>
-            <p className="text-body leading-7 text-sidebar-fg">Cloud, security, project management and testing exams, in one place.</p>
+            <p className="text-body leading-7 text-hero-fg">Cloud, security, project management and testing exams, in one place.</p>
           </div>
           <ul className="space-y-5">
             {FEATURES.map(({ icon: Icon, title, text }) => (
@@ -59,7 +59,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
                 </span>
                 <div>
                   <p className="text-body font-semibold text-white">{title}</p>
-                  <p className="text-meta text-sidebar-muted">{text}</p>
+                  <p className="text-meta text-hero-muted">{text}</p>
                 </div>
               </li>
             ))}
@@ -68,7 +68,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
 
         <ul className="relative flex flex-wrap gap-2" aria-label="Exam vendors">
           {PROVIDERS.map((p) => (
-            <li key={p.slug} className="rounded-full bg-white/10 px-3 py-1 text-label font-medium text-sidebar-fg ring-1 ring-white/10">
+            <li key={p.slug} className="rounded-full bg-white/10 px-3 py-1 text-label font-medium text-hero-fg ring-1 ring-white/10">
               {p.label}
             </li>
           ))}
