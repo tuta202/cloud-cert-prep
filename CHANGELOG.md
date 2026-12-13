@@ -5,6 +5,9 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Fixed (Browser tab icon)
+- **The browser tab showed no icon.** Naming the home-screen icon in the root metadata stopped Next.js from adding the link for `src/app/icon.svg` by itself. Both are named now, and `tests/app-icon.test.ts` keeps it that way. A browser may keep the old blank icon for a while: reload the page or reopen the tab.
+
 ### Changed (Practice and exam screen width)
 - **The question and the question list are centred as one block** in the area right of the side bar, instead of spreading to both edges. The question column is at most 56rem (896 px), 60rem (960 px) from 1536 px wide; the 320 px list stays next to it (from 1280 px). Below 1280 px, where there is no list, the question column is centred too (it sat at the left before). The buttons in the bottom bar line up with the column, and the loading placeholder has the same width.
 

@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: { default: "CloudCert Prep", template: "%s · CloudCert Prep" },
   description: "Practice certification exam questions: cloud, security, project management and more",
-  icons: { apple: "/apple-touch-icon.png" },
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "CloudCert", statusBarStyle: "default" },
 };
 
