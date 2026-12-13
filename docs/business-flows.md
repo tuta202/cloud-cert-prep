@@ -26,7 +26,7 @@ Không có đăng ký công khai: mọi tài khoản do admin tạo.
 | **Attempt** | Một lần làm bài: một tập câu hỏi cố định lúc tạo, có chế độ `practice` hoặc `timed` |
 | **Luyện tập** (practice) | Không giới hạn thời gian, kiểm tra từng câu là thấy đáp án và giải thích ngay |
 | **Thi thử** (timed) | Có bấm giờ, **không thấy đáp án** cho tới khi nộp bài, chấm điểm và so với mức đạt |
-| **Pool** | Nhóm câu để lấy ra làm: tất cả, chưa làm, đã đánh dấu, có ghi chú của tôi |
+| **Pool** | Nhóm câu để lấy ra làm: tất cả, chưa làm, lần trước làm sai, đã đánh dấu, có ghi chú của tôi |
 
 ## 2. Ví dụ xuyên suốt: từ lúc có tài khoản đến lúc thi thử
 
@@ -71,6 +71,7 @@ Linh mở `/exams/SAA-C03`, ở khối luyện tập chọn **Questions to pract
 |---|---|
 | All questions | Mọi câu dùng được của exam |
 | Not answered yet | Câu Linh chưa từng làm |
+| Wrong last time | Câu mà lần trả lời gần nhất của Linh bị sai |
 | Bookmarked | Câu Linh đã đánh dấu |
 | With my notes | Câu Linh đã ghi chú |
 | A range of questions | Từ câu số `From` đến câu số `To` |
@@ -78,7 +79,7 @@ Linh mở `/exams/SAA-C03`, ở khối luyện tập chọn **Questions to pract
 Lựa chọn nào đang không có câu nào thì bị khoá. Nếu chọn xong mà **không có câu nào khớp**, phiên luyện tập cũ của Linh vẫn nguyên (phiên cũ chỉ bị đóng khi phiên mới tạo được).
 
 Trong lúc làm, với mỗi câu Linh chọn đáp án rồi bấm **Check answer**: hệ thống chấm, hiện đáp án đúng và giải thích. Nếu bí, bấm **I don't know**
-để xem đáp án mà không trả lời (câu này **không tính** là đã làm). Có thể **Bookmark** câu, viết **ghi chú** riêng, hoặc **Report** lỗi.
+để xem đáp án mà không trả lời (câu này tính là **làm sai** và không tính vào mục tiêu ngày). Có thể **Bookmark** câu, viết **ghi chú** riêng, hoặc **Report** lỗi.
 
 Kết thúc: "36 of 50 correct". Luyện tập không có mức đạt.
 
@@ -147,6 +148,7 @@ Những điều cần biết:
 
 ## 6. Đánh dấu và ghi chú
 
+- **Luyện lại câu sai:** chọn pool **Wrong last time** (cả ở luyện tập lẫn thi thử tuỳ chỉnh). Câu vào danh sách khi lần trả lời gần nhất bị sai, kể cả bấm **I don't know**, và **ra khỏi danh sách** khi lần sau làm đúng. Ở thi thử, chỉ câu có trả lời mà sai mới tính; câu bỏ trống thì không.
 - **Bookmark** một câu để gom lại; sau đó chọn pool **Bookmarked** để luyện lại đúng các câu đó.
 - **Ghi chú** riêng cho từng câu (tối đa 5.000 ký tự). Pool **With my notes** luyện lại những câu có ghi chú.
 - Trang **My notes** (`/notes`) gom ghi chú **theo exam**: trước hết một thẻ cho mỗi exam (số ghi chú, lần sửa gần nhất), bấm vào để xem ghi chú của exam đó theo thứ tự câu hỏi, 20 ghi chú mỗi trang.

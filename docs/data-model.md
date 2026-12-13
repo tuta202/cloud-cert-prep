@@ -1,6 +1,6 @@
 # Mô hình dữ liệu, hàm RPC và quy trình import
 
-Nguồn sự thật là thư mục `supabase/migrations/` (25 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
+Nguồn sự thật là thư mục `supabase/migrations/` (26 file, áp dụng theo thứ tự tên). Trang này mô tả **trạng thái hiện tại** sau tất cả migration.
 
 ## 1. Bảng (schema `public`)
 
@@ -29,7 +29,7 @@ erDiagram
 | `questions` | `exam_id`, `source_id` (id trong file JSON), `number` (vị trí 1..n trong đề), `question_text` và `explanation` (Markdown), `options` (jsonb mảng chuỗi), `correct_answers` (text[]), `answer_count` (cột sinh tự động = số đáp án đúng), `content_hash`, `is_active`, `needs_review`, `edited_at` (có giá trị = admin đã **sửa tay trong app**; import không được đụng tới câu này, xem mục 5; cột không cấp SELECT cho client). Duy nhất `(exam_id, source_id)`. |
 | `attempts` | Một lần làm bài: `mode` (`practice` / `timed`), `config` (jsonb: `source`, `from`, `to`, `count`, `shuffleQ`, `durationSec`, `showAnswer`), `question_ids` (uuid[], **thứ tự cố định lúc tạo**), `status` (`in_progress` / `submitted` / `expired`), `deadline_at`, `current_index`, `flagged` (uuid[]), `correct_count`, `score_percent`. |
 | `attempt_answers` | `(attempt_id, question_id)` → `selected` (text[]), `is_correct`. **Chỉ hàm RPC được ghi.** |
-| `user_question_progress` | Câu nào người dùng đã làm và lúc nào (`updated_at`) — để lọc "chưa làm" và thống kê. |
+| `user_question_progress` | Câu nào người dùng đã làm, lúc nào (`updated_at`) và lần trả lời gần nhất đúng hay sai (`last_correct`, rỗng = không rõ) — để lọc "chưa làm", "làm sai" và thống kê. `check_answer` ghi khi kiểm tra một câu ("I don't know" là sai); `submit_attempt` ghi cho câu **có trả lời** của bài thi thử. |
 | `question_notes` | Ghi chú riêng (`content` tối đa 5000 ký tự). |
 | `question_bookmarks` | Câu đã đánh dấu. |
 | `admins` | Danh sách admin (chỉ `user_id`). Không ai đọc được qua API. |
@@ -75,7 +75,7 @@ Tất cả bị thu hồi quyền với `anon`; chỉ `authenticated` gọi đư
 |---|---|---|
 | `get_my_access()` | security definer | `{is_admin, exam_ids, unseen_answers, open_reports}` của người gọi. Hai số cuối là badge ở menu (phản hồi chưa đọc cho report của mình; số câu có report đang mở, chỉ tính cho admin, người khác luôn 0), gộp vào đây để layout chỉ gọi DB một lần. |
 | `is_admin()`, `my_exam_ids()` | security definer | Admin → mọi exam đã publish; còn lại → exam trong `exam_access`. Dùng trong RLS. |
-| `create_attempt(exam, mode, config)` | security definer | Kiểm tra quyền exam, chọn câu (nguồn: tất cả / chưa làm / đã đánh dấu / có ghi chú; khoảng số câu; số lượng; xáo trộn), đặt hạn giờ cho thi thử. **Thi thử là nguyên tử:** một người không thể có hai bài thi thử đang chạy của cùng một exam, kể cả khi hai yêu cầu tới cùng lúc (bấm đúp, hai tab): việc kiểm "đã có bài đang chạy chưa" nằm trong hàm, sau một khoá theo (người, exam), nên yêu cầu thứ hai đợi, thấy bài đang chạy và bị từ chối (migration `20261207000200_one_running_exam`). |
+| `create_attempt(exam, mode, config)` | security definer | Kiểm tra quyền exam, chọn câu (nguồn: tất cả / chưa làm / lần trước làm sai / đã đánh dấu / có ghi chú; khoảng số câu; số lượng; xáo trộn), đặt hạn giờ cho thi thử. **Thi thử là nguyên tử:** một người không thể có hai bài thi thử đang chạy của cùng một exam, kể cả khi hai yêu cầu tới cùng lúc (bấm đúp, hai tab): việc kiểm "đã có bài đang chạy chưa" nằm trong hàm, sau một khoá theo (người, exam), nên yêu cầu thứ hai đợi, thấy bài đang chạy và bị từ chối (migration `20261207000200_one_running_exam`). |
 | `start_practice(exam, config)` | security definer | Tạo phiên luyện tập **và** đóng phiên luyện tập cũ trong cùng một transaction (chọn rỗng thì phiên cũ còn nguyên). |
 | `save_answer(attempt, question, selected)` | security definer | Lưu đáp án (không chấm). Từ chối khi bài đã đóng hoặc quá hạn + 5 s. |
 | `check_answer(…)` | security definer | Chấm một câu và trả `correct_answers` + `explanation`. Chỉ khi bài cho phép lộ đáp án (xem `private.can_reveal`). |
@@ -132,7 +132,7 @@ npm run import:questions -- ../data
 
 Migration `20261205000100_study_goals.sql`; giao diện ở khối "Study goals" trên `/dashboard`.
 
-- **Câu đã làm trong ngày**, tính riêng từng exam: số câu khác nhau (`count(distinct question_id)`) có dòng `attempt_answers` với `selected` không rỗng và `updated_at` rơi vào ngày đó **theo múi giờ của mục tiêu**. Practice (`check_answer`) và thi thử (`save_answer`) đều ghi vào bảng này nên **cả hai đều tính**; "I don't know · show the answer" (`reveal_answer`) không ghi gì nên không tính. Dòng rỗng do `submit_attempt` thêm cho câu bỏ trống bị loại.
+- **Câu đã làm trong ngày**, tính riêng từng exam: số câu khác nhau (`count(distinct question_id)`) có dòng `attempt_answers` với `selected` không rỗng và `updated_at` rơi vào ngày đó **theo múi giờ của mục tiêu**. Practice (`check_answer`) và thi thử (`save_answer`) đều ghi vào bảng này nên **cả hai đều tính**; "I don't know · show the answer" (`check_answer` với lựa chọn rỗng) không tính, cũng như dòng rỗng do `submit_attempt` thêm cho câu bỏ trống.
 - **Ngày đạt** là ngày có số câu ≥ `daily_target`. **Chuỗi hiện tại** là số ngày đạt liên tiếp tính ngược từ hôm nay nếu hôm nay đã đạt, ngược lại từ hôm qua (hôm nay chưa kết thúc nên chưa làm đứt chuỗi). Cách tính trong SQL: đánh `row_number()` giảm dần trên các ngày đạt; các ngày liên tiếp có `ngày + rn` không đổi, nên chuỗi cần tìm là nhóm có giá trị đó bằng `neo + 1`.
 - Mọi thứ **tính khi đọc** trên 400 ngày gần nhất, không lưu: không có bảng đếm theo ngày và hai hàm nóng `check_answer` / `save_answer` không bị đụng tới. Hệ quả: **đổi `daily_target` là chấm lại cả quá khứ**; xoá mục tiêu rồi đặt lại thì chuỗi trở lại.
 - `days_left` = `exam_date` − hôm nay (theo múi giờ của mục tiêu), âm khi đã qua ngày thi. `remaining` = số câu dùng được chưa làm; `per_day_needed` = `ceil(remaining / max(days_left, 1))`, rỗng khi không có ngày thi hoặc đã qua.

@@ -9,7 +9,7 @@ import { NumberField } from "@/components/ui/number-field";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
 
-type Pools = { all: number; unanswered: number; bookmarked: number; noted: number };
+type Pools = { all: number; unanswered: number; wrong: number; bookmarked: number; noted: number };
 type Props = { examId: string; code: string; defaultTotal: number; defaultMinutes: number; pools: Pools };
 type Mode = "full" | "custom";
 
@@ -85,6 +85,7 @@ export function TimedSetup({ examId, code, defaultTotal, defaultMinutes, pools }
               options={[
                 { value: "all", label: "All questions", meta: String(pools.all), disabled: pools.all === 0 },
                 { value: "unanswered", label: "Not answered yet", meta: String(pools.unanswered), disabled: pools.unanswered === 0 },
+                { value: "wrong", label: "Wrong last time", meta: String(pools.wrong), disabled: pools.wrong === 0 },
                 { value: "bookmarked", label: "Bookmarked", meta: String(pools.bookmarked), disabled: pools.bookmarked === 0 },
                 { value: "noted", label: "With my notes", meta: String(pools.noted), disabled: pools.noted === 0 },
               ]}

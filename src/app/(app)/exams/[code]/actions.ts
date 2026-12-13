@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(Math.round(n) || lo, lo), hi);
-const POOLS = ["all", "unanswered", "bookmarked", "noted"];
+const POOLS = ["all", "unanswered", "wrong", "bookmarked", "noted"];
 
 /**
  * Failures go back to the exam page as a short code, never as text: the page maps the code to a sentence
@@ -39,12 +39,10 @@ export async function startPractice(formData: FormData) {
   redirect(`/attempts/${id}`);
 }
 
-const SOURCES = ["all", "unanswered", "bookmarked", "noted"];
-
 export async function startTimed(formData: FormData) {
   const examId = String(formData.get("examId") ?? "");
   const code = String(formData.get("code") ?? "");
-  const source = SOURCES.includes(String(formData.get("source"))) ? String(formData.get("source")) : "all";
+  const source = POOLS.includes(String(formData.get("source"))) ? String(formData.get("source")) : "all";
   const count = clamp(Number(formData.get("count")), 1, 1000);
   const minutes = clamp(Number(formData.get("minutes")), 1, 600);
   const shuffleQ = formData.get("shuffle") === "on";

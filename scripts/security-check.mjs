@@ -543,6 +543,48 @@ try {
   check("24 simultaneous starts create exactly one timed exam", made === 1 && running() === 1, { made, running: running(), statuses: burst.map((x) => x.status) });
   check("…and the others are told one is running", burst.filter((x) => x.status !== 200).every((x) => /already running/i.test(JSON.stringify(x.json))), burst.map((x) => x.json));
 
+  console.log("\n== Wrong last time ==");
+  {
+    const C = await signUp("retry");
+    created.push(C.uid);
+    sql(`insert into public.exam_access(user_id, exam_id) values ('${C.uid}','${X}')`);
+    const c = (m, p2, o = {}) => call(m, p2, { token: C.token, ...o });
+    const rpc = (fn, body) => c("POST", `/rest/v1/rpc/${fn}`, { body });
+    const wrongCount = async () => (await rpc("get_exam_overview", { p_exam_id: X })).json?.wrong;
+    const pool = () => rpc("start_practice", { p_exam_id: X, p_config: { source: "wrong" } });
+    const inAttempt = (id) => sql(`select unnest(question_ids) from public.attempts where id='${id}'`).split("\n");
+    const rightAnswer = (id) => JSON.parse(sql(`select to_json(correct_answers) from public.questions where id='${id}'`));
+    const wrongAnswer = (id) => (rightAnswer(id).includes("A") ? ["B"] : ["A"]);
+    const answer = (p_attempt_id, p_question_id, p_selected) => rpc("check_answer", { p_attempt_id, p_question_id, p_selected });
+
+    r = await pool();
+    check("nothing answered: the wrong pool is empty", denied(r) && /no questions match/i.test(JSON.stringify(r.json)), r);
+    const first = (await rpc("start_practice", { p_exam_id: X, p_config: { count: 3 } })).json;
+    const [q1, q2, q3] = inAttempt(first);
+    await answer(first, q1, wrongAnswer(q1));
+    await answer(first, q2, rightAnswer(q2));
+    await rpc("submit_attempt", { p_attempt_id: first }); // q3 was never touched
+    check("a wrong answer is counted, a right one and a blank one are not", (await wrongCount()) === 1, await wrongCount());
+    r = await c("PATCH", `/rest/v1/user_question_progress?question_id=eq.${q1}`, { body: { last_correct: true }, headers: PATCH });
+    check("my progress cannot be rewritten directly", emptyOrDenied(r), r);
+    r = await a("GET", `/rest/v1/user_question_progress?user_id=eq.${C.uid}&select=question_id,last_correct`);
+    check("somebody else cannot see which questions I got wrong", emptyOrDenied(r), r);
+
+    const retry = (await pool()).json;
+    check("the wrong pool holds exactly that question", JSON.stringify(inAttempt(retry)) === JSON.stringify([q1]), inAttempt(retry));
+    await answer(retry, q1, rightAnswer(q1));
+    check("answering it right takes it off the list", (await wrongCount()) === 0, await wrongCount());
+    const third = (await rpc("start_practice", { p_exam_id: X, p_config: { count: 3 } })).json;
+    await answer(third, q3, []); // "I don't know"
+    check('"I don\'t know" counts as wrong', (await wrongCount()) === 1, await wrongCount());
+
+    const clock = (await rpc("create_attempt", { p_exam_id: X, p_mode: "timed", p_config: { count: 3, durationSec: 600, showAnswer: false } })).json;
+    await rpc("save_answer", { p_attempt_id: clock, p_question_id: q2, p_selected: wrongAnswer(q2) });
+    check("a running exam gives nothing away", (await wrongCount()) === 1, await wrongCount());
+    await rpc("submit_attempt", { p_attempt_id: clock }); // q1 left blank, q2 wrong, q3 blank
+    check("a finished exam adds the wrong answer and ignores the blank ones", (await wrongCount()) === 2, await wrongCount());
+  }
+
   console.log("\n== Access revoked ==");
   sql(`delete from public.exam_access where user_id='${B.uid}'`);
   r = await b("GET", "/rest/v1/questions?select=id&limit=5");

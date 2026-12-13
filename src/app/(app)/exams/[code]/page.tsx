@@ -29,6 +29,7 @@ type Overview = {
   available: number;
   max_number: number;
   answered: number;
+  wrong: number;
   bookmarked: number;
   noted: number;
   practice: { id: string; current_index: number; total: number; source: string; from: number | null; to: number | null } | null;
@@ -45,7 +46,7 @@ type Overview = {
   }[];
 };
 
-const POOL_NAMES: Record<string, string> = { unanswered: "not answered yet", bookmarked: "bookmarked", noted: "with notes" };
+const POOL_NAMES: Record<string, string> = { unanswered: "not answered yet", wrong: "wrong last time", bookmarked: "bookmarked", noted: "with notes" };
 
 /** Banner texts for the `?error=` codes the actions redirect with. Only these exact codes are accepted. */
 const ERRORS: Record<string, string> = {
@@ -77,12 +78,13 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
   const { data: ov, error: ovError } = await supabase.rpc("get_exam_overview", { p_exam_id: exam.id });
   if (ovError || !ov) throw new Error(`Could not load this exam: ${ovError?.message ?? "no data"}`);
   const overview = ov as Overview;
-  const { available, answered, bookmarked, noted, practice: open, timed: openTimed, history } = overview;
+  const { available, answered, wrong, bookmarked, noted, practice: open, timed: openTimed, history } = overview;
 
   const unanswered = Math.max(0, available - answered);
   const poolOptions = [
     { value: "all", label: "All questions", n: available },
     { value: "unanswered", label: "Not answered yet", n: unanswered },
+    { value: "wrong", label: "Wrong last time", n: wrong },
     { value: "bookmarked", label: "Bookmarked", n: bookmarked },
     { value: "noted", label: "With my notes", n: noted },
   ];
@@ -165,7 +167,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
               code={exam.code}
               defaultTotal={exam.default_question_total}
               defaultMinutes={exam.default_duration_min}
-              pools={{ all: available, unanswered, bookmarked, noted }}
+              pools={{ all: available, unanswered, wrong, bookmarked, noted }}
             />
           )}
         </Card>

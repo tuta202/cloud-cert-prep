@@ -68,7 +68,7 @@ mức đạt, logo.
 | `/dashboard` | **Study goals** (mỗi exam một mục tiêu: đếm ngược tới ngày thi, số câu hôm nay / mục tiêu, chuỗi ngày, 7 ngày gần nhất; đặt / sửa / xoá bằng hộp thoại, server action `saveGoal` / `deleteGoal` ở `dashboard/actions.ts`), thống kê, bài đang làm dở, hoạt động 14 ngày (1 RPC `get_dashboard` lo tất cả, kể cả mục tiêu). **Không còn danh sách exam**: dashboard chỉ nói về tiến độ (khối "In progress" khi trống có liên kết **Browse all exams**). Cách tính xem [data-model.md](data-model.md) mục 7. |
 | `/exams` | **All exams**: danh mục mọi exam người dùng được dùng, một khối cho mỗi hãng (mục "All exams" ở thanh bên). Không có exam nào được cấp thì hiện thông báo nhờ admin cấp quyền. |
 | `/vendors/[provider]` | Các exam của một hãng. |
-| `/exams/[code]` | Tổng quan exam (1 RPC `get_exam_overview`): luyện tập theo nhóm câu (tất cả / chưa làm / đã đánh dấu / có ghi chú / khoảng số câu) hoặc thi thử bấm giờ. |
+| `/exams/[code]` | Tổng quan exam (1 RPC `get_exam_overview`): luyện tập theo nhóm câu (tất cả / chưa làm / lần trước làm sai / đã đánh dấu / có ghi chú / khoảng số câu) hoặc thi thử bấm giờ. |
 | `/attempts/[id]` | Màn làm bài (`ExamRunner`). |
 | `/attempts/[id]/result` | Kết quả: điểm, đạt/không đạt, lưới câu đúng/sai, xem lại. |
 | `/notes` | **My notes**, cấp 1: các exam người dùng có ghi chú (thẻ có dải màu hãng và logo như danh mục exam; số ghi chú, lần sửa gần nhất), mới sửa nhất trước. Dữ liệu từ `my_notes_summary`. |
@@ -109,7 +109,7 @@ src/
     my-notes.ts, reports.ts, review-queue.ts, question-diff.ts, question-validation.ts   ghi chú theo exam, báo lỗi, hàng đợi review, so sánh trước/sau khi sửa câu, luật form sửa câu (thuần, có test)
     paging.ts, providers.ts, tint.ts   phân trang, danh mục hãng, màu theo hãng
 scripts/                       import dữ liệu, logo, kiểm thử bảo mật, kiểm tra đồng bộ UI với devnotes
-supabase/migrations/           25 file SQL, áp dụng theo thứ tự tên (+ supabase/ci-seed.sql: đề giả cho job bảo mật trên GitHub)
+supabase/migrations/           26 file SQL, áp dụng theo thứ tự tên (+ supabase/ci-seed.sql: đề giả cho job bảo mật trên GitHub)
 tests/                         Vitest (10 tệp): validate import và đề, câu nhóm, validate form, mục tiêu học, báo lỗi, ghi chú theo exam, so sánh câu hỏi, phân trang, PWA (hai test cần file đề thật trong data/ bị bỏ qua khi không có)
 .github/workflows/             ci.yml (lint, kiểu, test) và security.yml (check:security trên Supabase local dựng trên runner)
 ```

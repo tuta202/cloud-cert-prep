@@ -5,6 +5,11 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Added (Wrong last time)
+- **Practice the questions you got wrong.** The question pool of practice and of a customised timed exam has **Wrong last time**: the questions whose latest answer was wrong, "I don't know" included. Answering one right takes it off the list. In a timed exam only an answered, wrong question counts; a blank one does not.
+- Earlier sessions count too: the migration fills the list from the answers already stored.
+- **Migration `20261213000100_practice_wrong_answers.sql` only adds (a column, and the same functions): apply it to the cloud BEFORE deploying.**
+
 ### Fixed (Browser tab icon)
 - **The browser tab showed no icon.** Naming the home-screen icon in the root metadata stopped Next.js from adding the link for `src/app/icon.svg` by itself. Both are named now, and `tests/app-icon.test.ts` keeps it that way. A browser may keep the old blank icon for a while: reload the page or reopen the tab.
 
