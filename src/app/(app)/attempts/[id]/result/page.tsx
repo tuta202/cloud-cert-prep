@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ResultGrid, type ResultItem } from "@/components/exam-runner/result-grid";
+import { WrongCallout, type OpenPractice } from "@/components/exam-runner/wrong-callout";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -23,12 +24,12 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data: a } = await supabase
     .from("attempts")
-    .select("id, mode, status, question_ids, started_at, submitted_at, correct_count, score_percent, exams(code, title, pass_percent)")
+    .select("id, mode, status, question_ids, started_at, submitted_at, correct_count, score_percent, exams(id, code, title, pass_percent)")
     .eq("id", id).maybeSingle();
   if (!a) notFound();
   if (a.status === "in_progress") redirect(`/attempts/${id}`);
 
-  const exam = (Array.isArray(a.exams) ? a.exams[0] : a.exams) as { code: string; title: string; pass_percent: number };
+  const exam = (Array.isArray(a.exams) ? a.exams[0] : a.exams) as { id: string; code: string; title: string; pass_percent: number };
   const rows: { question_id: string; selected: string[]; is_correct: boolean | null }[] = [];
   for (let from = 0; ; from += 1000) {
     const { data } = await supabase.from("attempt_answers").select("question_id, selected, is_correct")
@@ -44,6 +45,9 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
     if (!data || data.length < 1000) break;
   }
   const byQ = new Map(rows.map((r) => [r.question_id, r]));
+  // The whole exam's wrong questions, which is what "Practice them now" goes through. Without access to the exam there is no card.
+  const { data: overview } = await supabase.rpc("get_exam_overview", { p_exam_id: exam.id });
+  const toRedo = overview as { wrong: number; practice: OpenPractice } | null;
   const items: ResultItem[] = (a.question_ids as string[]).map((qid, i) => {
     const r = byQ.get(qid);
     const answered = !!r && r.selected.length > 0;
@@ -96,6 +100,8 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
           </dl>
         </div>
       </Card>
+
+      {toRedo && <WrongCallout examId={exam.id} code={exam.code} wrong={toRedo.wrong} open={toRedo.practice} hint="From all your sessions of this exam. Answer one right and it leaves the list." />}
 
       <section className="space-y-3">
         <SectionTitle>Review questions</SectionTitle>

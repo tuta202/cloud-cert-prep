@@ -95,7 +95,11 @@ type Row = {
   kind: "practice" | "timed";
 };
 
-async function Sessions() {
+/**
+ * Shown twice, one of them hidden by the screen width: on top while the page is one column (only when something is open), and
+ * beside the statistics on a wide screen.
+ */
+async function Sessions({ top = false }: { top?: boolean }) {
   await connection();
   const { open } = await getDashboard();
 
@@ -114,8 +118,10 @@ async function Sessions() {
     })),
   ];
 
+  if (top && rows.length === 0) return null;
+
   return (
-    <Card className="p-5">
+    <Card className={cn("p-5", top ? "xl:hidden" : rows.length > 0 && "max-xl:hidden")}>
       <h2 className="text-section font-semibold tracking-tight">In progress</h2>
       {rows.length === 0 ? (
         <div className="mt-4 rounded-xl bg-surface-2 p-8 text-center">
@@ -125,22 +131,22 @@ async function Sessions() {
         </div>
       ) : (
         <>
-          <div className="mt-4 hidden grid-cols-[minmax(0,2fr)_7rem_8rem_6.5rem] gap-3 px-4 text-label font-medium text-fg-muted sm:grid">
-            <span>Session</span><span>Date</span><span>Progress</span><span className="sr-only">Action</span>
+          <div className="mt-4 hidden grid-cols-[minmax(0,2fr)_7rem_8rem_6.5rem] xl:max-2xl:grid-cols-[minmax(0,1fr)_7.5rem_6.5rem] gap-3 px-4 text-label font-medium text-fg-muted sm:grid">
+            <span>Session</span><span className="xl:max-2xl:hidden">Date</span><span>Progress</span><span className="sr-only">Action</span>
           </div>
           <ul className="mt-2 space-y-2">
             {rows.map((r) => (
-              <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-surface-2 p-3 sm:grid-cols-[minmax(0,2fr)_7rem_8rem_6.5rem] sm:px-4">
+              <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-surface-2 p-3 sm:grid-cols-[minmax(0,2fr)_7rem_8rem_6.5rem] xl:max-2xl:grid-cols-[minmax(0,1fr)_7.5rem_6.5rem] sm:px-4">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl text-fg", r.kind === "practice" ? "bg-tint-blue" : "bg-tint-yellow")} aria-hidden>
+                  <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl text-fg max-sm:hidden", r.kind === "practice" ? "bg-tint-blue" : "bg-tint-yellow")} aria-hidden>
                     {r.kind === "practice" ? <IconPlay className="size-4" /> : <IconClock className="size-4" />}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-meta font-semibold">{r.title}</p>
-                    <p className="truncate text-label text-fg-muted">{r.sub}</p>
+                    <p className="line-clamp-2 text-meta font-semibold">{r.title}</p>
+                    <p className="line-clamp-2 text-label text-fg-muted">{r.sub}</p>
                   </div>
                 </div>
-                <span className="hidden text-meta text-fg-muted sm:block">{r.date ? fmtDate(r.date) : ""}</span>
+                <span className="hidden text-meta text-fg-muted sm:block xl:max-2xl:hidden">{r.date ? fmtDate(r.date) : ""}</span>
                 <span className="hidden sm:block">{r.result}</span>
                 <Link href={r.href} className={buttonClass({ size: "sm", className: "justify-self-end sm:w-full" })}>
                   {r.action}
@@ -158,6 +164,8 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8 lg:pt-2">
       <Suspense fallback={<PageHeader title="Progress" />}><Hero /></Suspense>
+
+      <Suspense fallback={null}><Sessions top /></Suspense>
 
       <Suspense fallback={<Skeleton className="h-44 rounded-2xl" />}><Goals /></Suspense>
 

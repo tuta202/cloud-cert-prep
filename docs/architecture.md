@@ -65,12 +65,12 @@ mức đạt, logo.
 | Route | Vai trò |
 |---|---|
 | `/` | Trang đăng nhập (hai khung: thương hiệu + form). Chỉ đăng nhập, không có đăng ký. |
-| `/dashboard` | **Study goals** (mỗi exam một mục tiêu: đếm ngược tới ngày thi, số câu hôm nay / mục tiêu, chuỗi ngày, 7 ngày gần nhất; đặt / sửa / xoá bằng hộp thoại, server action `saveGoal` / `deleteGoal` ở `dashboard/actions.ts`), thống kê, bài đang làm dở, hoạt động 14 ngày (1 RPC `get_dashboard` lo tất cả, kể cả mục tiêu). **Không còn danh sách exam**: dashboard chỉ nói về tiến độ (khối "In progress" khi trống có liên kết **Browse all exams**). Cách tính xem [data-model.md](data-model.md) mục 7. |
+| `/dashboard` | **Study goals** (mỗi exam một mục tiêu: đếm ngược tới ngày thi, số câu hôm nay / mục tiêu, chuỗi ngày, 7 ngày gần nhất; đặt / sửa / xoá bằng hộp thoại, server action `saveGoal` / `deleteGoal` ở `dashboard/actions.ts`), thống kê, bài đang làm dở, hoạt động 14 ngày (1 RPC `get_dashboard` lo tất cả, kể cả mục tiêu). **Không còn danh sách exam**: dashboard chỉ nói về tiến độ (khối "In progress" khi trống có liên kết **Browse all exams**). Cách tính xem [data-model.md](data-model.md) mục 7. Khi trang còn một cột (hẹp hơn `xl`) và có phiên đang dở, khối **In progress** nằm trên cùng. |
 | `/exams` | **All exams**: danh mục mọi exam người dùng được dùng, một khối cho mỗi hãng (mục "All exams" ở thanh bên), có ô tìm theo tên, mã hoặc hãng. Không có exam nào được cấp thì hiện thông báo nhờ admin cấp quyền. |
 | `/vendors/[provider]` | Các exam của một hãng. |
 | `/exams/[code]` | Tổng quan exam (1 RPC `get_exam_overview`): luyện tập theo nhóm câu (tất cả / chưa làm / lần trước làm sai / đã đánh dấu / có ghi chú / khoảng số câu) hoặc thi thử bấm giờ. |
 | `/attempts/[id]` | Màn làm bài (`ExamRunner`). |
-| `/attempts/[id]/result` | Kết quả: điểm, đạt/không đạt, lưới câu đúng/sai, xem lại. |
+| `/attempts/[id]/result` | Kết quả: điểm, đạt/không đạt, lưới câu đúng/sai, xem lại, và nút luyện ngay các câu đang sai của đề (`WrongCallout`, dùng chung với trang đề). |
 | `/notes` | **My notes**, cấp 1: các exam người dùng có ghi chú (thẻ có dải màu hãng và logo như danh mục exam; số ghi chú, lần sửa gần nhất), mới sửa nhất trước. Dữ liệu từ `my_notes_summary`. |
 | `/notes/[code]` | My notes, cấp 2: ghi chú của một exam theo thứ tự câu hỏi, 20 ghi chú mỗi trang (`?page=N`, trang quá cuối về trang cuối), nút **Open exam**. Dữ liệu từ `list_my_notes`. Exam không có ghi chú, không tồn tại hoặc không được cấp thì 404. |
 | `/questions/[id]` | Xem một câu cùng đáp án (chỉ khi người gọi có ghi chú trên câu đó). |

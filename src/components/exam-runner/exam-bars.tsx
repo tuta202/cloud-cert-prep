@@ -269,7 +269,7 @@ export function ActionBar({
         <span className="hidden sm:inline">Previous</span>
       </Button>
       {mode === "retry" && (
-        <Button variant="secondary" size="lg" onClick={onRetry} className="min-w-0 flex-1 sm:flex-none">
+        <Button variant="secondary" size="lg" onClick={onRetry} className="shrink-0 px-4 sm:px-5">
           Retry
         </Button>
       )}
@@ -279,12 +279,12 @@ export function ActionBar({
         </Button>
       )}
       {onFinish ? (
-        <Button size="lg" onClick={onFinish} disabled={finishing} className="shrink-0 px-4 sm:px-5">
+        <Button size="lg" onClick={onFinish} disabled={finishing} className={mode === "check" ? "shrink-0 px-4 sm:px-5" : "min-w-0 flex-1 sm:flex-none"}>
           {finishing ? "Finishing…" : "Finish"}
           <IconCheck className="size-4" />
         </Button>
       ) : (
-        <Button variant={mode === "check" ? "secondary" : "primary"} size="lg" onClick={onNext} disabled={last} className={mode === "plain" ? "min-w-0 flex-1 sm:flex-none" : "shrink-0 px-4 sm:px-5"}>
+        <Button variant={mode === "check" ? "secondary" : "primary"} size="lg" onClick={onNext} disabled={last} className={mode === "check" ? "shrink-0 px-4 sm:px-5" : "min-w-0 flex-1 sm:flex-none"}>
           Next
           <IconArrowRight className="size-4" />
         </Button>

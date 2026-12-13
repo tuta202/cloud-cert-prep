@@ -14,6 +14,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { FlashMessage } from "@/components/ui/flash-message";
 import { AbandonButton } from "@/components/exam-runner/abandon-button";
 import { PracticePool } from "@/components/exam-runner/practice-pool";
+import { WrongCallout, replaceSessionText } from "@/components/exam-runner/wrong-callout";
 import { IconArrowRight } from "@/components/ui/icons";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -113,30 +114,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
         ))}
       </dl>
 
-      {wrong > 0 && (
-        <Card className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6">
-          <div>
-            <p className="text-card font-semibold">{wrong} {wrong === 1 ? "question" : "questions"} you got wrong</p>
-            <p className="text-meta text-fg-muted">Answer one right and it leaves this list.</p>
-          </div>
-          <form action={startPractice}>
-            <input type="hidden" name="examId" value={exam.id} />
-            <input type="hidden" name="code" value={exam.code} />
-            <input type="hidden" name="source" value="wrong" />
-            {open ? (
-              <ConfirmSubmit
-                title="Replace your session in progress?"
-                description={`You are on question ${open.current_index + 1} of ${open.total}. Starting a new session ends it and saves its summary under Past sessions. Your answers, notes and bookmarks are kept.`}
-                confirmLabel="Start new session"
-              >
-                Practice them now
-              </ConfirmSubmit>
-            ) : (
-              <SubmitButton pendingLabel="Starting…">Practice them now</SubmitButton>
-            )}
-          </form>
-        </Card>
-      )}
+      <WrongCallout examId={exam.id} code={exam.code} wrong={wrong} open={open} hint="Answer one right and it leaves this list." />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="flex flex-col p-5 sm:p-6">
@@ -156,7 +134,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
                 variant="secondary"
                 className="w-full"
                 title="Replace your session in progress?"
-                description={`You are on question ${open.current_index + 1} of ${open.total}. Starting a new session ends it and saves its summary under Past sessions. Your answers, notes and bookmarks are kept.`}
+                description={replaceSessionText(open)}
                 confirmLabel="Start new session"
               >
                 Start new session

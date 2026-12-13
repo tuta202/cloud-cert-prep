@@ -5,6 +5,11 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Changed (The next step is closer)
+- A **results page** offers the wrong questions of the exam in one press.
+- On a narrow screen **In progress** comes first on the dashboard, and session names are not cut short.
+- After an answer is checked, **Next** is the wide button and Retry the small one.
+
 ### Changed (Next step, search and the exam on a phone)
 - **The exam page says how many questions you got wrong** and practices them in one press.
 - **All exams has a search box** (name, code or vendor; accents do not matter).
