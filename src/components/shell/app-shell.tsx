@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, ViewTransition } from "react";
+import { OpenNavContext } from "@/components/shell/nav-context";
 import { Dialog } from "@/components/ui/dialog";
 import { ToastProvider } from "@/components/ui/toast";
 import { IconAlert, IconCap, IconChevronRight, IconClose, IconDashboard, IconGrid, IconInbox, IconMenu, IconNote, IconSignOut, IconUsers } from "@/components/ui/icons";
@@ -237,40 +238,42 @@ export function AppShell({ vendors, isAdmin, openReports = 0, newAnswers = 0, us
           </Dialog>
 
           <div className="min-w-0 flex-1 lg:px-8">
-            <header
-              data-focus-hide
-              className={cn(
-                "z-20 flex h-16 items-center gap-3 px-4 sm:px-6 lg:static lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none",
-                // On the exam page the timer bar is the sticky one: a second fixed bar would cover a quarter of a phone screen.
-                // A wide screen has the side navigation, so the exam gets the whole height: the runner's own row is the header.
-                examPage ? "border-b border-transparent lg:hidden" : "sticky top-0 border-b border-border-subtle bg-canvas/90 backdrop-blur",
-              )}
-            >
-              <button onClick={() => setDrawer(true)} aria-label="Open navigation" className="-ml-1.5 flex size-10 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg lg:hidden">
-                <IconMenu />
-              </button>
-              {/* On a wide screen the breadcrumb sits in this row, to the left of the controls, instead of taking a line of its own below it. */}
-              <Breadcrumbs className="hidden min-w-0 overflow-hidden lg:block" />
-              {/* The left of the bar says where you are: the breadcrumb, or on the dashboard (which has none) its title and a greeting.
-                  The dashboard page hides its own title block on wide screens, so there is one h1 at every width. */}
-              {pathname === "/dashboard" && (
-                <div className="hidden min-w-0 items-baseline gap-3 lg:flex">
-                  <h1 className="shrink-0 text-xl font-semibold tracking-tight text-fg">Progress</h1>
-                  <p className="hidden min-w-0 truncate text-meta text-fg-muted xl:block">
-                    Welcome back, <span className="font-medium text-fg">{greetingName}</span>. Here is how your preparation is going.
-                  </p>
+            {/* The exam screen has no top bar: its header row is the only one, so the question starts near the top. */}
+            {!examPage && (
+              <header
+                data-focus-hide
+                className="[view-transition-name:shell-header] sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border-subtle bg-canvas/90 px-4 backdrop-blur sm:px-6 lg:static lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none"
+              >
+                <button onClick={() => setDrawer(true)} aria-label="Open navigation" className="-ml-1.5 flex size-10 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg lg:hidden">
+                  <IconMenu />
+                </button>
+                {/* On a wide screen the breadcrumb sits in this row, to the left of the controls, instead of taking a line of its own below it. */}
+                <Breadcrumbs className="hidden min-w-0 overflow-hidden lg:block" />
+                {/* The left of the bar says where you are: the breadcrumb, or on the dashboard (which has none) its title and a greeting.
+                    The dashboard page hides its own title block on wide screens, so there is one h1 at every width. */}
+                {pathname === "/dashboard" && (
+                  <div className="hidden min-w-0 items-baseline gap-3 lg:flex">
+                    <h1 className="shrink-0 text-xl font-semibold tracking-tight text-fg">Progress</h1>
+                    <p className="hidden min-w-0 truncate text-meta text-fg-muted xl:block">
+                      Welcome back, <span className="font-medium text-fg">{greetingName}</span>. Here is how your preparation is going.
+                    </p>
+                  </div>
+                )}
+                <div className="ml-auto flex items-center gap-2.5">
+                  <ThemeMenu />
+                  <span className="hidden max-w-48 truncate text-meta font-medium text-fg-muted sm:block">{user.name}</span>
+                  <Link href="/account" aria-label="Account" title="Account" className="flex size-10 items-center justify-center rounded-full bg-brand-subtle text-meta font-semibold text-brand-fg transition-colors hover:bg-surface-2">{initial}</Link>
                 </div>
-              )}
-              <div className="ml-auto flex items-center gap-2.5">
-                <ThemeMenu />
-                <span className="hidden max-w-48 truncate text-meta font-medium text-fg-muted sm:block">{user.name}</span>
-                <Link href="/account" aria-label="Account" title="Account" className="flex size-10 items-center justify-center rounded-full bg-brand-subtle text-meta font-semibold text-brand-fg transition-colors hover:bg-surface-2">{initial}</Link>
-              </div>
-            </header>
+              </header>
+            )}
 
-            <main id="main-content" className={cn("px-4 pb-10 pt-4 sm:px-6 lg:px-0", examPage ? "lg:pb-0 lg:pt-5" : "lg:pt-1")}>
+            <main id="main-content" className={cn("px-4 pb-10 sm:px-6 lg:px-0", examPage ? "pt-3 lg:pb-0 lg:pt-5" : "pt-4 lg:pt-1")}>
               <Breadcrumbs className="mb-4 lg:hidden" />
-              {children}
+              <OpenNavContext value={() => setDrawer(true)}>
+                <ViewTransition default="none" update="page">
+                  <div>{children}</div>
+                </ViewTransition>
+              </OpenNavContext>
             </main>
           </div>
         </div>

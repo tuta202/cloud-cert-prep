@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -190,15 +190,21 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     });
   }, [supabase, attemptId, qid, saved, drafts, results]);
 
-  const go = useCallback(
-    (i: number) => {
-      setIndex(Math.min(Math.max(i, 0), total - 1));
-      setGridPage(null);
+  /** `to` is a position, or a function of the current one: two quick key presses must move two questions, not one. */
+  const show = useCallback(
+    (to: (current: number) => number) => {
+      // In a transition, so the shell's <ViewTransition> cross-fades one question into the next.
+      startTransition(() => {
+        setIndex((current) => Math.min(Math.max(to(current), 0), total - 1));
+        setGridPage(null);
+      });
       setGridOpen(false);
       window.scrollTo({ top: 0 });
     },
     [total],
   );
+  const go = useCallback((i: number) => show(() => i), [show]);
+  const step = useCallback((by: number) => show((current) => current + by), [show]);
 
   function persist(selectedNow: string[]) {
     setAnswers((prev) => ({ ...prev, [qid]: { selected: selectedNow, isCorrect: null } }));
@@ -383,13 +389,13 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     const k = e.key.toLowerCase();
     if (k === "f" && e.shiftKey) toggleFocusMode();
     else if (k === "escape") setFocusMode(false);
-    else if (k === "arrowright") go(index + 1);
-    else if (k === "arrowleft") go(index - 1);
+    else if (k === "arrowright") step(1);
+    else if (k === "arrowleft") step(-1);
     else if (k === "enter") {
       e.preventDefault();
       if (locked) {
         if (practicing && index >= total - 1) finishRequest();
-        else go(index + 1);
+        else step(1);
       } else void check();
     } else if (k.length === 1 && k >= "a" && k <= "f") toggle(k.charCodeAt(0) - 97);
     else if (k.length === 1 && k >= "1" && k <= "6") toggle(Number(k) - 1);
@@ -403,8 +409,8 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
       canCheck={!!q && selected.length === required}
       checking={checking}
       finishing={submitting}
-      onPrev={() => go(index - 1)}
-      onNext={() => go(index + 1)}
+      onPrev={() => step(-1)}
+      onNext={() => step(1)}
       onCheck={check}
       onRetry={retry}
       onFinish={practicing && index >= total - 1 ? finishRequest : undefined}

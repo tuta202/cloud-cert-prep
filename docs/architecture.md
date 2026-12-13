@@ -66,7 +66,7 @@ mức đạt, logo.
 |---|---|
 | `/` | Trang đăng nhập (hai khung: thương hiệu + form). Chỉ đăng nhập, không có đăng ký. |
 | `/dashboard` | **Study goals** (mỗi exam một mục tiêu: đếm ngược tới ngày thi, số câu hôm nay / mục tiêu, chuỗi ngày, 7 ngày gần nhất; đặt / sửa / xoá bằng hộp thoại, server action `saveGoal` / `deleteGoal` ở `dashboard/actions.ts`), thống kê, bài đang làm dở, hoạt động 14 ngày (1 RPC `get_dashboard` lo tất cả, kể cả mục tiêu). **Không còn danh sách exam**: dashboard chỉ nói về tiến độ (khối "In progress" khi trống có liên kết **Browse all exams**). Cách tính xem [data-model.md](data-model.md) mục 7. |
-| `/exams` | **All exams**: danh mục mọi exam người dùng được dùng, một khối cho mỗi hãng (mục "All exams" ở thanh bên). Không có exam nào được cấp thì hiện thông báo nhờ admin cấp quyền. |
+| `/exams` | **All exams**: danh mục mọi exam người dùng được dùng, một khối cho mỗi hãng (mục "All exams" ở thanh bên), có ô tìm theo tên, mã hoặc hãng. Không có exam nào được cấp thì hiện thông báo nhờ admin cấp quyền. |
 | `/vendors/[provider]` | Các exam của một hãng. |
 | `/exams/[code]` | Tổng quan exam (1 RPC `get_exam_overview`): luyện tập theo nhóm câu (tất cả / chưa làm / lần trước làm sai / đã đánh dấu / có ghi chú / khoảng số câu) hoặc thi thử bấm giờ. |
 | `/attempts/[id]` | Màn làm bài (`ExamRunner`). |
@@ -148,7 +148,7 @@ tests/                         Vitest (10 tệp): validate import và đề, câ
 
 Những quyết định bố cục dưới đây có lý do rõ ràng; đổi thì nên giữ lại tinh thần của chúng.
 
-- **Màn rộng (`lg` trở lên): thanh bên 224 px có chữ**, sáng như trang (tối ở chế độ tối), cao bằng màn hình (`sticky`), bên phải là phần nội dung. Màn hẹp: cùng danh sách đó mở bằng ngăn kéo (drawer) từ thanh trên. Màn làm bài ở `lg` trở lên **không có thanh trên**: hàng đầu của runner là tiêu đề, và từ `xl` thanh nút **dính ở đáy cột câu hỏi** nên không phải cuộn để bấm Check / Next.
+- **Màn rộng (`lg` trở lên): thanh bên 224 px có chữ**, sáng như trang (tối ở chế độ tối), cao bằng màn hình (`sticky`), bên phải là phần nội dung. Màn hẹp: cùng danh sách đó mở bằng ngăn kéo (drawer) từ thanh trên. Màn làm bài **không có thanh trên**: hàng đầu của runner là tiêu đề (màn hẹp có thêm nút mở ngăn kéo qua `OpenNavContext`, và gom cỡ chữ / theme / Finish sau nút ⋯), và từ `xl` thanh nút **dính ở đáy cột câu hỏi** nên không phải cuộn để bấm Check / Next.
 - **Breadcrumb nằm trong thanh trên cùng ở màn rộng**, bên trái các nút điều khiển, thay vì chiếm một dòng riêng bên dưới. Màn hẹp thì breadcrumb nằm đầu phần nội dung. Mỗi trang vì vậy lấy lại một dòng cho nội dung. Riêng màn làm bài tự vẽ breadcrumb trong hàng đầu của runner để khỏi thêm một dòng nữa; ở đó thanh bấm giờ mới là thanh `sticky` (một thanh cố định thứ hai sẽ che một phần tư màn hình điện thoại).
 - **Tiêu đề trang (`PageHeader`) gọn một hàng:** tiêu đề, dòng mô tả ngay bên cạnh (tụt xuống dưới tiêu đề khi không đủ chỗ) và các nút của trang ở bên phải, thay vì ba dòng xếp chồng. Nội dung lên cao hơn khoảng 40 px ở mọi trang. 
 - **Dashboard không có breadcrumb** (nó là trang gốc), nên bên trái thanh trên là **tiêu đề trang + lời chào** (lời chào chỉ hiện từ `xl`). Màn hẹp vẫn dùng tiêu đề trong nội dung.

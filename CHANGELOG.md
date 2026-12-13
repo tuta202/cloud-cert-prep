@@ -5,6 +5,13 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Changed (Next step, search and the exam on a phone)
+- **The exam page says how many questions you got wrong** and practices them in one press.
+- **All exams has a search box** (name, code or vendor; accents do not matter).
+- **On a phone the exam screen has one header row:** the menu button, the exam's name and **⋯** (text size, theme, Finish session). The question starts much higher.
+- Moving between pages and between questions cross-fades where the browser supports view transitions.
+- Lint rule `local/one-date-format`: dates are written "13 Dec 2026".
+
 ### Changed (New look: indigo)
 - **CloudCert has its own look** and no longer has to match `devnotes`. Indigo is the one colour for buttons, the current page and progress; green and red mean only right and wrong. Light and dark themes; the browser tab and home-screen icons are indigo too.
 - **A labelled side bar** replaces the icon rail on wide screens.

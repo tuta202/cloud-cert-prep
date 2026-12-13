@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { connection } from "next/server";
 import { getExams } from "@/lib/exams";
 import { allowedExams, getMyAccess } from "@/lib/access";
 import { providerLabel, providerRank } from "@/lib/providers";
-import { EXAM_GRID, ExamGrid } from "@/components/exam-card";
+import { EXAM_GRID } from "@/components/exam-card";
+import { ExamCatalogue } from "@/components/exam-catalogue";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -43,15 +43,7 @@ async function Catalogue() {
         title="All exams"
         description={`${list.length} ${list.length === 1 ? "exam" : "exams"} · ${questions.toLocaleString("en-US")} questions`}
       />
-      {sections.map(([provider, exams]) => (
-        <section key={provider} aria-labelledby={`vendor-${provider}`}>
-          <h2 id={`vendor-${provider}`} className="mb-3 flex items-baseline gap-2 text-card font-semibold">
-            <Link href={`/vendors/${provider}`} className="underline-offset-2 hover:underline">{providerLabel(provider)}</Link>
-            <span className="text-meta font-normal text-fg-muted">{exams.length} {exams.length === 1 ? "exam" : "exams"}</span>
-          </h2>
-          <ExamGrid exams={exams} />
-        </section>
-      ))}
+      <ExamCatalogue sections={sections.map(([provider, exams]) => ({ provider, label: providerLabel(provider), exams }))} />
     </div>
   );
 }

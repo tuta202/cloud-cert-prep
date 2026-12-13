@@ -1,14 +1,53 @@
 "use client";
 
 import Link from "next/link";
+import { useContext, useEffect, useRef, useState } from "react";
+import { OpenNavContext } from "@/components/shell/nav-context";
 import { ThemeMenu } from "@/components/theme-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { IconAlert, IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconClock, IconFlag, IconGrid } from "@/components/ui/icons";
+import { IconAlert, IconArrowLeft, IconArrowRight, IconBookmark, IconCheck, IconClock, IconFlag, IconGrid, IconMenu } from "@/components/ui/icons";
+import { cn } from "@/lib/cn";
 import { clock, type Pace } from "@/lib/exam-progress";
 import { FocusButton } from "./focus-button";
 import { TextSizeControl } from "./text-size-control";
 import type { SaveState } from "./use-answer-queue";
+
+/** The buttons of the header row. A phone has room for one button, which opens them. */
+function ExamControls({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label="Session options"
+        className="flex size-10 items-center justify-center rounded-xl border border-border bg-surface text-body font-bold text-fg-muted sm:hidden"
+      >
+        <span aria-hidden>⋯</span>
+      </button>
+      <div className={cn("items-center gap-2 sm:static sm:mt-0 sm:flex sm:w-auto sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none", open ? "absolute right-0 top-full z-30 mt-2 flex w-max rounded-xl border border-border bg-surface p-2 shadow-lg" : "hidden")}>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export function ExamTopRow({
   attemptId,
@@ -34,10 +73,16 @@ export function ExamTopRow({
   onFinish?: () => void;
   finishing: boolean;
 }) {
+  const openNav = useContext(OpenNavContext);
   return (
-    <div className="space-y-2.5 text-meta">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1 basis-56">
+    <div className="space-y-2 text-meta">
+      <div className="flex items-center gap-2 sm:gap-4">
+        {openNav && (
+          <button type="button" onClick={openNav} aria-label="Open navigation" className="-ml-1.5 flex size-10 shrink-0 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg lg:hidden">
+            <IconMenu />
+          </button>
+        )}
+        <div className="min-w-0 flex-1">
           {reviewing ? (
             <Link href={`/attempts/${attemptId}/result`} className="inline-flex min-h-6 items-center gap-1.5 text-fg-muted transition-colors hover:text-fg">
               <IconArrowLeft className="size-4" />
@@ -50,18 +95,19 @@ export function ExamTopRow({
           )}
           <p className="truncate text-label text-fg-muted">{kind}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <FocusButton />
-          <TextSizeControl scale={text.scale} canSmaller={text.canSmaller} canLarger={text.canLarger} onSmaller={text.smaller} onLarger={text.larger} />
+        <ExamControls>
+          {/* Focus mode hides the side navigation, which only a wide screen has. */}
           <span className="hidden lg:block">
-            <ThemeMenu />
+            <FocusButton />
           </span>
+          <TextSizeControl scale={text.scale} canSmaller={text.canSmaller} canLarger={text.canLarger} onSmaller={text.smaller} onLarger={text.larger} />
+          <ThemeMenu />
           {onFinish && (
             <Button variant="secondary" size="sm" onClick={onFinish} disabled={finishing}>
               Finish session
             </Button>
           )}
-        </div>
+        </ExamControls>
       </div>
       {practice && practice.total > 0 && (
         <div className="flex items-center gap-3">
