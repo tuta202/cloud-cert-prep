@@ -12,6 +12,7 @@ import { clock, type Pace } from "@/lib/exam-progress";
 import { FocusButton } from "./focus-button";
 import { TextSizeControl } from "./text-size-control";
 import type { SaveState } from "./use-answer-queue";
+import { keepOnScreen } from "@/lib/keep-on-screen";
 
 /** The buttons of the header row. A phone has room for one button, which opens them. */
 function ExamControls({ children }: { children: React.ReactNode }) {
@@ -42,7 +43,7 @@ function ExamControls({ children }: { children: React.ReactNode }) {
       >
         <span aria-hidden>⋯</span>
       </button>
-      <div className={cn("items-center gap-2 sm:static sm:mt-0 sm:flex sm:w-auto sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none", open ? "absolute right-0 top-full z-30 mt-2 flex w-max rounded-xl border border-border bg-surface p-2 shadow-lg" : "hidden")}>
+      <div ref={open ? keepOnScreen : undefined} className={cn("items-center gap-2 sm:static sm:mt-0 sm:flex sm:w-auto sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none", open ? "absolute right-0 top-full z-30 mt-2 flex w-max rounded-xl border border-border bg-surface p-2 shadow-lg" : "hidden")}>
         {children}
       </div>
     </div>
@@ -285,7 +286,8 @@ export function ActionBar({
         </Button>
       ) : (
         <Button variant={mode === "check" ? "secondary" : "primary"} size="lg" onClick={onNext} disabled={last} className={mode === "check" ? "shrink-0 px-4 sm:px-5" : "min-w-0 flex-1 sm:flex-none"}>
-          Next
+          {/* on the narrowest phones "Check answer" needs the room */}
+          <span className={mode === "check" ? "max-[22rem]:sr-only" : undefined}>Next</span>
           <IconArrowRight className="size-4" />
         </Button>
       )}

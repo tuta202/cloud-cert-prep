@@ -5,6 +5,11 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Fixed (Menus on a phone)
+- On an exam page with a session open, the long **Continue** button wraps instead of pushing the page wider than the phone.
+- On the narrowest phones **Check answer** is no longer cut off (**Next** shows its arrow only), and a long breadcrumb wraps.
+- The theme menu and the exam's session options move sideways instead of running off a narrow screen; a lint rule asks for this on every new menu.
+
 ### Changed (The next step is closer)
 - A **results page** offers the wrong questions of the exam in one press.
 - On a narrow screen **In progress** comes first on the dashboard, and session names are not cut short.

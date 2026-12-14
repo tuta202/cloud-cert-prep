@@ -121,7 +121,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
           <CardTitle className="text-section">Practice</CardTitle>
           <p className="mt-1 text-meta text-fg-muted">No timer. Check each answer, read the explanation and keep personal notes. You get a summary at the end.</p>
           {open && (
-            <Link href={`/attempts/${open.id}`} className={buttonClass({ size: "lg", className: "mt-5 w-full" })}>
+            <Link href={`/attempts/${open.id}`} className={buttonClass({ size: "lg", className: "mt-5 h-auto! min-h-11 w-full py-2 text-center whitespace-normal!" })}>
               Continue · question {open.current_index + 1} of {open.total}{openScope ? ` (${openScope})` : ""}
             </Link>
           )}

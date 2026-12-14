@@ -177,7 +177,7 @@ function Breadcrumbs({ className }: { className?: string }) {
 
   return (
     <nav aria-label="Breadcrumb" className={className}>
-      <ol className="flex items-center gap-1.5 whitespace-nowrap text-meta">
+      <ol className="flex flex-wrap items-center gap-x-1.5 whitespace-nowrap text-meta lg:flex-nowrap">
         {crumbs.map((c, i) => (
           <li key={c.label} className="flex items-center gap-1.5">
             {i > 0 && <IconChevronRight className="size-3.5 text-fg-subtle" />}
