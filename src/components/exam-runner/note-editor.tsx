@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { NoteText } from "@/components/note-text";
+import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { IconNote } from "@/components/ui/icons";
 
@@ -26,6 +28,11 @@ export function NoteEditor({
 }) {
   const [text, setText] = useState(initial);
   const [status, setStatus] = useState<Status>(loaded ? "idle" : "loading");
+  // A written note is read as Markdown; an empty one opens ready for typing. Leaving the box does not switch back by itself: the
+  // change of height would move the buttons under the pointer and lose the click.
+  const [editing, setEditing] = useState(initial.trim() === "");
+  const focusBox = useRef(false); // only after Edit, so that opening a question does not steal the keyboard
+  const boxRef = useRef<HTMLTextAreaElement>(null);
   const textRef = useRef(initial);
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -55,35 +62,63 @@ export function NoteEditor({
     [save],
   );
 
+  useEffect(() => {
+    if (!editing || !focusBox.current) return;
+    focusBox.current = false;
+    const box = boxRef.current;
+    box?.focus();
+    box?.setSelectionRange(box.value.length, box.value.length);
+  }, [editing]);
+
   return (
     <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <label htmlFor="note" className="flex items-center gap-2 text-meta font-semibold">
+        <label htmlFor={editing ? "note" : undefined} className="flex items-center gap-2 text-meta font-semibold">
           <IconNote className="size-4 text-fg-muted" />
           My note for this question
         </label>
-        <span className="text-label text-fg-muted" aria-live="polite">
-          {LABEL[status]}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-label text-fg-muted" aria-live="polite">
+            {LABEL[status]}
+          </span>
+          {text.trim() !== "" && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                focusBox.current = !editing;
+                setEditing(!editing);
+                if (editing) void save();
+              }}
+            >
+              {editing ? "Done" : "Edit"}
+            </Button>
+          )}
+        </div>
       </div>
-      <Textarea
-        id="note"
-        value={text}
-        disabled={!loaded}
-        maxLength={5000}
-        rows={4}
-        placeholder="Write anything you want to remember. It is saved automatically."
-        onChange={(e) => {
-          textRef.current = e.target.value;
-          dirty.current = true;
-          setText(e.target.value);
-          setStatus("dirty");
-          if (timer.current) clearTimeout(timer.current);
-          timer.current = setTimeout(save, 800);
-        }}
-        onBlur={() => void save()}
-        className="bg-surface-2 text-meta"
-      />
+      {editing ? (
+        <Textarea
+          ref={boxRef}
+          id="note"
+          value={text}
+          disabled={!loaded}
+          maxLength={5000}
+          rows={4}
+          placeholder="Write anything you want to remember. Markdown works. It is saved automatically."
+          onChange={(e) => {
+            textRef.current = e.target.value;
+            dirty.current = true;
+            setText(e.target.value);
+            setStatus("dirty");
+            if (timer.current) clearTimeout(timer.current);
+            timer.current = setTimeout(save, 800);
+          }}
+          onBlur={() => void save()}
+          className="bg-surface-2 text-meta"
+        />
+      ) : (
+        <NoteText text={text} className="rounded-lg border border-border p-3 text-meta" />
+      )}
     </section>
   );
 }

@@ -8,6 +8,7 @@ import { allowedExams, getMyAccess } from "@/lib/access";
 import { providerLabel } from "@/lib/providers";
 import { clampPage, offsetOf, pageCount, parsePage } from "@/lib/paging";
 import { NOTES_PER_PAGE, examNotesHref, notesLabel, plainText, type NoteRow } from "@/lib/my-notes";
+import { NoteText } from "@/components/note-text";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -72,7 +73,7 @@ async function ExamNotes({ params, searchParams }: Props) {
                   Open
                 </Link>
               </div>
-              <p className="whitespace-pre-wrap break-words rounded-lg bg-warning-subtle p-3 text-meta text-fg">{n.content}</p>
+              <NoteText text={n.content} className="rounded-lg bg-warning-subtle p-3 text-meta" />
             </Card>
           </li>
         ))}

@@ -5,6 +5,10 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Changed (Markdown in question notes)
+- A note on a question is **shown as Markdown** (`code`, **bold**, *italic*, links, headings, lists, fenced code), as in DevNotes, while practicing, on the question page and on **My notes**. **Edit** opens the text, **Done** shows it again. No HTML, tables or images; stored notes are unchanged.
+- No migration needed.
+
 ### Fixed (Menus on a phone)
 - On an exam page with a session open, the long **Continue** button wraps instead of pushing the page wider than the phone.
 - On the narrowest phones **Check answer** is no longer cut off (**Next** shows its arrow only), and a long breadcrumb wraps.
