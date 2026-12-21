@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { adminCall, isUuid, loadManageableUser, logAdmin } from "@/lib/admin-guard";
+import { removeUserImages } from "@/lib/user-images";
 import { emailError, normalizeEmail, passwordError } from "@/lib/auth-validation";
 
 /** The database refuses anyone who is not an admin. */
@@ -85,6 +86,8 @@ export async function deleteUser(_prev: AccountActionState, formData: FormData):
 
   const { error } = await call.admin.auth.admin.deleteUser(user.id);
   if (error) return { error: "Could not delete the account. Please try again." };
-  await logAdmin(call.supabase, "user_deleted", { id: user.id, email: user.email });
+  // Storage is not covered by ON DELETE CASCADE.
+  const images = await removeUserImages(call.admin, user.id);
+  await logAdmin(call.supabase, "user_deleted", { id: user.id, email: user.email }, images);
   redirect("/admin/users?deleted=1");
 }

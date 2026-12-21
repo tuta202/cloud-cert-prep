@@ -123,6 +123,7 @@ npm run import:questions -- ../data
 ## 6. Logo exam
 
 - Tệp ảnh trong bucket công khai `exam-logos` (giới hạn 256 KB, PNG/SVG/WebP/JPEG); `exams.logo_url` trỏ tới tệp.
+- Ảnh trong ghi chú câu hỏi: bucket công khai `question-note-images` (≤ 5 MB, PNG/JPEG/WebP/GIF), tệp nằm trong thư mục `<user id>/<năm>/<tháng>/`; `question_notes.content` chỉ giữ địa chỉ. Gỡ ảnh khỏi ghi chú không xoá tệp; xoá tài khoản thì xoá cả thư mục.
 - AWS và Google Cloud: huy hiệu riêng từng chứng chỉ; Microsoft: huy hiệu cấp độ (Fundamentals / Associate / Expert) hoặc huy hiệu chính thức nếu có; hãng khác: logo hãng
   (`vendor-<hãng>.png`). Ánh xạ nằm ở `scripts/lib/logos.ts`.
 - `npx tsx scripts/logo-sql.ts <url-dự-án>` in ra các câu `UPDATE` để dán vào SQL editor.

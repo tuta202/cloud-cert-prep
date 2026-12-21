@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { ZoomImage } from "@/components/zoom-image";
 import { cn } from "@/lib/cn";
 import { parseNote, type Inline } from "@/lib/note-markdown";
 
@@ -22,6 +23,8 @@ function inline(parts: Inline[]) {
         );
       case "em":
         return <em key={i}>{inline(p.children)}</em>;
+      case "image":
+        return <ZoomImage key={i} src={p.src} alt={p.alt} />;
       case "link":
         return (
           <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-fg underline underline-offset-2">

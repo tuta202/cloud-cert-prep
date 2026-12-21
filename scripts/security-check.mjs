@@ -1,7 +1,7 @@
 // `npm run check:security`: black-box access test against the LOCAL stack, as three outsiders with the public key (signed out, no exam access, exam X wanting exam Y). Run it after any change to RLS, grants or functions. It refuses anything but localhost, so it never creates accounts on the cloud.
 import { localStack } from "./lib/check-kit.mjs";
 
-const { sql, call, denied, emptyOrDenied, check, signUp, dropUsers, done } = localStack("supabase_db_cloud-cert-prep");
+const { url, key, sql, call, denied, emptyOrDenied, check, signUp, dropUsers, done } = localStack("supabase_db_cloud-cert-prep");
 const PATCH = { Prefer: "return=representation" };
 const NIL = "00000000-0000-0000-0000-000000000000";
 
@@ -583,6 +583,30 @@ try {
     check("a running exam gives nothing away", (await wrongCount()) === 1, await wrongCount());
     await rpc("submit_attempt", { p_attempt_id: clock }); // q1 left blank, q2 wrong, q3 blank
     check("a finished exam adds the wrong answer and ignores the blank ones", (await wrongCount()) === 2, await wrongCount());
+  }
+
+  console.log("\n== Images in notes ==");
+  {
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABh6FO1AAAAABJRU5ErkJggg==", "base64");
+    const bucket = "question-note-images";
+    const upload = (token, path, type = "image/png") => call("POST", `/storage/v1/object/${bucket}/${path}`, { token, raw: png, headers: { "Content-Type": type } });
+    const mine = `${A.uid}/check.png`;
+    const list = (token) => call("POST", `/storage/v1/object/list/${bucket}`, { token, body: { prefix: A.uid } });
+    r = await upload(A.token, mine);
+    check("I can add an image to my own folder", r.status === 200, r);
+    r = await upload(B.token, `${A.uid}/intruder.png`);
+    check("somebody else cannot add to my folder", denied(r), r);
+    r = await upload(key, `${A.uid}/anon.png`);
+    check("signed out: cannot add an image", denied(r), r);
+    r = await upload(A.token, `${A.uid}/x.svg`, "image/svg+xml");
+    check("SVG is refused", denied(r), r);
+    r = await list(B.token);
+    check("somebody else cannot list my images", emptyOrDenied(r), r);
+    r = await call("DELETE", `/storage/v1/object/${bucket}/${mine}`, { token: B.token });
+    const still = await fetch(`${url}/storage/v1/object/public/${bucket}/${mine}`);
+    check("somebody else cannot delete my image", still.status === 200, { delete: r, read: still.status });
+    r = await call("DELETE", `/storage/v1/object/${bucket}/${mine}`, { token: A.token });
+    check("I can delete my own image", r.status === 200, r);
   }
 
   console.log("\n== Access revoked ==");

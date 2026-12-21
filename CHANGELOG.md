@@ -5,6 +5,10 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Added (Images in question notes)
+- **Paste, drop or choose an image** in the note on a question. It is shrunk in the browser (longest side 2000 px, WebP), stored in the public bucket `question-note-images` under a random name, and shown in the note; tap it to enlarge. Only the owner can add, list or delete the files; deleting an account removes them.
+- **Migration `20261221000100_question_note_images.sql` only adds things: apply it to the cloud BEFORE deploying.**
+
 ### Changed (Markdown in question notes)
 - A note on a question is **shown as Markdown** (`code`, **bold**, *italic*, links, headings, lists, fenced code), as in DevNotes, while practicing, on the question page and on **My notes**. **Edit** opens the text, **Done** shows it again. No HTML, tables or images; stored notes are unchanged.
 - No migration needed.

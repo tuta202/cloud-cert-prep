@@ -1,10 +1,11 @@
 /**
- * The little of Markdown a note understands: `code`, **bold**, *italic*, links, headings, lists and fenced code. No
- * tables, images or HTML: a note is read in a small box beside the text. Everything else stays as typed.
+ * The little of Markdown a note understands: `code`, **bold**, *italic*, links, headings, lists, images and fenced code. No
+ * tables or HTML: a note is read in a small box beside the text. Everything else stays as typed.
  */
 export type Inline =
   | { type: "text"; text: string }
   | { type: "code"; text: string }
+  | { type: "image"; src: string; alt: string }
   | { type: "strong" | "em"; children: Inline[] }
   | { type: "link"; href: string; children: Inline[] };
 
@@ -12,9 +13,10 @@ export type Block = { type: "p"; lines: Inline[][] } | { type: "heading"; text: 
 
 // An address may hold one level of brackets, as Wikipedia's do.
 const URL_PART = String.raw`https?:\/\/(?:[^\s()<>]|\([^\s()<>]*\))+`;
-// In order: `code`, [text](address), **bold**, *italic*, _italic_ (not inside a word: snake_case stays), a bare address.
+// In order: ![description](address), `code`, [text](address), **bold**, *italic*, _italic_ (not inside a word: snake_case stays), a bare address.
 const INLINE = new RegExp(
   [
+    String.raw`!\[([^\]\n]*)\]\((${URL_PART})\)`,
     "`([^`\\n]+)`",
     String.raw`\[([^\]\n]+)\]\((${URL_PART})\)`,
     String.raw`\*\*(?!\s)([^\n]+?)(?<!\s)\*\*`,
@@ -37,8 +39,11 @@ function parseInline(line: string, links = true): Inline[] {
   for (const m of line.matchAll(INLINE)) {
     text(line.slice(at, m.index));
     at = m.index + m[0].length;
-    const [all, code, label, href, strong, star, under, bare] = m;
-    if (code !== undefined) out.push({ type: "code", text: code });
+    const [all, alt, src, code, label, href, strong, star, under, bare] = m;
+    if (src !== undefined) {
+      if (links) out.push({ type: "image", src, alt });
+      else text(alt);
+    } else if (code !== undefined) out.push({ type: "code", text: code });
     else if (label !== undefined) {
       if (links) out.push({ type: "link", href, children: parseInline(label, false) });
       else text(all);
@@ -99,7 +104,7 @@ export function parseNote(note: string): Block[] {
   return blocks;
 }
 
-const inlineText = (parts: Inline[]): string => parts.map((p) => (p.type === "text" || p.type === "code" ? p.text : inlineText(p.children))).join("");
+const inlineText = (parts: Inline[]): string => parts.map((p) => (p.type === "text" || p.type === "code" ? p.text : p.type === "image" ? p.alt : inlineText(p.children))).join("");
 
 /** The note without its marks, for a preview of a line or two. */
 export function noteToPlainText(note: string): string {

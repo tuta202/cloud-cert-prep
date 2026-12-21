@@ -28,6 +28,7 @@ If a mistake could happen again, add a lint rule (`scripts/lib/eslint-rules.mjs`
 - A migration that only adds things goes to the cloud **before** the code that uses it. A migration that drops or changes a signature goes **after** the new code is live. Say which one it is when you hand it over.
 - A new table enables RLS. A new RPC: `revoke execute … from public, anon`, checks the caller itself, sets `search_path`, and gets a case in `scripts/security-check.mjs`.
 - The same Supabase project also holds Daybook (`daybook_*` tables, `../daybook`). Do not touch those tables. `supabase db reset` here wipes them.
+- `check:security` and images in notes need the local Storage service: start the stack without `storage-api` in `-x`.
 - Local stack: API 54321, container `supabase_db_cloud-cert-prep`. After `git pull`, run `npx supabase migration up`.
 
 ## Shared with ../devnotes

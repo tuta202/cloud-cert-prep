@@ -16,7 +16,7 @@ có thể chặn câu lệnh "destructive" nhầm, hãy đọc kỹ rồi xác n
 **Cài đặt Supabase cloud:**
 - Authentication → Sign In / Providers: Email bật; **tắt "Allow new users to sign up"**; mật khẩu tối thiểu 8.
 - Authentication → URL Configuration: Site URL là domain Vercel, thêm `https://<domain>/auth/callback` vào redirect URLs.
-- Storage: bucket công khai `exam-logos` (tạo bởi migration `…exam_logos.sql`).
+- Storage: bucket công khai `exam-logos` (tạo bởi migration `…exam_logos.sql`). Ảnh trong ghi chú câu hỏi nằm ở bucket công khai `question-note-images` (migration `20261221000100_question_note_images.sql`).
 
 **Vercel:** 3 biến ở [getting-started.md](getting-started.md) mục 2 (Production). Mỗi lần push `main`, Vercel tự build. Đổi biến môi trường cần **redeploy** mới có hiệu lực.
 
@@ -71,7 +71,7 @@ npm run backup -- --out <thư mục>  # ghi chỗ khác
 - Cần `NEXT_PUBLIC_SUPABASE_URL` và `SUPABASE_SERVICE_ROLE_KEY` trong `.env.local`; trỏ vào project nào thì sao lưu project đó (local hay cloud). Chỉ chạy trên máy của bạn.
 - Mỗi bảng một file `<bảng>.jsonl.gz` (mỗi dòng một bản ghi JSON), thêm `auth-users.jsonl.gz` (id, email, ngày, metadata) và `manifest.json` (số dòng từng bảng, `complete: true/false`). Script thoát với mã 1 và nêu tên bảng lỗi nếu có phần nào không đọc được hoặc thiếu dòng (ví dụ migration chưa áp nên bảng chưa tồn tại).
 - **Bản sao chứa thông tin riêng tư** (email, bài làm, ghi chú, đáp án đúng của mọi câu): giữ riêng tư, đừng đẩy lên git hay chia sẻ.
-- **Không có trong bản sao:** mật khẩu (API không bao giờ trả ra) và các đối tượng DB (bảng, hàm, policy: đã nằm trong `supabase/migrations/`). Đây là bản sao **nội dung**. Muốn khôi phục toàn bộ database kể cả mật khẩu, dùng `pg_dump` với chuỗi kết nối ở Supabase → Project Settings → Database, hoặc backup của chính Supabase (gói trả phí).
+- **Không có trong bản sao:** ảnh trong ghi chú (tệp ở Storage; database chỉ giữ địa chỉ), mật khẩu (API không bao giờ trả ra) và các đối tượng DB (bảng, hàm, policy: đã nằm trong `supabase/migrations/`). Đây là bản sao **nội dung**. Muốn khôi phục toàn bộ database kể cả mật khẩu, dùng `pg_dump` với chuỗi kết nối ở Supabase → Project Settings → Database, hoặc backup của chính Supabase (gói trả phí).
 - File JSON đề gốc (`data/`) không nằm trong git và không nằm trong bản sao này (bảng `questions` thì có, kể cả câu đã sửa tay): giữ riêng file nguồn.
 - Chạy định kỳ: ví dụ mỗi tuần một lần bằng cron, `0 9 * * 1 cd /đường/dẫn/cloud-cert-prep && npm run backup`; script không tự xoá bản cũ, bạn tự dọn các thư mục cũ trong `backups/`.
 - Chưa có script khôi phục tự động: bản sao đọc được bằng `zcat bảng.jsonl.gz`, và import lại bằng `insert` / `upsert` khi cần.

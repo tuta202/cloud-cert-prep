@@ -32,6 +32,7 @@ Kết luận của lần đánh giá ngày 2026-11-29: chưa tìm ra cách nào 
 | `exam_access` | Đọc dòng của mình; không ghi (chỉ `admin_set_user_access`). |
 | `admins` | Không policy, không quyền: không ai đọc/ghi được qua API. |
 | Storage `exam-logos` | Bucket công khai chỉ để đọc; không có policy ghi hay liệt kê. Giới hạn 256 KB, chỉ ảnh. |
+| Storage `question-note-images` | Bucket công khai: ai có đúng địa chỉ (tên tệp ngẫu nhiên) thì xem được ảnh. Chỉ chủ thư mục `<user id>/` được thêm, liệt kê, xoá. Tối đa 5 MB, không nhận SVG. `check:security` thử các quy tắc này. |
 
 ### 2.3 Hàm RPC
 

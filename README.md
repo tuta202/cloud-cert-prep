@@ -28,7 +28,7 @@ Needs Node.js and Docker.
 ```bash
 npm install
 cp .env.example .env.local
-npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,realtime,storage-api,postgres-meta,supavisor
+npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,realtime,postgres-meta,supavisor
 npx supabase status -o env      # copy API_URL, the publishable key and SERVICE_ROLE_KEY into .env.local
 npm run import:questions -- data/gcp/pca.json     # load a question bank (see below)
 npm run dev                     # http://localhost:3000

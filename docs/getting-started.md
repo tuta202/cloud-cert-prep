@@ -10,7 +10,7 @@ và sao lưu ở [operations.md](operations.md); kiểm thử, quy ước và b�
 Cần Docker.
 
 ```bash
-npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,realtime,storage-api,postgres-meta,supavisor
+npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,realtime,postgres-meta,supavisor
 npx supabase status -o env        # chép API_URL, PUBLISHABLE/ANON key, SERVICE_ROLE key vào .env.local
 npm run import:questions -- ../data   # nạp đề (xem operations.md mục 2)
 npm run dev                        # http://localhost:3000
