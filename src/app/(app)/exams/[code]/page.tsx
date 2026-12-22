@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { practiceScore } from "@/lib/score";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -182,7 +183,7 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
           <Card className="divide-y divide-border">
             {history.map((h) => {
               const timed = h.mode !== "practice";
-              const score = Number(h.score_percent ?? 0);
+              const score = timed ? Number(h.score_percent ?? 0) : practiceScore(h.correct_count ?? 0, h.answered);
               const passed = score >= exam.pass_percent;
               return (
                 <Link key={h.id} href={`/attempts/${h.id}/result`} className="flex items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-2 first:rounded-t-xl last:rounded-b-xl">

@@ -317,3 +317,9 @@ html[data-focus] [data-focus-bar] { left: 0; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Highlights the learner made in a question (components/question-highlights): painted with the CSS Custom Highlight API, the question's HTML is untouched. */
+::highlight(question-highlight) { background-color: color-mix(in srgb, var(--warning) 38%, transparent); }
+/* One that carries a note: a little stronger, with a dotted underline. */
+::highlight(question-highlight-noted) { background-color: color-mix(in srgb, var(--warning) 52%, transparent); text-decoration: underline dotted; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+::highlight(question-highlight-flash) { background-color: color-mix(in srgb, var(--accent) 40%, transparent); }

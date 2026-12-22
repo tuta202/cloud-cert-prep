@@ -8,32 +8,34 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EXAM_GRID } from "@/components/exam-card";
 import { NotesExamCard } from "@/components/notes/notes-exam-card";
-import { notesLabel, type NotesExam } from "@/lib/my-notes";
+import { mergeSummaries, notesLabel, termsLabel } from "@/lib/my-notes";
 
 export const metadata = { title: "My notes" };
 
 async function Exams() {
   await connection();
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("my_notes_summary");
+  const [notes, terms] = await Promise.all([supabase.rpc("my_notes_summary"), supabase.rpc("my_terms_summary")]);
+  const error = notes.error ?? terms.error;
   if (error) return <p role="alert" className="rounded-lg bg-danger-subtle p-3 text-meta text-danger-fg">Could not load notes: {error.message}</p>;
-  const exams = (data ?? []) as NotesExam[];
+  const exams = mergeSummaries(notes.data ?? [], terms.data ?? []);
 
   if (exams.length === 0) {
     return (
       <Card className="p-10 text-center">
         <p className="text-card font-semibold">No notes yet</p>
-        <p className="mt-1 text-meta text-fg-muted">Write a note under any question while practicing and it will show up here, grouped by exam.</p>
+        <p className="mt-1 text-meta text-fg-muted">Write a note under any question while practicing, or select words in a question and add a note to them, and it will show up here, grouped by exam.</p>
         <Link href="/exams" className={buttonClass({ variant: "secondary", size: "sm", className: "mt-4" })}>Browse all exams</Link>
       </Card>
     );
   }
 
   const total = exams.reduce((n, e) => n + Number(e.note_count), 0);
+  const termTotal = exams.reduce((n, e) => n + Number(e.term_count), 0);
   return (
     <div className="space-y-5">
       <p className="text-meta text-fg-muted">
-        {notesLabel(total)} in {exams.length} {exams.length === 1 ? "exam" : "exams"}
+        {[total > 0 || termTotal === 0 ? notesLabel(total) : "", termTotal > 0 ? termsLabel(termTotal) : ""].filter(Boolean).join(", ")} in {exams.length} {exams.length === 1 ? "exam" : "exams"}
       </p>
       <ul className={EXAM_GRID}>
         {exams.map((e, i) => (
@@ -57,7 +59,7 @@ function ExamsSkeleton() {
 export default function NotesPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="My notes" description="Everything you have written down while studying, grouped by exam." />
+      <PageHeader title="My notes" description="Everything you have written down while studying, and the terms you looked up, grouped by exam." />
       <Suspense fallback={<ExamsSkeleton />}>
         <Exams />
       </Suspense>

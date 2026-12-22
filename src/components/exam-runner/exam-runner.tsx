@@ -19,6 +19,7 @@ import { reportError, type ReportCategory } from "@/lib/reports";
 import { setFocusMode, toggleFocusMode } from "@/lib/use-focus-mode";
 import { GRID_PAGE_SIZE, QuestionGrid } from "./question-grid";
 import { NoteEditor } from "./note-editor";
+import { QuestionHighlights } from "@/components/question-highlights";
 import { Explanation } from "./explanation";
 import { ReportDialog } from "./report-dialog";
 import { GroupedRows, OptionList } from "./answer-options";
@@ -448,13 +449,16 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
 
           {live && <TimerBar remaining={remaining} answered={answeredCount} total={total} perQuestion={perQuestion} pace={pace} saveState={queue.saveState} submitting={submitting} onReview={() => setConfirmOpen(true)} />}
 
-          <article className="rounded-2xl border border-border bg-surface p-3 shadow-sm sm:p-5">
+          <article id="question-article" className="rounded-2xl border border-border bg-surface p-3 shadow-sm sm:p-5">
             <header className="mb-3 flex items-start justify-between gap-3 border-b border-border-subtle pb-3">
               <div className="space-y-1.5">
-                <p className="text-meta font-medium text-fg-muted tabular-nums">
-                  Question {index + 1} of {total}
-                  {q && <span className="font-normal"> · #{q.number}</span>}
-                </p>
+                <div className="flex flex-wrap items-center gap-x-3">
+                  <p className="text-meta font-medium text-fg-muted tabular-nums">
+                    Question {index + 1} of {total}
+                    {q && <span className="font-normal"> · #{q.number}</span>}
+                  </p>
+                  <QuestionHighlights key={qid} questionId={qid} containerId="question-article" />
+                </div>
                 {groups ? (
                   <Badge tone={selected.length === required ? "success" : "warning"}>
                     {required === 1 ? "Choose one" : selected.length === 0 ? `Answer all ${required} rows` : `${selected.length} of ${required} rows answered`}
@@ -492,7 +496,9 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
               </div>
             ) : (
               <>
-                <Markdown className={`prose-base leading-relaxed text-fg ${FS_BASE} ${FS_LG}`}>{q.question_text}</Markdown>
+                <div data-hl-region="q">
+                  <Markdown className={`prose-base leading-relaxed text-fg ${FS_BASE} ${FS_LG}`}>{q.question_text}</Markdown>
+                </div>
                 {groups ? (
                   <GroupedRows groups={groups} selected={selected} correct={result?.correct_answers ?? null} locked={locked} onPick={pickRow} />
                 ) : (
@@ -529,9 +535,11 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
                   {result.isCorrect ? "Correct" : selected.length === 0 ? `Not answered. Correct answer: ${correctText}` : `Incorrect. Correct answer: ${correctText}`}
                 </p>
                 {result.explanation && (
-                  <Explanation key={qid} className={`prose-base ${FS_BASE}`}>
-                    {result.explanation}
-                  </Explanation>
+                  <div data-hl-region="e">
+                    <Explanation key={qid} className={`prose-base ${FS_BASE}`}>
+                      {result.explanation}
+                    </Explanation>
+                  </div>
                 )}
               </section>
             )}
@@ -541,7 +549,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
           <div className="sticky bottom-3 z-10 hidden rounded-2xl border border-border bg-surface/95 p-3 shadow-lg shadow-black/5 backdrop-blur xl:block">{actionBar}</div>
 
           <NoteEditor key={`${qid}:${noteReady}`} questionId={qid} initial={notes[qid] ?? ""} loaded={noteReady} onSaved={onNoteSaved} persist={persistNote} />
-          <p className="hidden text-label text-fg-muted xl:block">Shortcuts: A–F choose an answer · Enter check / next · ← → navigate · Shift+F focus mode</p>
+          <p className="hidden text-label text-fg-muted xl:block">Shortcuts: A–F choose an answer · Enter check / next · ← → navigate · Shift+F focus mode · select words, then H to highlight</p>
         </div>
 
         <aside className="hidden xl:sticky xl:top-4 xl:block" aria-label="Question navigator">

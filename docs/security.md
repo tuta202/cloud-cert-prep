@@ -136,6 +136,13 @@ Mọi action nằm ở `src/app/(app)/admin/users/**/actions.ts` và đi qua `sr
 
 ## 4. Cách kiểm chứng
 
+### 2.11 Highlight và thuật ngữ (`question_highlights`, `my_terms_summary`, `list_my_terms`)
+
+- Bảng bật RLS, chỉ có policy đọc dòng của mình; `anon` và `authenticated` bị `revoke all` rồi chỉ cấp `select`. **Không ai ghi thẳng vào bảng**: việc ghi đi qua `add_question_highlights`, `remove_question_highlights`, `set_question_highlight_note` (security definer, `search_path` rỗng, thu quyền của `public` và `anon`). Mỗi hàm lấy người gọi từ `auth.uid()` chứ không từ tham số, và `add` kiểm câu hỏi thuộc exam người gọi được cấp.
+- Mỗi mục được dựng lại từ đúng các trường đã biết (nên cột không chứa được thứ gì khác); thiếu hoặc sai kiểu trường, `r` ngoài `q`/`e`, đoạn trích > 1000 ký tự, ghi chú > 1000 ký tự, quá 50 mục: lỗi `22023`. Hai thiết bị cùng thêm không đè nhau vì danh sách được sửa trong một câu lệnh có khoá dòng.
+- Highlight **không mở khoá đáp án**: `reveal_question` vẫn chỉ xét `question_notes`. `check:security` thử cả hai điều.
+- `my_terms_summary` và `list_my_terms` là security invoker như hai hàm ghi chú: chỉ dòng của người gọi, chỉ exam còn được cấp. Ghi chú hiển thị qua `NoteText` (không HTML).
+
 ### 4.1 Test tấn công tự động: `npm run check:security`
 
 `scripts/security-check.mjs` chạy trên **Supabase local** (từ chối chạy nếu URL không phải localhost). Nó tạo tài khoản tạm bằng Admin API (khoá service local, vì đăng ký công khai đã tắt), đóng vai: chưa đăng nhập; tài khoản không quyền;

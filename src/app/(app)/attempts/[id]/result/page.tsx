@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { practiceScore } from "@/lib/score";
 import { connection } from "next/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -57,9 +58,9 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
   const correct = items.filter((i) => i.status === "correct").length;
   const wrong = items.filter((i) => i.status === "wrong").length;
   const unanswered = total - correct - wrong;
-  // A practice set has no pass mark: its score is simply correct answers out of the set size.
+  // A practice set has no pass mark: its score is the share of the questions answered that are right (skipped ones do not count).
   const practice = a.mode === "practice";
-  const score = practice ? (total ? Math.round((100 * correct) / total) : 0) : Number(a.score_percent ?? 0);
+  const score = practice ? practiceScore(correct, correct + wrong) : Number(a.score_percent ?? 0);
   const passed = score >= exam.pass_percent;
   const taken = a.submitted_at ? Math.round((Date.parse(a.submitted_at) - Date.parse(a.started_at)) / 1000) : 0;
 
@@ -87,7 +88,7 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
             {!practice && <Badge tone={passed ? "success" : "danger"}>{passed ? "Passed" : "Not passed"}</Badge>}
             <p className="text-5xl font-semibold tracking-tight tabular-nums">{score}%</p>
             <p className="text-meta text-fg-muted">
-              {practice ? `${correct} of ${total} correct` : `${correct} of ${total} correct · ${fmt(taken)} · pass mark ${exam.pass_percent}%`}
+              {practice ? `${correct} of ${correct + wrong} answered correct${unanswered ? ` · ${unanswered} skipped` : ""}` : `${correct} of ${total} correct · ${fmt(taken)} · pass mark ${exam.pass_percent}%`}
             </p>
           </div>
           <dl className="grid grid-cols-3 gap-3 sm:min-w-80">

@@ -12,6 +12,7 @@ Its sibling project is [`devnotes`](https://github.com/tuta202/devnotes); the tw
 
 ## Highlights
 
+- **Highlights and term notes.** Select words in a question or in its explanation to highlight them, or add a note to a term. They are kept in your account (not the browser), come back every time the question does, and are listed on **My notes** under **Terms**.
 - **Rules live in the database, not in the UI.** Row level security decides who sees which exam; the correct answers and explanations can only be read through functions that check the rules; grading and the exam clock are decided by the server. An automated attack suite (`npm run check:security`) tries to break these rules as an outsider.
 - **Two modes:** practice (check a question and see the answer at once) and timed mock exams (answers revealed after you submit, pass mark per exam).
 - **Study goals, notes and bookmarks** per question and per exam, plus a "report this question" flow with an in-app editor and edit history for admins.

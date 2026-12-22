@@ -72,7 +72,7 @@ mức đạt, logo.
 | `/attempts/[id]` | Màn làm bài (`ExamRunner`). |
 | `/attempts/[id]/result` | Kết quả: điểm, đạt/không đạt, lưới câu đúng/sai, xem lại, và nút luyện ngay các câu đang sai của đề (`WrongCallout`, dùng chung với trang đề). |
 | `/notes` | **My notes**, cấp 1: các exam người dùng có ghi chú (thẻ có dải màu hãng và logo như danh mục exam; số ghi chú, lần sửa gần nhất), mới sửa nhất trước. Dữ liệu từ `my_notes_summary`. |
-| `/notes/[code]` | My notes, cấp 2: ghi chú của một exam theo thứ tự câu hỏi, 20 ghi chú mỗi trang (`?page=N`, trang quá cuối về trang cuối), nút **Open exam**. Dữ liệu từ `list_my_notes`. Exam không có ghi chú, không tồn tại hoặc không được cấp thì 404. |
+| `/notes/[code]` | My notes, cấp 2: ghi chú của một exam theo thứ tự câu hỏi (khi exam cũng có thuật ngữ thì có hai tab **Notes** và **Terms**, `?tab=terms`), 20 ghi chú mỗi trang (`?page=N`, trang quá cuối về trang cuối), nút **Open exam**. Dữ liệu từ `list_my_notes`. Exam không có ghi chú, không tồn tại hoặc không được cấp thì 404. |
 | `/questions/[id]` | Xem một câu cùng đáp án (chỉ khi người gọi có ghi chú trên câu đó). |
 | `/account` | Đổi mật khẩu của chính mình (nhập mật khẩu hiện tại). Khi admin vừa tạo/đặt lại mật khẩu, đây là trang duy nhất dùng được cho tới khi đổi xong. |
 | `/admin/users`, `/admin/users/new`, `/admin/users/[id]` | Admin: danh sách tài khoản + nhật ký thao tác gần đây, tạo tài khoản, và trên trang từng người: cấp quyền theo exam, sửa email, đặt lại mật khẩu, xoá tài khoản. Người không phải admin thấy 404. |

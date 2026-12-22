@@ -10,6 +10,7 @@ const TABLES: { name: string; order: string[] }[] = [
   { name: "user_question_progress", order: ["user_id", "question_id"] },
   { name: "question_notes", order: ["user_id", "question_id"] },
   { name: "question_bookmarks", order: ["user_id", "question_id"] },
+  { name: "question_highlights", order: ["user_id", "question_id"] },
   { name: "exam_access", order: ["user_id", "exam_id"] },
   { name: "exam_goals", order: ["user_id", "exam_id"] },
   { name: "admins", order: ["user_id"] },

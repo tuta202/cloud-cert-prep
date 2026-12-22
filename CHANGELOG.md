@@ -5,6 +5,18 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Fixed (The score of a practice session)
+- It is the share of the **answered** questions that are right; skipped questions no longer count as wrong, and the results page and "Past sessions" show the same figure.
+
+### Changed (Dependencies)
+- Next.js 16.5.3, React 19.3.1, Tailwind 4.3.5 and the other patch and minor updates. Major versions are left for later.
+
+### Added (Highlights and terms in questions)
+- **Select words in a question or in its explanation to highlight them**, or choose **Add note** to write what a term means. They are kept in your account, so they come back every time the question does, on every device. Click a highlight to read its note, edit it or remove it; **H** highlights the selection. A line under the question number counts them and lists them (**Show in text** jumps to one). The options cannot be highlighted: they are the answer buttons.
+- **My notes lists the terms too**: an exam with terms has a **Terms** tab with each word, what you wrote and its question; an exam with only terms opens on it. Before this the page said "No notes yet".
+- A highlight does not open the answer of a question (only a note does, as before).
+- **Migrations `20261222000100_question_highlights.sql` and `20261222000200_my_terms.sql` only add things: apply them to the cloud, in that order, BEFORE deploying.**
+
 ### Added (Images in question notes)
 - **Paste, drop or choose an image** in the note on a question. It is shrunk in the browser (longest side 2000 px, WebP), stored in the public bucket `question-note-images` under a random name, and shown in the note; tap it to enlarge. Only the owner can add, list or delete the files; deleting an account removes them.
 - **Migration `20261221000100_question_note_images.sql` only adds things: apply it to the cloud BEFORE deploying.**

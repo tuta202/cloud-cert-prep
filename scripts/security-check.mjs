@@ -41,6 +41,11 @@ try {
     ["get_dashboard", {}],
     ["my_notes_summary", {}],
     ["list_my_notes", { p_exam_code: "X" }],
+    ["my_terms_summary", {}],
+    ["list_my_terms", { p_exam_code: "X" }],
+    ["add_question_highlights", { p_question_id: qY, p_items: [] }],
+    ["remove_question_highlights", { p_question_id: qY, p_ids: [] }],
+    ["set_question_highlight_note", { p_question_id: qY, p_id: "x", p_note: "x" }],
   ]) {
     r = await call("POST", `/rest/v1/rpc/${fn}`, { body });
     check(`rpc ${fn}: refused`, denied(r), r);
@@ -607,6 +612,78 @@ try {
     check("somebody else cannot delete my image", still.status === 200, { delete: r, read: still.status });
     r = await call("DELETE", `/storage/v1/object/${bucket}/${mine}`, { token: A.token });
     check("I can delete my own image", r.status === 200, r);
+  }
+
+  console.log("\n== Highlights in questions ==");
+  {
+    const q = ids[0];
+    const unnoted = sql(`select id from public.questions where exam_id='${X}' and is_active and not needs_review and id not in (select question_id from public.question_notes where user_id='${B.uid}') limit 1`);
+    const item = (extra = {}) => ({ id: `chk${Date.now()}`, r: "q", quote: "hello", prefix: "say ", suffix: " now", t: Date.now(), ...extra });
+    const add = (who, question, items) => who("POST", "/rest/v1/rpc/add_question_highlights", { body: { p_question_id: question, p_items: items } });
+    r = await add((m, p2, o) => call(m, p2, o), q, [item()]);
+    check("signed out: cannot add a highlight", denied(r), r);
+    r = await add(b, q, [item({ id: "mine1", note: "a term I looked up" })]);
+    check("I can add a highlight with a note to a question of my exam", r.status < 300, r);
+    r = await add(a, q, [item({ id: "nope" })]);
+    check("an account without that exam cannot add one", denied(r), r);
+    r = await add(b, qY, [item({ id: "nope2" })]);
+    check("a question of an exam I was not given is refused", denied(r), r);
+    r = await b("GET", `/rest/v1/question_highlights?select=question_id,items`);
+    check("I read back exactly mine", r.status === 200 && r.json.length === 1 && r.json[0].items.length === 1 && r.json[0].items[0].note === "a term I looked up", r);
+    r = await a("GET", `/rest/v1/question_highlights?select=*`);
+    check("somebody else sees none of them", r.status === 200 && r.json.length === 0, r);
+    r = await a("GET", `/rest/v1/question_highlights?user_id=eq.${B.uid}&select=*`);
+    check("asking for my rows by my id gives somebody else nothing", emptyOrDenied(r), r);
+    r = await b("POST", "/rest/v1/question_highlights", { body: { question_id: unnoted, items: [item()] } });
+    check("the table cannot be written directly", denied(r), r);
+    r = await b("PATCH", `/rest/v1/question_highlights?question_id=eq.${q}`, { body: { items: [] }, headers: PATCH });
+    check("the list cannot be rewritten directly", emptyOrDenied(r), r);
+    r = await b("DELETE", `/rest/v1/question_highlights?question_id=eq.${q}`, { headers: PATCH });
+    check("the row cannot be deleted directly", emptyOrDenied(r), r);
+    for (const [name, bad] of [
+      ["no quote", item({ quote: "  " })],
+      ["a block that does not exist", item({ r: "x" })],
+      ["no block", Object.fromEntries(Object.entries(item()).filter(([k]) => k !== "r"))],
+      ["a quote over 1,000 characters", item({ quote: "q".repeat(1001) })],
+      ["a note over 1,000 characters", item({ note: "n".repeat(1001) })],
+      ["a note that is not text", item({ note: 5 })],
+      ["a copy number that is not a whole number", item({ n: 1.5 })],
+    ]) {
+      r = await add(b, q, [bad]);
+      check(`a highlight with ${name} is refused`, denied(r), r);
+    }
+    r = await add(b, q, Array.from({ length: 51 }, (_, i) => item({ id: `many${i}` })));
+    check("more than 50 in one go is refused", denied(r), r);
+    r = await b("POST", "/rest/v1/rpc/set_question_highlight_note", { body: { p_question_id: q, p_id: "mine1", p_note: "n".repeat(1001) } });
+    check("a note over 1,000 characters is refused when set later", denied(r), r);
+    r = await a("POST", "/rest/v1/rpc/set_question_highlight_note", { body: { p_question_id: q, p_id: "mine1", p_note: "overwritten" } });
+    check("somebody else cannot change my note", denied(r), r);
+    r = await a("POST", "/rest/v1/rpc/remove_question_highlights", { body: { p_question_id: q, p_ids: ["mine1"] } });
+    check("somebody else cannot remove my highlight", denied(r), r);
+    r = await b("GET", `/rest/v1/question_highlights?select=items`);
+    check("mine is still there, with my note", r.json?.[0]?.items?.[0]?.note === "a term I looked up", r);
+    r = await b("POST", "/rest/v1/rpc/reveal_question", { body: { p_question_id: unnoted } });
+    check("a question with no note stays closed", emptyOrDenied(r), r);
+    await add(b, unnoted, [item({ id: "unlock" })]);
+    r = await b("POST", "/rest/v1/rpc/reveal_question", { body: { p_question_id: unnoted } });
+    check("a highlight on it does not open its answer either", emptyOrDenied(r), r);
+    r = await b("POST", "/rest/v1/rpc/set_question_highlight_note", { body: { p_question_id: q, p_id: "mine1", p_note: "" } });
+    r = await b("GET", `/rest/v1/question_highlights?question_id=eq.${q}&select=items`);
+    check("a blank text takes the note off", r.status === 200 && r.json[0].items[0].note === undefined, r);
+    r = await b("POST", "/rest/v1/rpc/my_terms_summary", { body: {} });
+    check("a highlight without a note is not a term", r.status === 200 && r.json.length === 0, r);
+    await b("POST", "/rest/v1/rpc/set_question_highlight_note", { body: { p_question_id: q, p_id: "mine1", p_note: "a term" } });
+    r = await b("POST", "/rest/v1/rpc/my_terms_summary", { body: {} });
+    check("a note on a highlight makes it a term", r.status === 200 && r.json.length === 1 && Number(r.json[0].term_count) === 1, r);
+    const code = sql(`select code from public.exams where id='${X}'`);
+    r = await b("POST", "/rest/v1/rpc/list_my_terms", { body: { p_exam_code: code } });
+    check("the list of terms holds exactly mine", r.status === 200 && r.json.length === 1 && r.json[0].note === "a term" && Number(r.json[0].total) === 1, r);
+    r = await a("POST", "/rest/v1/rpc/list_my_terms", { body: { p_exam_code: code } });
+    check("somebody else gets none of my terms", r.status === 200 && r.json.length === 0, r);
+    r = await a("POST", "/rest/v1/rpc/my_terms_summary", { body: {} });
+    check("nor a count of them", r.status === 200 && r.json.length === 0, r);
+    r = await b("POST", "/rest/v1/rpc/remove_question_highlights", { body: { p_question_id: q, p_ids: ["mine1"] } });
+    check("I can remove mine", r.status < 300, r);
   }
 
   console.log("\n== Access revoked ==");

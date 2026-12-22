@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { revealQuestion, saveQuestionNote } from "@/app/(app)/questions/[id]/actions";
 import { NoteEditor } from "@/components/exam-runner/note-editor";
+import { QuestionHighlights } from "@/components/question-highlights";
 import { Button } from "@/components/ui/button";
 import { IconCheck } from "@/components/ui/icons";
 import { describeAnswers, valueOfRow } from "@/lib/grouped";
@@ -39,21 +40,24 @@ export function QuestionPreview({
     setError(null);
     const r = await revealQuestion(questionId);
     setLoading(false);
-    if (!r) return setError("The answer is not available for this question.");
+    if (!r) return setError("The answer is shown here only for questions you have written a note on.");
     setReveal(r);
   }
 
   return (
     <div className="space-y-4 xl:grid xl:grid-cols-[minmax(0,60rem)_minmax(24rem,1fr)] xl:items-start xl:gap-8 xl:space-y-0">
-      <article className="rounded-2xl border border-border bg-surface p-4 sm:p-7">
+      <article id="question-article" className="rounded-2xl border border-border bg-surface p-4 sm:p-7">
         <header className="mb-5 space-y-1 border-b border-border-subtle pb-4">
           <p className="text-meta font-medium text-fg-muted">
             {examCode} · {examTitle}
           </p>
-          <p className="text-meta text-fg-muted tabular-nums">Question #{number}</p>
+          <div className="flex flex-wrap items-center gap-x-3">
+            <p className="text-meta text-fg-muted tabular-nums">Question #{number}</p>
+            <QuestionHighlights questionId={questionId} containerId="question-article" />
+          </div>
         </header>
 
-        {questionNode}
+        <div data-hl-region="q">{questionNode}</div>
 
         {groups ? (
           <div className="mt-6 space-y-3" aria-label="Answer rows">
@@ -119,7 +123,11 @@ export function QuestionPreview({
         ) : (
           <section aria-live="polite" className="mt-6 space-y-3 rounded-lg border border-border bg-surface-2 p-4 sm:p-5">
             <p className="text-card font-semibold">Correct answer: {groups ? describeAnswers(reveal.correct_answers) : reveal.correct_answers.join(", ")}</p>
-            {reveal.explanation && <Markdown className="prose-base">{reveal.explanation}</Markdown>}
+            {reveal.explanation && (
+              <div data-hl-region="e">
+                <Markdown className="prose-base">{reveal.explanation}</Markdown>
+              </div>
+            )}
           </section>
         )}
       </article>
