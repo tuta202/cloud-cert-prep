@@ -54,6 +54,48 @@ export function NoteText({ text, className }: { text: string; className?: string
             </p>
           );
         }
+        if (b.type === "table") {
+          return (
+            // wider than the box: it scrolls sideways instead of squeezing the words
+            <div key={i} className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr>
+                    {b.head.map((cell, c) => (
+                      <th key={c} className="border border-border bg-border-subtle px-2 py-1 text-left align-top font-semibold" style={{ textAlign: b.align[c] ?? undefined }}>
+                        {inline(cell)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.rows.map((row, r) => (
+                    <tr key={r}>
+                      {row.map((cell, c) => (
+                        <td key={c} className="border border-border px-2 py-1 align-top" style={{ textAlign: b.align[c] ?? undefined }}>
+                          {inline(cell)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        }
+        if (b.type === "rule") return <hr key={i} className="border-border" />;
+        if (b.type === "quote") {
+          return (
+            <blockquote key={i} className="border-l-2 border-border pl-3 text-fg-muted">
+              {b.lines.map((line, j) => (
+                <Fragment key={j}>
+                  {j > 0 && <br />}
+                  {inline(line)}
+                </Fragment>
+              ))}
+            </blockquote>
+          );
+        }
         if (b.type === "list") {
           const List = b.ordered ? "ol" : "ul";
           return (

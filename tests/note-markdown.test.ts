@@ -75,3 +75,30 @@ describe("noteToPlainText", () => {
     expect(noteToPlainText("**Nhớ** chạy `ANALYZE`\n- [docs](https://x.dev)\n\n```\nselect 1;\n```")).toBe("Nhớ chạy ANALYZE\n• docs\nselect 1;");
   });
 });
+
+describe("tables, quotes and rules", () => {
+  const table = "| Tiêu chí | Không có SQS | Có SQS |\n| :--- | :---: | ---: |\n| **Cơ chế** | đẩy thẳng | trả `202 Accepted` |\n| a \\| b | `x|y` |";
+
+  it("reads a table with its alignment, padding short rows", () => {
+    const [b] = parseNote(table);
+    expect(b.type).toBe("table");
+    if (b.type !== "table") return;
+    expect(b.align).toEqual(["left", "center", "right"]);
+    expect(b.head).toHaveLength(3);
+    expect(b.rows).toHaveLength(2);
+    expect(b.rows[0][0]).toEqual([{ type: "strong", children: [{ type: "text", text: "Cơ chế" }] }]);
+    expect(b.rows[1]).toEqual([[{ type: "text", text: "a | b" }], [{ type: "code", text: "x|y" }], []]);
+  });
+
+  it("keeps a line with pipes as text when no dashes follow it", () => {
+    expect(parseNote("a | b\nc | d").map((b) => b.type)).toEqual(["p"]);
+  });
+
+  it("reads quotes and rules, and a rule does not swallow a list", () => {
+    expect(parseNote("> one\n> two\n\n---\n- item").map((b) => b.type)).toEqual(["quote", "rule", "list"]);
+  });
+
+  it("gives a readable preview", () => {
+    expect(noteToPlainText("| a | b |\n|---|---|\n| 1 | 2 |\n---")).toBe("a · b\n1 · 2");
+  });
+});

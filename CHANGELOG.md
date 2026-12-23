@@ -5,6 +5,9 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Fixed (Tables in notes)
+- Notes and notes on highlighted words show tables, quotes and rules instead of the typed marks. Stored notes are unchanged.
+
 ### Added (Sheet view)
 - A practice session can be shown as a spreadsheet (**Sheet view**, or `Ctrl+``; wide screens only). The choice is kept in a cookie; answers, checking and navigation work as before. The note on a question is a "Memo" row (saved and pasted into like the usual box). Words of the question and the explanation can be highlighted and noted as usual, and options struck through (right-click, the ribbon button or Shift + letter).
 

@@ -1,6 +1,6 @@
 /**
- * The little of Markdown a note understands: `code`, **bold**, *italic*, links, headings, lists, images and fenced code. No
- * tables or HTML: a note is read in a small box beside the text. Everything else stays as typed.
+ * The little of Markdown a note understands: `code`, **bold**, *italic*, links, headings, lists, tables, quotes, rules, images and
+ * fenced code. No HTML. Everything else stays as typed.
  */
 export type Inline =
   | { type: "text"; text: string }
@@ -9,7 +9,15 @@ export type Inline =
   | { type: "strong" | "em"; children: Inline[] }
   | { type: "link"; href: string; children: Inline[] };
 
-export type Block = { type: "p"; lines: Inline[][] } | { type: "heading"; text: Inline[] } | { type: "list"; ordered: boolean; start: number; items: Inline[][] } | { type: "code"; text: string };
+export type Align = "left" | "center" | "right" | null;
+export type Block =
+  | { type: "p"; lines: Inline[][] }
+  | { type: "heading"; text: Inline[] }
+  | { type: "list"; ordered: boolean; start: number; items: Inline[][] }
+  | { type: "table"; align: Align[]; head: Inline[][]; rows: Inline[][][] }
+  | { type: "quote"; lines: Inline[][] }
+  | { type: "rule" }
+  | { type: "code"; text: string };
 
 // An address may hold one level of brackets, as Wikipedia's do.
 const URL_PART = String.raw`https?:\/\/(?:[^\s()<>]|\([^\s()<>]*\))+`;
@@ -60,6 +68,25 @@ function parseInline(line: string, links = true): Inline[] {
   return out;
 }
 
+/** The cells of one table line. A `|` inside `code` or written as `\|` belongs to the cell; the outer pipes are not cells. */
+function tableCells(line: string): string[] {
+  const cells: string[] = [""];
+  const trimmed = line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "");
+  for (const m of trimmed.matchAll(/\\\||`[^`]*`|\||[^|`\\]+|[`\\]/g)) {
+    if (m[0] === "|") cells.push("");
+    else cells[cells.length - 1] += m[0] === "\\|" ? "|" : m[0];
+  }
+  return cells.map((c) => c.trim());
+}
+
+/** `| :--- | ---: |` under the first line is what makes the lines around it a table. */
+function alignments(line: string | undefined): Align[] | null {
+  if (!line?.includes("|")) return null;
+  const cells = tableCells(line);
+  if (!cells.every((c) => /^:?-+:?$/.test(c))) return null;
+  return cells.map((c) => (c.endsWith(":") ? (c.startsWith(":") ? "center" : "right") : c.startsWith(":") ? "left" : null));
+}
+
 export function parseNote(note: string): Block[] {
   const lines = note.replace(/\r\n?/g, "\n").split("\n");
   const blocks: Block[] = [];
@@ -76,6 +103,33 @@ export function parseNote(note: string): Block[] {
     }
     if (!line.trim()) {
       open = null;
+      continue;
+    }
+    const align = line.includes("|") ? alignments(lines[i + 1]) : null;
+    if (align && tableCells(line).length === align.length) {
+      const row = (l: string) => {
+        const cells = tableCells(l);
+        return align.map((_, c) => parseInline(cells[c] ?? "")); // as many as the heading has
+      };
+      const table: Block = { type: "table", align, head: row(line), rows: [] };
+      for (i += 2; i < lines.length && lines[i].trim() && lines[i].includes("|"); i++) table.rows.push(row(lines[i]));
+      i--;
+      blocks.push(table);
+      open = null;
+      continue;
+    }
+    if (/^ {0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/.test(line)) {
+      blocks.push({ type: "rule" });
+      open = null;
+      continue;
+    }
+    const quote = /^ {0,3}>\s?(.*)$/.exec(line);
+    if (quote) {
+      if (open?.type !== "quote") {
+        open = { type: "quote", lines: [] };
+        blocks.push(open);
+      }
+      open.lines.push(parseInline(quote[1]));
       continue;
     }
     // Every level looks the same: the box is small. `#tag` without a space stays text.
@@ -112,8 +166,11 @@ export function noteToPlainText(note: string): string {
     .map((b) => {
       if (b.type === "code") return b.text;
       if (b.type === "heading") return inlineText(b.text);
-      if (b.type === "p") return b.lines.map(inlineText).join("\n");
+      if (b.type === "p" || b.type === "quote") return b.lines.map(inlineText).join("\n");
+      if (b.type === "table") return [b.head, ...b.rows].map((r) => r.map(inlineText).join(" · ")).join("\n");
+      if (b.type === "rule") return "";
       return b.items.map((item, i) => `${b.ordered ? `${b.start + i}.` : "•"} ${inlineText(item)}`).join("\n");
     })
+    .filter(Boolean)
     .join("\n");
 }
