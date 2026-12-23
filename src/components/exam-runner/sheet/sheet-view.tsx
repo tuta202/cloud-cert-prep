@@ -5,6 +5,8 @@ import { Markdown } from "@/components/markdown";
 import { groupAnswer, parseGroups, valueOfRow } from "@/lib/grouped";
 import { letter, type AnswerState, type Question } from "@/types/db";
 import { Ribbon, TitleBar } from "./chrome";
+import { NoteCell } from "./note-cell";
+import type { NoteDraftProps } from "../use-note-draft";
 import { plain, type Cell, type SheetRow } from "./cells";
 import { useDisguise } from "./use-disguise";
 import "./sheet.css";
@@ -25,6 +27,8 @@ type Props = {
   answeredCount: number;
   correctCount: number;
   error: string | null;
+  /** The person's note on this question. */
+  note: NoteDraftProps;
   onToggle: (option: number) => void;
   onPickRow: (rowId: string, choice: string) => void;
   onCheck: () => void;
@@ -229,5 +233,12 @@ function questionRows(p: Props): SheetRow[] {
   }
   if (p.index < p.total - 1) rows.push(action("next", "Next record (→)", () => p.onStep(1)));
   if (p.index > 0) rows.push(action("prev", "Previous record (←)", () => p.onStep(-1)));
+  rows.push({ key: "gap4" });
+  rows.push({
+    key: "note",
+    a: { content: "Memo", text: "Memo", className: "bold" },
+    // keyed by the question, so that moving on saves this note and starts a fresh box
+    b: { content: <NoteCell key={`${p.note.questionId}:${p.note.loaded}`} {...p.note} />, text: plain(p.note.initial) },
+  });
   return rows;
 }

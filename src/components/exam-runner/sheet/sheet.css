@@ -93,3 +93,9 @@
 .xl-box { width: 360px; background: #fff; border: 1px solid #a19f9d; border-radius: 8px; box-shadow: 0 8px 30px rgb(0 0 0 / 0.3); padding: 18px; }
 .xl-app .xl-box button { min-width: 84px; height: 28px; border: 1px solid #c8c6c4; border-radius: 4px; cursor: pointer; }
 .xl-app .xl-box button.primary { background: var(--xl-green); border-color: var(--xl-green); color: #fff; }
+
+/* The comment cell. */
+.xl-app .xl-edit { display: block; width: 100%; min-height: 60px; border: 0; padding: 0; outline: none; resize: vertical; background: transparent; color: inherit; font: inherit; }
+.xl-note { cursor: cell; }
+.xl-app .xl-note-edit { display: block; width: 100%; text-align: left; color: var(--xl-muted); font-style: italic; cursor: cell; }
+.xl-hint { font-size: 11px; color: var(--xl-muted); }

@@ -470,6 +470,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
         answeredCount={answeredCount}
         correctCount={correctCount}
         error={error}
+        note={{ questionId: qid, initial: notes[qid] ?? "", loaded: noteReady, onSaved: onNoteSaved, persist: persistNote }}
         onToggle={toggle}
         onPickRow={pickRow}
         onCheck={() => void check()}
