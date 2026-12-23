@@ -8,7 +8,15 @@ export type Cell = {
   /** Read out to screen readers for a clickable cell. */
   label?: string;
 };
-export type SheetRow = { key: string; a?: Cell; b?: Cell; c?: Cell; d?: Cell };
+export type SheetRow = {
+  key: string;
+  a?: Cell;
+  b?: Cell;
+  c?: Cell;
+  d?: Cell;
+  /** An option that can be struck through (crossed out while working by elimination). */
+  strike?: { on: boolean; toggle: () => void };
+};
 
 /** Markdown marks taken off, for the one-line formula bar. */
 export const plain = (md: string) => md.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#>]/g, "").replace(/\s+/g, " ").trim();

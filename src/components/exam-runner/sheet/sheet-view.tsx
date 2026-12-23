@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Markdown } from "@/components/markdown";
+import { QuestionHighlights } from "@/components/question-highlights";
 import { groupAnswer, parseGroups, valueOfRow } from "@/lib/grouped";
 import { letter, type AnswerState, type Question } from "@/types/db";
 import { Ribbon, TitleBar } from "./chrome";
@@ -14,6 +15,7 @@ import "./sheet.css";
 const COLUMNS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N"];
 const WIDTHS = [72, 720, 72, 88, ...Array<number>(10).fill(80)];
 const MIN_ROWS = 40;
+const ROOT_ID = "xl-sheet";
 
 type Props = {
   index: number;
@@ -27,6 +29,9 @@ type Props = {
   answeredCount: number;
   correctCount: number;
   error: string | null;
+  /** Options of this question that are struck through. */
+  struck: string[];
+  onStrike: (option: string) => void;
   /** The person's note on this question. */
   note: NoteDraftProps;
   onToggle: (option: number) => void;
@@ -49,20 +54,32 @@ export function SheetView(p: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState({ row: 1, col: 1 });
   const [zoom, setZoom] = useState(100);
+  const [menu, setMenu] = useState<{ x: number; y: number; row: string } | null>(null);
 
   // A new question or tab starts at the top, as a fresh sheet would.
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
   }, [p.index, p.tab]);
 
+  // The right-click menu closes like any other: a press elsewhere, Escape, or the sheet moving under it.
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: Event) => {
+      if (e.type === "keydown" ? (e as KeyboardEvent).key === "Escape" : !(e.target as Element).closest?.(".xl-menu")) setMenu(null);
+    };
+    const events = ["mousedown", "keydown", "wheel"] as const;
+    events.forEach((name) => document.addEventListener(name, close));
+    return () => events.forEach((name) => document.removeEventListener(name, close));
+  }, [menu]);
+
   const rows = p.tab === "summary" ? summaryRows(p) : questionRows(p);
   const filler = Math.max(MIN_ROWS - rows.length, 8);
   const current = rows[cursor.row]?.[(["a", "b", "c", "d"] as const)[cursor.col]];
 
   return (
-    <div ref={root} className="xl-app" tabIndex={-1} role="application" aria-label="Sheet view of the practice session">
+    <div ref={root} id={ROOT_ID} className="xl-app" tabIndex={-1} role="application" aria-label="Sheet view of the practice session">
       <TitleBar onClose={p.onClose} />
-      <Ribbon />
+      <Ribbon strike={rows[cursor.row]?.strike ?? null} />
       <div className="xl-formula">
         <div className="xl-namebox">
           {COLUMNS[cursor.col]}
@@ -94,7 +111,7 @@ export function SheetView(p: Props) {
           </thead>
           <tbody>
             {[...rows, ...Array.from({ length: filler }, (_, i): SheetRow => ({ key: `empty${i}` }))].map((row, r) => (
-              <tr key={row.key}>
+              <tr key={row.key} className={row.strike?.on ? "struck" : undefined}>
                 <th scope="row" className={r === cursor.row ? "on" : undefined}>
                   {r + 1}
                 </th>
@@ -108,6 +125,12 @@ export function SheetView(p: Props) {
                       onClick={() => {
                         setCursor({ row: r, col });
                         cell?.onClick?.();
+                      }}
+                      onContextMenu={(e) => {
+                        if (!row.strike) return;
+                        e.preventDefault();
+                        setCursor({ row: r, col }); // selects the cell without picking the answer
+                        setMenu({ x: e.clientX, y: e.clientY, row: row.key });
                       }}
                     >
                       {cell?.onClick ? (
@@ -127,6 +150,8 @@ export function SheetView(p: Props) {
         </table>
       </div>
 
+      {menu && <CellMenu {...menu} strike={rows.find((r) => r.key === menu.row)?.strike} onClose={() => setMenu(null)} />}
+
       <div className="xl-sheets" role="tablist" aria-label="Sheets">
         <span aria-hidden>‹ ›</span>
         <button type="button" role="tab" aria-selected={p.tab === "data"} onClick={() => p.onTab("data")}>
@@ -139,6 +164,10 @@ export function SheetView(p: Props) {
       </div>
       <div className="xl-status">
         <span role="status">{p.error ?? (p.checking ? "Calculating…" : "Ready")}</span>
+        {/* The same highlights and term notes as the usual view: select words, then H. Only drawn differently (sheet.css). */}
+        <span className="xl-hl">
+          <QuestionHighlights key={p.note.questionId} questionId={p.note.questionId} containerId={ROOT_ID} />
+        </span>
         <span className="push">Count: {p.answeredCount}</span>
         <span>Sum: {p.correctCount}</span>
         <span>
@@ -154,6 +183,34 @@ export function SheetView(p: Props) {
           </button>
         </span>
       </div>
+    </div>
+  );
+}
+
+function CellMenu({ x, y, strike, onClose }: { x: number; y: number; strike: SheetRow["strike"]; onClose: () => void }) {
+  if (!strike) return null;
+  const item = (label: string, act?: () => void, hint?: string) => (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={!act}
+      onClick={() => {
+        act?.();
+        onClose();
+      }}
+    >
+      {label}
+      {hint && <span>{hint}</span>}
+    </button>
+  );
+  return (
+    <div className="xl-menu" role="menu" style={{ left: Math.min(x, window.innerWidth - 230), top: Math.min(y, window.innerHeight - 190) }}>
+      {item("Cut")}
+      {item("Copy")}
+      {item("Paste")}
+      <hr />
+      {item(strike.on ? "Remove strikethrough" : "Strikethrough", strike.toggle, "Shift+letter")}
+      {item("Clear formats", strike.on ? strike.toggle : undefined)}
     </div>
   );
 }
@@ -188,14 +245,23 @@ function questionRows(p: Props): SheetRow[] {
     return { content: t, text: t, className: "center bold" };
   };
   const need = q.answer_count > 1 ? ` (select ${q.answer_count})` : "";
-  rows.push({ key: "q", a: { content: q.number, text: String(q.number), className: "center" }, b: { content: md(q.question_text + need), text: plain(q.question_text) } });
+  rows.push({ key: "q", a: { content: q.number, text: String(q.number), className: "center" }, b: {
+    content: (
+      <>
+        <div data-hl-region="q">{md(q.question_text)}</div>
+        {need && <div data-hl-skip>{need.trim()}</div>}
+      </>
+    ),
+    text: plain(q.question_text),
+  } });
   rows.push({ key: "gap1" });
 
-  const choice = (key: string, name: string, text: string, picked: boolean, right: boolean, pick: () => void): SheetRow => {
+  const choice = (key: string, name: string, text: string, picked: boolean, right: boolean, pick: () => void, strike?: SheetRow["strike"]): SheetRow => {
     const cell = { onClick: locked ? undefined : pick, label: `${name}: ${plain(text)}${picked ? ", selected" : ""}` };
     const fill = picked ? " fill" : "";
     return {
       key,
+      strike,
       a: { content: name, text: name, className: `center${fill}`, ...cell },
       b: { content: md(text), text: plain(text), className: fill.trim(), ...cell },
       c: { content: picked ? "x" : "", text: picked ? "x" : "", className: `center${fill}`, ...cell },
@@ -215,7 +281,9 @@ function questionRows(p: Props): SheetRow[] {
   } else {
     q.options.forEach((option, i) => {
       const l = letter(i);
-      rows.push(choice(l, l, option, p.selected.includes(l), correct.includes(l), () => p.onToggle(i)));
+      // once the answer is checked nothing is crossed out any more, as in the usual view
+      const strike = locked ? undefined : { on: p.struck.includes(l), toggle: () => p.onStrike(l) };
+      rows.push(choice(l, l, option, p.selected.includes(l), correct.includes(l), () => p.onToggle(i), strike));
     });
   }
 
@@ -224,7 +292,7 @@ function questionRows(p: Props): SheetRow[] {
   if (p.result) {
     const t = p.result.isCorrect ? "TRUE" : "FALSE";
     rows.push({ key: "result", a: { content: "Result", className: "bold" }, b: { content: t, text: t, className: "bold" } });
-    if (p.result.explanation) rows.push({ key: "why", a: { content: "Note", className: "bold" }, b: { content: md(p.result.explanation), text: plain(p.result.explanation) } });
+    if (p.result.explanation) rows.push({ key: "why", a: { content: "Note", className: "bold" }, b: { content: <div data-hl-region="e">{md(p.result.explanation)}</div>, text: plain(p.result.explanation) } });
     rows.push({ key: "gap3" });
     rows.push(action("retry", "Clear and try again", p.onRetry));
   } else {

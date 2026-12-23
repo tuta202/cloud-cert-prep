@@ -6,7 +6,7 @@ The project is deployed continuously from `main` and has no numbered releases ye
 ## [Unreleased]
 
 ### Added (Sheet view)
-- A practice session can be shown as a spreadsheet (**Sheet view**, or `Ctrl+``; wide screens only). The choice is kept in a cookie; answers, checking and navigation work as before. The note on a question is a "Memo" row (saved and pasted into like the usual box); highlights are not shown.
+- A practice session can be shown as a spreadsheet (**Sheet view**, or `Ctrl+``; wide screens only). The choice is kept in a cookie; answers, checking and navigation work as before. The note on a question is a "Memo" row (saved and pasted into like the usual box). Words of the question and the explanation can be highlighted and noted as usual, and options struck through (right-click, the ribbon button or Shift + letter).
 
 ### Fixed (The score of a practice session)
 - It is the share of the **answered** questions that are right; skipped questions no longer count as wrong, and the results page and "Past sessions" show the same figure.

@@ -416,7 +416,10 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     }
     if ((t instanceof Element && t.closest("input, textarea, select, [contenteditable]")) || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (k === "f" && e.shiftKey) toggleFocusMode();
+    // In the sheet view Shift + a letter strikes that option through (there is no focus mode there).
+    if (sheet && e.shiftKey && k.length === 1 && k >= "a" && k <= "f") {
+      if (!groups && q && k.charCodeAt(0) - 97 < q.options.length) toggleStrike(letter(k.charCodeAt(0) - 97));
+    } else if (k === "f" && e.shiftKey) toggleFocusMode();
     else if (k === "escape") setFocusMode(false);
     else if (k === "arrowright") step(1);
     else if (k === "arrowleft") step(-1);
@@ -470,6 +473,8 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
         answeredCount={answeredCount}
         correctCount={correctCount}
         error={error}
+        struck={strikes.struck[qid] ?? []}
+        onStrike={toggleStrike}
         note={{ questionId: qid, initial: notes[qid] ?? "", loaded: noteReady, onSaved: onNoteSaved, persist: persistNote }}
         onToggle={toggle}
         onPickRow={pickRow}

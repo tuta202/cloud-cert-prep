@@ -87,7 +87,7 @@
 .xl-app .xl-sheets button[aria-selected="true"] { background: #fff; color: var(--xl-green-dark); font-weight: 600; border-bottom: 3px solid var(--xl-green); }
 .xl-status { display: flex; align-items: center; gap: 18px; height: 24px; padding: 0 10px; background: var(--xl-chrome); border-top: 1px solid var(--xl-grid); font-size: 12px; color: var(--xl-muted); white-space: nowrap; }
 .xl-status .push { margin-left: auto; }
-.xl-app .xl-status button { padding: 0 6px; cursor: pointer; }
+.xl-app .xl-status > span > button { padding: 0 6px; cursor: pointer; }
 
 .xl-veil { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.25); }
 .xl-box { width: 360px; background: #fff; border: 1px solid #a19f9d; border-radius: 8px; box-shadow: 0 8px 30px rgb(0 0 0 / 0.3); padding: 18px; }
@@ -99,3 +99,37 @@
 .xl-note { cursor: cell; }
 .xl-app .xl-note-edit { display: block; width: 100%; text-align: left; color: var(--xl-muted); font-style: italic; cursor: cell; }
 .xl-hint { font-size: 11px; color: var(--xl-muted); }
+
+/* Highlights: the fill colour of a marked cell, and the boxes of components/question-highlights drawn as a spreadsheet's own. */
+.xl-app ::highlight(question-highlight) { background-color: #fff2a8; }
+.xl-app ::highlight(question-highlight-noted) { background-color: #ffe566; text-decoration: underline; text-decoration-color: #c00000; }
+.xl-app ::highlight(question-highlight-flash) { background-color: #b4d7ff; }
+.xl-hl { position: relative; }
+.xl-app .xl-hl button { color: var(--xl-text); }
+.xl-app .xl-hl [aria-haspopup="dialog"] { cursor: pointer; font-size: 12px; min-height: 0; }
+.xl-app :is([data-highlight-popup], .xl-hl [role="dialog"]) { font-size: 12px; white-space: normal; color: var(--xl-text); }
+.xl-app [data-highlight-popup] > *, .xl-app .xl-hl [role="dialog"] { background: #fff; border: 1px solid #c8c6c4; border-radius: 4px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.18); color: var(--xl-text); }
+.xl-app [data-highlight-popup] > .flex { gap: 0; padding: 3px; }
+.xl-app [data-highlight-popup] *, .xl-app .xl-hl [role="dialog"] * { color: inherit; box-shadow: none; text-transform: none; letter-spacing: normal; }
+.xl-app :is([data-highlight-popup], .xl-hl [role="dialog"]) button { height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: 3px; background: transparent; font-weight: 400; cursor: pointer; }
+.xl-app :is([data-highlight-popup], .xl-hl [role="dialog"]) button:hover { background: #edebe9; }
+.xl-app [data-highlight-popup] form button, .xl-app [data-highlight-popup] .space-y-2 button { border-color: #c8c6c4; }
+.xl-app [data-highlight-popup] form button[type="submit"] { background: var(--xl-green); border-color: var(--xl-green); color: #fff; }
+.xl-app [data-highlight-popup] textarea { width: 100%; border: 1px solid #c8c6c4; border-radius: 2px; background: #fff; padding: 4px 6px; font: inherit; }
+.xl-app [data-highlight-popup] textarea:focus { outline: 2px solid var(--xl-green); outline-offset: -1px; }
+.xl-app .xl-hl [role="dialog"] { position: absolute; top: auto; bottom: calc(100% + 6px); left: 0; text-align: left; }
+.xl-app .xl-hl .border-brand { border-left-color: var(--xl-green); }
+
+/* A struck-through option, as the cell format draws it. */
+.xl-grid tr.struck td:nth-of-type(-n + 3) { color: #8a8886; text-decoration: line-through; }
+.xl-grid tr.struck td:nth-of-type(-n + 3) * { text-decoration: line-through; }
+.xl-app .xl-ribbon button.xl-ic { cursor: pointer; }
+.xl-app .xl-ribbon button.xl-ic[aria-pressed="true"] { background: #c8c6c4; }
+
+/* Right-click on an option. */
+.xl-menu { position: fixed; z-index: 60; width: 220px; padding: 4px; background: #fff; border: 1px solid #c8c6c4; border-radius: 6px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.22); }
+.xl-app .xl-menu button { display: flex; justify-content: space-between; width: 100%; padding: 5px 12px; border-radius: 3px; text-align: left; cursor: pointer; }
+.xl-app .xl-menu button:hover:not(:disabled) { background: #edebe9; }
+.xl-app .xl-menu button:disabled { color: #a19f9d; cursor: default; }
+.xl-menu span { color: var(--xl-muted); font-size: 11px; }
+.xl-menu hr { margin: 4px 0; border: 0; border-top: 1px solid #e1dfdd; }

@@ -84,10 +84,11 @@ function Group({ name, children }: { name: string; children: React.ReactNode }) 
   );
 }
 
-export function Ribbon() {
+/** `strike`: the one button of the ribbon that works, for the option the cursor is on (null when it is on none). */
+export function Ribbon({ strike }: { strike: { on: boolean; toggle: () => void } | null }) {
   return (
-    <div aria-hidden>
-      <div className="xl-tabs">
+    <div>
+      <div className="xl-tabs" aria-hidden>
         {TABS.map((t) => (
           <span key={t} className={t === "Home" ? "on" : undefined}>
             {t}
@@ -116,6 +117,9 @@ export function Ribbon() {
               <Ic><b>B</b></Ic>
               <Ic><i>I</i></Ic>
               <Ic><u>U</u></Ic>
+              <button type="button" className="xl-ic" onClick={strike?.toggle} aria-pressed={!!strike?.on} aria-label="Strikethrough" title="Strikethrough (Shift + letter)">
+                <s>ab</s>
+              </button>
               <Ic><Icon name="border" /></Ic>
               <Ic><Icon name="fill" /></Ic>
               <Ic><span style={{ borderBottom: "3px solid #c00000", lineHeight: 1 }}>A</span></Ic>
