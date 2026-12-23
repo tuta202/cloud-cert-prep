@@ -33,6 +33,7 @@ import { useSavedPosition } from "./use-saved-position";
 import { useStruckOptions } from "./use-struck-options";
 import { SheetView } from "./sheet/sheet-view";
 import { SHEET_COOKIE } from "./sheet/preference";
+import { SHEET_BOOT_CLASS, SHEET_CLASS } from "./sheet/boot";
 
 type Result = Reveal & { isCorrect: boolean };
 
@@ -90,6 +91,10 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const [sheetTab, setSheetTab] = useState<"data" | "summary">("data");
   const sheet = practicing && sheetOn;
   const submittingNow = useRef(false);
+  // The session is on screen: the cover put up before the first paint of a reload comes off (see sheet/boot.ts).
+  useEffect(() => {
+    document.documentElement.classList.remove(SHEET_BOOT_CLASS, ...(sheet ? [] : [SHEET_CLASS]));
+  }, [sheet]);
   const scrollToResult = useRef(false);
   const resultRef = useRef<HTMLElement>(null);
   const text = useTextScale();
@@ -201,15 +206,18 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   /** `to` is a position, or a function of the current one: two quick key presses must move two questions, not one. */
   const show = useCallback(
     (to: (current: number) => number) => {
-      // In a transition, so the shell's <ViewTransition> cross-fades one question into the next.
-      startTransition(() => {
+      const move = () => {
         setIndex((current) => Math.min(Math.max(to(current), 0), total - 1));
         setGridPage(null);
-      });
+      };
+      // In a transition, so the shell's <ViewTransition> cross-fades one question into the next. Not in the sheet view: a
+      // spreadsheet does not fade, and the transition would paint the app's navigation over it.
+      if (sheet) move();
+      else startTransition(move);
       setGridOpen(false);
       window.scrollTo({ top: 0 });
     },
-    [total],
+    [total, sheet],
   );
   const go = useCallback((i: number) => show(() => i), [show]);
   const step = useCallback((by: number) => show((current) => current + by), [show]);

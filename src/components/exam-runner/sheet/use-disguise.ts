@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { SHEET_BOOT_CLASS, SHEET_CLASS } from "./boot";
 import { WORKBOOK_NAME } from "./preference";
 
 /** A plain sheet of cells, drawn here (no product's own icon). */
@@ -40,9 +41,11 @@ export function useDisguise() {
     const overflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
     el.focus();
+    document.documentElement.classList.add(SHEET_CLASS);
 
     return () => {
       watch.disconnect();
+      document.documentElement.classList.remove(SHEET_CLASS, SHEET_BOOT_CLASS);
       document.title = title;
       links.forEach((l, i) => (l.href = hrefs[i]));
       hidden.forEach((h) => (h.inert = false));

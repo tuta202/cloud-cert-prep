@@ -323,3 +323,15 @@ html[data-focus] [data-focus-bar] { left: 0; }
 /* One that carries a note: a little stronger, with a dotted underline. */
 ::highlight(question-highlight-noted) { background-color: color-mix(in srgb, var(--warning) 52%, transparent); text-decoration: underline dotted; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 ::highlight(question-highlight-flash) { background-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+/* The spreadsheet view of a session (components/exam-runner/sheet). A view transition paints the named shell (header, navigation)
+   above everything, the sheet included, for a frame or two: while the sheet is on, nothing is named and nothing is animated. */
+html.cc-sheet * { view-transition-name: none !important; }
+html.cc-sheet::view-transition-group(*), html.cc-sheet::view-transition-old(*), html.cc-sheet::view-transition-new(*) { animation: none !important; }
+/* A reload: until the runner is there, show an empty window instead of the app. Should it never come (an error page), give up after 10s. */
+html.cc-sheet-boot { background: #fff; }
+html.cc-sheet-boot body { background: #fff; }
+html.cc-sheet-boot body > * { visibility: hidden; animation: cc-sheet-giveup 0s linear 10s forwards; }
+html.cc-sheet-boot body::before { content: ""; position: fixed; inset: 0 0 auto; height: 40px; background: #107c41; }
+html.cc-sheet-boot .xl-app { visibility: visible; }
+@keyframes cc-sheet-giveup { to { visibility: visible; } }
