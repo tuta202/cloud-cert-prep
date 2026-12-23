@@ -1,14 +1,27 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getMyAccess } from "@/lib/access";
 import { ExamRunner } from "@/components/exam-runner/exam-runner";
+import { SHEET_COOKIE, WORKBOOK_NAME } from "@/components/exam-runner/sheet/preference";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata = { title: "Exam session" };
-
 type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ q?: string }> };
+
+const sheetOn = async () => (await cookies()).get(SHEET_COOKIE)?.value === "1";
+
+/** With the spreadsheet view on, the tab must not say what this is, not even while the page is still loading. */
+export async function generateMetadata({ params }: Params) {
+  const usual = { title: "Exam session" };
+  if (!(await sheetOn())) return usual;
+  await connection(); // the Supabase client reads the clock
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("attempts").select("mode, status").eq("id", id).maybeSingle();
+  return data?.mode === "practice" && data.status === "in_progress" ? { title: { absolute: WORKBOOK_NAME } } : usual;
+}
 
 async function Attempt({ params, searchParams }: Params) {
   await connection(); // request-time value (current time) follows
@@ -48,6 +61,7 @@ async function Attempt({ params, searchParams }: Params) {
       startedAt={data.started_at}
       serverNow={new Date(now).toISOString()}
       isAdmin={isAdmin}
+      initialSheet={await sheetOn()}
     />
   );
 }

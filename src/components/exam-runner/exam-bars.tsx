@@ -60,6 +60,7 @@ export function ExamTopRow({
   text,
   onFinish,
   finishing,
+  onSheet,
 }: {
   attemptId: string;
   examCode: string;
@@ -73,6 +74,8 @@ export function ExamTopRow({
   /** Practice only: "Finish session". */
   onFinish?: () => void;
   finishing: boolean;
+  /** Practice only: switch to the spreadsheet view. */
+  onSheet?: () => void;
 }) {
   const openNav = useContext(OpenNavContext);
   return (
@@ -103,6 +106,14 @@ export function ExamTopRow({
           </span>
           <TextSizeControl scale={text.scale} canSmaller={text.canSmaller} canLarger={text.canLarger} onSmaller={text.smaller} onLarger={text.larger} />
           <ThemeMenu />
+          {/* A desk disguise: a phone screen would not pass for a spreadsheet. */}
+          {onSheet && (
+            <span className="hidden lg:block">
+              <Button variant="ghost" size="sm" onClick={onSheet} title="Ctrl+`">
+                Sheet view
+              </Button>
+            </span>
+          )}
           {onFinish && (
             <Button variant="secondary" size="sm" onClick={onFinish} disabled={finishing}>
               Finish session

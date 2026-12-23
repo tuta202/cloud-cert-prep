@@ -31,6 +31,8 @@ import { useExamClock } from "./use-exam-clock";
 import { useExamKeys } from "./use-exam-keys";
 import { useSavedPosition } from "./use-saved-position";
 import { useStruckOptions } from "./use-struck-options";
+import { SheetView } from "./sheet/sheet-view";
+import { SHEET_COOKIE } from "./sheet/preference";
 
 type Result = Reveal & { isCorrect: boolean };
 
@@ -48,9 +50,11 @@ type Props = {
   startedAt: string | null;
   serverNow: string;
   isAdmin?: boolean;
+  /** Practice only: the person left the spreadsheet view on. */
+  initialSheet?: boolean;
 };
 
-export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initialIndex, initialFlagged, mode, status, deadlineAt, startedAt, serverNow, isAdmin = false }: Props) {
+export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initialIndex, initialFlagged, mode, status, deadlineAt, startedAt, serverNow, isAdmin = false, initialSheet = false }: Props) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const { toast } = useToast();
@@ -82,6 +86,9 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   }, [error, toast]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [sheetOn, setSheetOn] = useState(initialSheet);
+  const [sheetTab, setSheetTab] = useState<"data" | "summary">("data");
+  const sheet = practicing && sheetOn;
   const submittingNow = useRef(false);
   const scrollToResult = useRef(false);
   const resultRef = useRef<HTMLElement>(null);
@@ -383,9 +390,22 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     [supabase],
   );
 
+  /** Remembered in a cookie, not in local storage: the server must know, so that a reload does not show the app first. */
+  function showSheet(on: boolean) {
+    setSheetOn(on);
+    document.cookie = `${SHEET_COOKIE}=${on ? 1 : 0}; path=/; max-age=31536000; samesite=lax`;
+    if (on) setFocusMode(false);
+  }
+
   // A–F (or 1–6) choose, Enter check / next, ← → navigate, Shift+F focus mode (plain F already chooses option F).
   useExamKeys((e) => {
     const t = e.target;
+    // Before the check for typing: the switch has to work from anywhere, at once.
+    if (practicing && e.ctrlKey && e.code === "Backquote") {
+      e.preventDefault();
+      showSheet(!sheetOn);
+      return;
+    }
     if ((t instanceof Element && t.closest("input, textarea, select, [contenteditable]")) || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === "f" && e.shiftKey) toggleFocusMode();
@@ -395,7 +415,8 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     else if (k === "enter") {
       e.preventDefault();
       if (locked) {
-        if (practicing && index >= total - 1) finishRequest();
+        if (sheet && index >= total - 1) setSheetTab("summary"); // finishing would leave the sheet for the results page
+        else if (practicing && index >= total - 1) finishRequest();
         else step(1);
       } else void check();
     } else if (k.length === 1 && k >= "a" && k <= "f") toggle(k.charCodeAt(0) - 97);
@@ -427,6 +448,37 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
   const grid = <QuestionGrid questionIds={questionIds} index={index} page={page} answers={gridAnswers} bookmarks={bookmarks} flagged={live ? flagged : undefined} noted={noted} onPage={setGridPage} onGo={go} />;
   const correctText = result ? (groups ? describeAnswers(result.correct_answers) : result.correct_answers.join(", ")) : "";
 
+  if (sheet) {
+    return (
+      <SheetView
+        index={index}
+        total={total}
+        question={q}
+        questionIds={questionIds}
+        answers={answers}
+        selected={selected}
+        result={result}
+        checking={checking}
+        answeredCount={answeredCount}
+        correctCount={correctCount}
+        error={error}
+        onToggle={toggle}
+        onPickRow={pickRow}
+        onCheck={() => void check()}
+        onShowAnswer={() => void showAnswer()}
+        onRetry={retry}
+        onStep={step}
+        onGo={(i) => {
+          go(i);
+          setSheetTab("data");
+        }}
+        onClose={() => showSheet(false)}
+        tab={sheetTab}
+        onTab={setSheetTab}
+      />
+    );
+  }
+
   return (
     <div className="pb-24 xl:pb-0" style={{ "--exam-scale": text.scale } as React.CSSProperties}>
       {/* The page has no visible title of its own (the header row is the breadcrumb): name it for screen readers. */}
@@ -445,6 +497,7 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
             text={text}
             onFinish={practicing ? finishRequest : undefined}
             finishing={submitting}
+            onSheet={practicing ? () => showSheet(true) : undefined}
           />
 
           {live && <TimerBar remaining={remaining} answered={answeredCount} total={total} perQuestion={perQuestion} pace={pace} saveState={queue.saveState} submitting={submitting} onReview={() => setConfirmOpen(true)} />}
