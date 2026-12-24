@@ -5,16 +5,19 @@ import { Markdown } from "@/components/markdown";
 import { QuestionHighlights } from "@/components/question-highlights";
 import { groupAnswer, parseGroups, valueOfRow } from "@/lib/grouped";
 import { letter, type AnswerState, type Question } from "@/types/db";
-import { Ribbon, TitleBar } from "./chrome";
+import { Icon, Ribbon, TitleBar } from "./chrome";
 import { NoteCell } from "./note-cell";
 import type { NoteDraftProps } from "../use-note-draft";
 import { plain, type Cell, type SheetRow } from "./cells";
 import { useDisguise } from "./use-disguise";
 import "./sheet.css";
 
-const COLUMNS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N"];
-const WIDTHS = [72, 720, 72, 88, ...Array<number>(10).fill(80)];
-const MIN_ROWS = 40;
+const columnName = (i: number): string => (i < 26 ? "" : columnName(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26));
+// enough of them, and of rows, to run off any window as an empty sheet does
+const COLUMNS = Array.from({ length: 40 }, (_, i) => columnName(i));
+const WIDTHS = COLUMNS.map((_, i) => [64, 720, 72, 72][i] ?? 64);
+const ROW_HEAD = 38;
+const MIN_ROWS = 60;
 const ROOT_ID = "xl-sheet";
 
 type Props = {
@@ -52,7 +55,7 @@ const md = (text: string) => <Markdown className="xl-md">{text}</Markdown>;
 export function SheetView(p: Props) {
   const root = useDisguise();
   const scroller = useRef<HTMLDivElement>(null);
-  const [cursor, setCursor] = useState({ row: 1, col: 1 });
+  const [cursor, setCursor] = useState({ row: 0, col: 0 });
   const [zoom, setZoom] = useState(100);
   const [menu, setMenu] = useState<{ x: number; y: number; row: string } | null>(null);
 
@@ -73,7 +76,7 @@ export function SheetView(p: Props) {
   }, [menu]);
 
   const rows = p.tab === "summary" ? summaryRows(p) : questionRows(p);
-  const filler = Math.max(MIN_ROWS - rows.length, 8);
+  const filler = Math.max(MIN_ROWS - rows.length, 12);
   const current = rows[cursor.row]?.[(["a", "b", "c", "d"] as const)[cursor.col]];
 
   return (
@@ -83,25 +86,31 @@ export function SheetView(p: Props) {
       <div className="xl-formula">
         <div className="xl-namebox">
           {COLUMNS[cursor.col]}
-          {cursor.row + 1} <span aria-hidden>▾</span>
+          {cursor.row + 1} <Icon name="chevron" size={14} />
         </div>
         <div className="xl-fx" aria-hidden>
-          ✕ ✓ <i>fx</i>
+          <Icon name="cross" size={16} />
+          <Icon name="check" size={16} />
+          <i>fx</i>
+          <Icon name="chevron" size={9} />
         </div>
-        <div className="xl-input">{current?.text ?? ""}</div>
+        <div className="xl-input">
+          <span>{current?.text ?? ""}</span>
+          <Icon name="chevron" size={14} />
+        </div>
       </div>
 
       <div ref={scroller} className="xl-scroll">
-        <table className="xl-grid" style={{ width: 40 + WIDTHS.reduce((a, b) => a + b, 0), zoom: zoom / 100 }}>
+        <table className="xl-grid" style={{ width: ROW_HEAD + WIDTHS.reduce((a, b) => a + b, 0), zoom: zoom / 100 }}>
           <colgroup>
-            <col style={{ width: 40 }} />
+            <col style={{ width: ROW_HEAD }} />
             {WIDTHS.map((w, i) => (
               <col key={i} style={{ width: w }} />
             ))}
           </colgroup>
           <thead>
             <tr>
-              <th aria-hidden>◢</th>
+              <th aria-hidden />
               {COLUMNS.map((c, i) => (
                 <th key={c} scope="col" className={i === cursor.col ? "on" : undefined}>
                   {c}
@@ -153,34 +162,49 @@ export function SheetView(p: Props) {
       {menu && <CellMenu {...menu} strike={rows.find((r) => r.key === menu.row)?.strike} onClose={() => setMenu(null)} />}
 
       <div className="xl-sheets" role="tablist" aria-label="Sheets">
-        <span aria-hidden>‹ ›</span>
+        <span className="off" aria-hidden>‹</span>
+        <span className="off" aria-hidden>›</span>
+        <Icon name="list" />
         <button type="button" role="tab" aria-selected={p.tab === "data"} onClick={() => p.onTab("data")}>
-          Data
+          Sheet1
         </button>
         <button type="button" role="tab" aria-selected={p.tab === "summary"} onClick={() => p.onTab("summary")}>
-          Summary
+          Sheet2
         </button>
-        <span aria-hidden>＋</span>
+        <span className="xl-plus" aria-hidden>＋</span>
       </div>
       <div className="xl-status">
-        <span role="status">{p.error ?? (p.checking ? "Calculating…" : "Ready")}</span>
+        <span role="status">{p.error ?? (p.checking ? "Calculating…" : "Workbook Statistics")}</span>
         {/* The same highlights and term notes as the usual view: select words, then H. Only drawn differently (sheet.css). */}
         <span className="xl-hl">
           <QuestionHighlights key={p.note.questionId} questionId={p.note.questionId} containerId={ROOT_ID} />
         </span>
-        <span className="push">Count: {p.answeredCount}</span>
-        <span>Sum: {p.correctCount}</span>
-        <span>
-          {p.index + 1} of {p.total}
-        </span>
-        <span>
-          <button type="button" onClick={() => setZoom((z) => Math.max(z - 10, 70))} aria-label="Zoom out">
-            −
-          </button>
-          {zoom}%
-          <button type="button" onClick={() => setZoom((z) => Math.min(z + 10, 150))} aria-label="Zoom in">
-            +
-          </button>
+        <span className="push">
+          <span>
+            {p.index + 1} of {p.total} records
+          </span>
+          {p.answeredCount > 0 && (
+            <>
+              <span>Count: {p.answeredCount}</span>
+              <span>Sum: {p.correctCount}</span>
+            </>
+          )}
+          <Icon name="chevron" size={14} />
+          <Icon name="keyboard" size={18} />
+          <Icon name="help" size={16} />
+          <Icon name="feedback" size={16} />
+          <span className="zoom">
+            <button type="button" onClick={() => setZoom((z) => Math.max(z - 10, 70))} aria-label="Zoom out">
+              −
+            </button>
+            <span className="xl-zoom-box">
+              {zoom}% <Icon name="chevron" size={12} />
+            </span>
+            <button type="button" onClick={() => setZoom((z) => Math.min(z + 10, 150))} aria-label="Zoom in">
+              +
+            </button>
+          </span>
+          <Icon name="fit" size={16} />
         </span>
       </div>
     </div>

@@ -332,6 +332,6 @@ html.cc-sheet::view-transition-group(*), html.cc-sheet::view-transition-old(*), 
 html.cc-sheet-boot { background: #fff; }
 html.cc-sheet-boot body { background: #fff; }
 html.cc-sheet-boot body > * { visibility: hidden; animation: cc-sheet-giveup 0s linear 10s forwards; }
-html.cc-sheet-boot body::before { content: ""; position: fixed; inset: 0 0 auto; height: 40px; background: #107c41; }
+html.cc-sheet-boot body::before { content: ""; position: fixed; inset: 0 0 auto; height: 46px; background: #f5f5f5; }
 html.cc-sheet-boot .xl-app { visibility: visible; }
 @keyframes cc-sheet-giveup { to { visibility: visible; } }
