@@ -8,7 +8,7 @@ import { letter, type AnswerState, type Question } from "@/types/db";
 import { Icon, Ribbon, TitleBar } from "./chrome";
 import { NoteCell } from "./note-cell";
 import type { NoteDraftProps } from "../use-note-draft";
-import { plain, type Cell, type SheetRow } from "./cells";
+import { gridSize, plain, rowKey, type Cell, type SheetRow } from "./cells";
 import { useDisguise } from "./use-disguise";
 import "./sheet.css";
 
@@ -17,7 +17,6 @@ const columnName = (i: number): string => (i < 26 ? "" : columnName(Math.floor(i
 const COLUMNS = Array.from({ length: 40 }, (_, i) => columnName(i));
 const WIDTHS = COLUMNS.map((_, i) => [64, 720, 72, 72][i] ?? 64);
 const ROW_HEAD = 38;
-const MIN_ROWS = 60;
 const ROOT_ID = "xl-sheet";
 
 type Props = {
@@ -76,7 +75,7 @@ export function SheetView(p: Props) {
   }, [menu]);
 
   const rows = p.tab === "summary" ? summaryRows(p) : questionRows(p);
-  const filler = Math.max(MIN_ROWS - rows.length, 12);
+  const filler = Math.max(gridSize(p.total) - rows.length, 12);
   const current = rows[cursor.row]?.[(["a", "b", "c", "d"] as const)[cursor.col]];
 
   return (
@@ -120,7 +119,7 @@ export function SheetView(p: Props) {
           </thead>
           <tbody>
             {[...rows, ...Array.from({ length: filler }, (_, i): SheetRow => ({ key: `empty${i}` }))].map((row, r) => (
-              <tr key={row.key} className={row.strike?.on ? "struck" : undefined}>
+              <tr key={rowKey(row, r)} className={row.strike?.on ? "struck" : undefined}>
                 <th scope="row" className={r === cursor.row ? "on" : undefined}>
                   {r + 1}
                 </th>
@@ -144,7 +143,7 @@ export function SheetView(p: Props) {
                     >
                       {cell?.onClick ? (
                         // The click is handled by the cell; the button makes it reachable by keyboard. Enter keeps meaning "check / next".
-                        <button type="button" aria-label={cell.label}>
+                        <button key={cell.label} type="button" aria-label={cell.label}>
                           {cell.content}
                         </button>
                       ) : (
