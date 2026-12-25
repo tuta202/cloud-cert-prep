@@ -11,11 +11,9 @@ export const WEBP_QUALITY = 0.9;
 export const IMAGE_BUCKET = "question-note-images";
 
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
-const TYPE_BY_EXT: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
 
 export const isImageType = (t: string) => (IMAGE_TYPES as readonly string[]).includes(t);
 export const extForType = (t: string) => EXT[t];
-export const typeForExt = (ext: string) => TYPE_BY_EXT[ext.toLowerCase().replace(/^\./, "")];
 
 export function imageProblem(file: { type: string; size: number; name?: string }, maxBytes: number = MAX_IMAGE_BYTES): string | null {
   if (!isImageType(file.type)) return "Only PNG, JPG, WebP or GIF images are accepted.";
@@ -38,8 +36,6 @@ export function planImage(img: { type: string; size: number; width: number; heig
   const scale = longest > MAX_EDGE ? MAX_EDGE / longest : 1;
   return { compress: true, width: Math.max(1, Math.round(img.width * scale)), height: Math.max(1, Math.round(img.height * scale)) };
 }
-
-export const formatBytes = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /** Puts `image` on a line of its own at `at`, and says where the cursor goes next. */
 export function insertImageLine(text: string, at: number, image: string): { text: string; caret: number } {

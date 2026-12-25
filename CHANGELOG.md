@@ -5,6 +5,12 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Changed (Code only, no change on screen)
+- The exam runner is split into hooks (data, checking, marks, submitting) and a question card.
+- The matching of highlighted words and its page helpers are one file each, shared with devnotes (`highlight-text.ts`, `highlight-dom.ts`, in `check:ui-sync`).
+- Unused icons and helpers are deleted.
+- `npm run check:ui` drives a practice session, its sheet view and a timed exam in a real browser against the local stack (needs a Chromium; see `scripts/ui-check.mjs`).
+
 ### Fixed (Tables in notes)
 - Notes and notes on highlighted words show tables, quotes and rules instead of the typed marks. Stored notes are unchanged.
 

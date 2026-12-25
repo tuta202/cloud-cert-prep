@@ -10,6 +10,7 @@ npm run lint && npx tsc --noEmit
 npm run build           # bắt lỗi server-only, cache component…
 npm run check:ui-sync   # so mã dùng chung với repo devnotes (../devnotes); bỏ qua nếu không có thư mục đó
 npm run check:security  # tấn công thử API local như người ngoài (229 phép thử, đếm thật ngày 2026-12-13); cần `supabase start` **và đã áp mọi migration** trong `supabase/migrations/` (nếu thiếu, script dừng sớm với lỗi kiểu `relation ... does not exist`)
+npm run check:ui        # bấm thử giao diện bằng trình duyệt thật (Chromium, đổi đường dẫn bằng CHROMIUM_PATH); cần Supabase local và app đang chạy: `npm run build && npx next start -p 3000`
 ```
 
 `check:security` tạo tài khoản tạm bằng Admin API (khoá service local), xoá sau khi chạy, và từ chối chạy nếu URL không phải localhost. Nếu bị ngắt giữa chừng có thể để lại tài khoản `*@example.test`;

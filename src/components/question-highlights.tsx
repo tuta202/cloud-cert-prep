@@ -5,6 +5,7 @@ import { NoteText } from "@/components/note-text";
 import { Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { deleteHighlights, loadHighlights, saveHighlights, setHighlightNote } from "@/lib/highlight-api";
+import { clip, coarsePointer, collectPieces, coveredPart, editorTop, popupLeft, supported } from "@/lib/highlight-dom";
 import { MAX_NOTE, REGIONS, addHighlight, cleanNote, countHighlights, findHighlight, isRegion, joinPieces, makeHighlight, removeHighlights, resolveOffset, sameSpot, withNote, type Highlight, type Region } from "@/lib/highlights";
 import { keepOnScreen } from "@/lib/keep-on-screen";
 import { noteToPlainText } from "@/lib/note-markdown";
@@ -15,21 +16,8 @@ const NAME = "question-highlight";
 const NOTED = "question-highlight-noted";
 /** Shown for a moment on the highlight picked from the list, so the eye finds it after the page has scrolled. */
 const FLASH = "question-highlight-flash";
-/** Text inside these is not the question's own words (formulas are drawn twice, buttons are controls, an image has a button around it). */
-const SKIP = ".katex, [data-hl-skip], script, style, button, svg";
-const BLOCK = "p, li, h1, h2, h3, h4, h5, h6, pre, td, th, blockquote, figcaption, figure, div";
-const BLOCK_TAGS = new Set(BLOCK.split(", ").map((t) => t.toUpperCase()).concat(["UL", "OL", "TABLE", "THEAD", "TBODY", "TR", "SECTION", "ARTICLE", "HR"]));
 const REGION_LABEL: Record<Region, string> = { q: "Question", e: "Explanation" };
 
-/** Spaces the HTML source has between block elements are not text the learner sees: only a space between two inline things counts. */
-function isLayoutWhitespace(node: Text): boolean {
-  if (node.data.trim()) return false;
-  if (node.parentElement?.closest("pre")) return false;
-  const inline = (s: Node | null) => !!s && (s.nodeType === Node.TEXT_NODE || !BLOCK_TAGS.has((s as Element).tagName));
-  return !(inline(node.previousSibling) && inline(node.nextSibling));
-}
-
-type Piece = { node: Text; text: string; block: Element | null };
 type Painted = { id: string; range: Range };
 /** One line of the list. `found`: painted; `hidden`: its block is not on the screen now (the explanation before the answer is checked); `gone`: the passage is no longer in the text. */
 type Row = { id: string; r: Region; quote: string; note?: string; state: "found" | "hidden" | "gone" };
@@ -38,36 +26,7 @@ type Floating =
   | { kind: "open"; top: number; left: number; rows: { id: string; quote: string; note: string }[] }
   | { kind: "edit"; top: number; left: number; quote: string; text: string; id?: string; draft?: Highlight };
 
-const POPUP_WIDTH = 392;
-const popupLeft = (x: number) => Math.max(8, Math.min(window.innerWidth - POPUP_WIDTH, x));
-const EDITOR_HEIGHT = 200;
-const editorTop = (rect: { top: number; bottom: number }) => (rect.bottom + 8 + EDITOR_HEIGHT <= window.innerHeight ? rect.bottom + 8 : Math.max(8, rect.top - EDITOR_HEIGHT - 8));
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-const coarsePointer = () => window.matchMedia("(pointer: coarse)").matches;
-const supported = () => typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
-
-function collectPieces(root: Element): Piece[] {
-  const out: Piece[] = [];
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    const node = n as Text;
-    const parent = node.parentElement;
-    if (!parent || !node.data || parent.closest(SKIP) || isLayoutWhitespace(node)) continue;
-    out.push({ node, text: node.data, block: parent.closest(BLOCK) });
-  }
-  return out;
-}
-
-function coveredPart(range: Range, node: Text): [number, number] | null {
-  const len = node.length;
-  const a = range.comparePoint(node, 0);
-  const b = range.comparePoint(node, len);
-  if (b === -1 || a === 1) return null;
-  const from = a === -1 ? range.startOffset : 0;
-  const to = b === 1 ? range.endOffset : len;
-  return to > from ? [from, to] : null;
-}
 
 /** The block (`data-hl-region`) a node is in, with its name; null outside any. */
 function regionOf(node: Node | null): { el: Element; r: Region } | null {
