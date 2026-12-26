@@ -55,7 +55,7 @@ try {
   // Moving between questions cross-fades, and the new question's effects (its key handlers) start only when that has ended.
   const settled = () => page.waitForTimeout(800);
   const button = (name, scope = page) => scope.getByRole("button", { name, exact: typeof name === "string" });
-  const option = (letter) => page.getByRole("group", { name: "Answer options" }).or(page.getByRole("radiogroup", { name: "Answer options" })).getByRole("button").filter({ hasText: new RegExp(`^${letter}`) }).first();
+  const option = (letter) => page.getByRole("group", { name: "Answer options" }).getByRole("button").filter({ hasText: new RegExp(`^${letter}`) }).first();
   const pressed = async (locator) => (await locator.getAttribute("aria-pressed")) === "true";
   const bar = (name) => button(name).filter({ visible: true }).first();
   const gridGo = async (n) => {
@@ -79,6 +79,15 @@ try {
   const practice = attempt();
 
   await step("nothing picked: the answer cannot be checked", async () => bar("Check answer").isDisabled());
+  await step("picking the picked answer again takes it back", async () => {
+    await option("A").click();
+    await option("A").click();
+    if (await pressed(option("A"))) throw new Error("still picked by click");
+    await page.keyboard.press("a");
+    await page.keyboard.press("a");
+    if (await pressed(option("A"))) throw new Error("still picked by key");
+    return bar("Check answer").isDisabled();
+  });
   await step("a key picks an option and Enter checks it", async () => {
     const wrong = ["A", "B", "C", "D"].find((l) => !right1.split(",").includes(l));
     await page.keyboard.press(wrong.toLowerCase());
@@ -111,9 +120,13 @@ try {
   });
   await step("a grouped question is answered row by row", async () => {
     await gridGo(3);
-    await article.getByRole("radiogroup", { name: "Row 1" }).getByRole("radio", { name: /Yes/ }).click();
+    await article.getByRole("group", { name: "Row 1" }).getByRole("button", { name: /Yes/ }).click();
     await article.getByText("1 of 2 rows answered").waitFor();
-    await article.getByRole("radiogroup", { name: "Row 2" }).getByRole("radio", { name: /No/ }).click();
+    const yes = article.getByRole("group", { name: "Row 1" }).getByRole("button", { name: /Yes/ });
+    await yes.click();
+    await article.getByText("Answer all 2 rows").waitFor();
+    await yes.click();
+    await article.getByRole("group", { name: "Row 2" }).getByRole("button", { name: /No/ }).click();
     await bar("Check answer").click();
     await article.getByText("Correct", { exact: true }).waitFor();
   });
@@ -230,6 +243,12 @@ try {
     await page.getByRole("timer", { name: "Time remaining" }).waitFor();
     await option("A").waitFor();
     const exam = attempt();
+    await settled();
+    await page.keyboard.press("b");
+    // taken back, the answer is saved as empty; picked again, it is saved again
+    await db(`select count(*) from attempt_answers where attempt_id='${exam}' and selected='{B}'`, "1");
+    await page.keyboard.press("b");
+    await db(`select count(*) from attempt_answers where attempt_id='${exam}' and selected='{}'`, "1");
     await page.keyboard.press("b");
     await button("Flag for review").click();
     await db(`select count(*) from attempt_answers where attempt_id='${exam}' and selected='{B}' and is_correct is null`, "1");

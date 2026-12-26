@@ -5,6 +5,9 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Changed (Answers)
+- Clicking the picked answer again (or pressing its key) takes it back, also on single-answer and row questions.
+
 ### Changed (Code only, no change on screen)
 - The exam runner is split into hooks (data, checking, marks, submitting) and a question card.
 - The matching of highlighted words and its page helpers are one file each, shared with devnotes (`highlight-text.ts`, `highlight-dom.ts`, in `check:ui-sync`).

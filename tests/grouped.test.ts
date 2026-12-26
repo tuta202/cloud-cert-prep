@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeAnswers, groupAnswer, isGrouped, parseGroupRow, parseGroups, valueOfRow } from "../src/lib/grouped";
+import { describeAnswers, groupAnswer, isGrouped, parseGroupRow, parseGroups, toggleRowPick, valueOfRow } from "../src/lib/grouped";
 
 describe("grouped questions", () => {
   it("parses a row into its prompt and choices", () => {
@@ -20,6 +20,12 @@ describe("grouped questions", () => {
     expect(isGrouped(["group1:a | x, y", "Plain"])).toBe(false);
     expect(isGrouped([])).toBe(false);
     expect(parseGroups(["Plain"])).toBeNull();
+  });
+
+  it("picks one choice per row and takes it back", () => {
+    expect(toggleRowPick(["group2:No"], "1", "Yes")).toEqual(["group2:No", "group1:Yes"]);
+    expect(toggleRowPick(["group1:Yes"], "1", "No")).toEqual(["group1:No"]);
+    expect(toggleRowPick(["group1:Yes", "group2:No"], "1", "Yes")).toEqual(["group2:No"]);
   });
 
   it("reads and formats answers", () => {

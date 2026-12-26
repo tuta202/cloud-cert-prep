@@ -37,6 +37,12 @@ export function parseGroupAnswer(answer: string): { id: string; value: string } 
 export const valueOfRow = (answers: string[], rowId: string) =>
   answers.map(parseGroupAnswer).find((a) => a?.id === rowId)?.value;
 
+/** The picks after choosing `choice` in a row: one per row, and choosing the picked one takes it back. */
+export function toggleRowPick(answers: string[], rowId: string, choice: string): string[] {
+  const others = answers.filter((a) => !a.startsWith(`group${rowId}:`));
+  return valueOfRow(answers, rowId) === choice ? others : [...others, groupAnswer(rowId, choice)];
+}
+
 /** "group1:No, group2:Yes" -> "1: No · 2: Yes" for messages. */
 export const describeAnswers = (answers: string[]) =>
   answers.map(parseGroupAnswer).filter((a) => a !== null).sort((a, b) => Number(a.id) - Number(b.id)).map((a) => `${a.id}: ${a.value}`).join(" · ");

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState, startTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { groupAnswer, parseGroups } from "@/lib/grouped";
+import { toggleRowPick, parseGroups } from "@/lib/grouped";
+import { togglePick } from "@/lib/pick";
 import { useTextScale } from "@/lib/reading-scale";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -138,21 +139,20 @@ export function ExamRunner({ attemptId, examCode, examTitle, questionIds, initia
     if (strikes.struck[qid]?.includes(l)) toggleStrike(l);
     if (live) {
       const cur = answers[qid]?.selected ?? [];
-      const next = required === 1 ? [l] : cur.includes(l) ? cur.filter((x) => x !== l) : cur.length >= required ? cur : [...cur, l];
+      const next = togglePick(cur, l, required);
       if (next !== cur) persist(next);
       return;
     }
     setDrafts((prev) => {
       const cur = prev[qid] ?? saved?.selected ?? [];
-      if (required === 1) return { ...prev, [qid]: [l] };
-      if (cur.includes(l)) return { ...prev, [qid]: cur.filter((x) => x !== l) };
-      return cur.length >= required ? prev : { ...prev, [qid]: [...cur, l] };
+      const next = togglePick(cur, l, required);
+      return next === cur ? prev : { ...prev, [qid]: next };
     });
   }
 
   function pickRow(rowId: string, choice: string) {
     if (locked || !q || !groups) return;
-    const next = [...selected.filter((a) => !a.startsWith(`group${rowId}:`)), groupAnswer(rowId, choice)];
+    const next = toggleRowPick(selected, rowId, choice);
     if (live) persist(next);
     else setDrafts((prev) => ({ ...prev, [qid]: next }));
   }

@@ -15,7 +15,7 @@ export function GroupedRows({ groups, selected, correct, locked, onPick }: { gro
         const right = correct ? valueOfRow(correct, g.id) : undefined;
         const showPrompt = g.prompt !== "" && !/^blank\d*$/i.test(g.prompt);
         return (
-          <div key={g.id} role="radiogroup" aria-label={`Row ${g.id}`} className="rounded-lg border border-border p-3">
+          <div key={g.id} role="group" aria-label={`Row ${g.id}`} className="rounded-lg border border-border p-3">
             {showPrompt && <Markdown className={`[&_p]:my-0 prose-p:leading-relaxed ${FS_BASE}`}>{g.prompt}</Markdown>}
             <div className={`flex flex-wrap gap-2 ${showPrompt ? "mt-3" : ""}`}>
               {g.choices.map((c) => {
@@ -34,8 +34,7 @@ export function GroupedRows({ groups, selected, correct, locked, onPick }: { gro
                   <button
                     key={c}
                     type="button"
-                    role="radio"
-                    aria-checked={on}
+                    aria-pressed={on}
                     disabled={locked}
                     onClick={() => onPick(g.id, c)}
                     className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3.5 py-1.5 font-medium transition-colors duration-150 ${FS_META} ${style}`}
@@ -74,7 +73,7 @@ export function OptionList({
   onStrike: (l: string) => void;
 }) {
   return (
-    <div role={required === 1 ? "radiogroup" : "group"} aria-label="Answer options" className="mt-4 space-y-1.5 sm:space-y-2">
+    <div role="group" aria-label="Answer options" className="mt-4 space-y-1.5 sm:space-y-2">
       {options.map((opt, i) => {
         const l = letter(i);
         const on = selected.includes(l);
