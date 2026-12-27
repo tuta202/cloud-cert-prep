@@ -115,6 +115,11 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
         ))}
       </dl>
 
+      <Link href={`/exams/${encodeURIComponent(exam.code)}/map`} className={buttonClass({ variant: "secondary" })}>
+        3D progress map
+        <IconArrowRight className="size-4" />
+      </Link>
+
       <WrongCallout examId={exam.id} code={exam.code} wrong={wrong} open={open} hint="Answer one right and it leaves this list." />
 
       <div className="grid gap-4 lg:grid-cols-2">

@@ -152,6 +152,7 @@ function Breadcrumbs({ className }: { className?: string }) {
   const crumbs: { label: string; href?: string }[] = [{ label: "Dashboard", href: "/dashboard" }];
 
   if (seg[0] === "vendors" && seg[1]) crumbs.push({ label: providerLabel(decodeURIComponent(seg[1])) });
+  else if (seg[0] === "exams" && seg[2] === "map") crumbs.push({ label: decodeURIComponent(seg[1]), href: `/exams/${seg[1]}` }, { label: "Progress map" });
   else if (seg[0] === "exams" && seg[1]) crumbs.push({ label: decodeURIComponent(seg[1]) });
   else if (seg[0] === "exams") crumbs.push({ label: "All exams" });
   else if (seg[0] === "admin" && seg[1] === "questions") {

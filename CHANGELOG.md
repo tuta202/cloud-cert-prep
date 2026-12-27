@@ -5,6 +5,11 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Added (3D progress map)
+- **3D progress map** on the exam page: one block per question (right, wrong, not answered; wrong ones stand tallest), with the counts above it and the runs of 50 questions with the most wrong answers, one press to fly to each. Turn, zoom, look from the top, fill the screen, hide a kind, pick a block or go to the next wrong one, and open that question in the session in progress. Starting a new session from the map asks first.
+- Its colours (teal for right, red for wrong) can be told apart by colour-blind readers; a browser with no graphics card gets the map as a flat grid and does not download three.js.
+- three.js is loaded by that page only. No migration needed.
+
 ### Added (Session and total counts, a smaller text size)
 - **In progress** on the dashboard shows a practice session as `109/1019 this session` with `119 answered in total` (every session of that exam) below it.
 - The exam screen has one smaller text size (80%).

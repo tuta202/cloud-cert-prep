@@ -236,6 +236,36 @@ try {
     await article.getByText(`of ${TOTAL}`).waitFor();
   });
 
+  await step("without a graphics card the map is a flat grid that opens a question of the session", async () => {
+    await page.goto(`${BASE}/exams/${EXAM}`);
+    await page.getByRole("link", { name: "3D progress map" }).click();
+    await page.locator('[data-ready="flat"]').waitFor();
+    const answered = Number(sql(`select count(*) from user_question_progress where user_id='${me.uid}'`));
+    await page.getByRole("button", { name: `Not answered yet ${TOTAL - answered}` }).waitFor();
+    await page.getByRole("button", { name: /^Question 7, / }).click();
+    await page.getByRole("link", { name: "Open in your session" }).click();
+    await at(7);
+  });
+  await step("with a graphics card the map is drawn in 3D", async () => {
+    const other = await page.context().newPage();
+    // this browser has none: say it has one, and let WebGL be drawn by the processor
+    await other.addInitScript(() => {
+      const context = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, options) {
+        return context.call(this, kind, options && { ...options, failIfMajorPerformanceCaveat: false });
+      };
+      const read = WebGL2RenderingContext.prototype.getParameter;
+      WebGL2RenderingContext.prototype.getParameter = function (name) {
+        return name === 0x9246 || name === this.RENDERER ? "test graphics card" : read.call(this, name); // 0x9246: the unmasked name
+      };
+    });
+    other.on("pageerror", (e) => errors.push(e.message));
+    other.setDefaultTimeout(60_000);
+    await other.goto(`${BASE}/exams/${EXAM}/map`);
+    await other.locator('[data-ready="3d"] canvas').waitFor();
+    await other.close();
+  });
+
   // ---- finishing and review ----
   await step("finishing asks first and then shows the result", async () => {
     await button("Finish session").first().click();

@@ -69,6 +69,7 @@ mức đạt, logo.
 | `/exams` | **All exams**: danh mục mọi exam người dùng được dùng, một khối cho mỗi hãng (mục "All exams" ở thanh bên), có ô tìm theo tên, mã hoặc hãng. Không có exam nào được cấp thì hiện thông báo nhờ admin cấp quyền. |
 | `/vendors/[provider]` | Các exam của một hãng. |
 | `/exams/[code]` | Tổng quan exam (1 RPC `get_exam_overview`): luyện tập theo nhóm câu (tất cả / chưa làm / lần trước làm sai / đã đánh dấu / có ghi chú / khoảng số câu) hoặc thi thử bấm giờ. |
+| `/exams/[code]/map` | **Bản đồ tiến độ 3D**: mỗi câu một khối (đúng, sai, chưa làm; khối sai cao nhất), xoay và phóng to, bấm một khối để mở câu đó trong phiên đang làm. three.js chỉ được tải ở trang này (`src/components/progress-map/`). |
 | `/attempts/[id]` | Màn làm bài (`ExamRunner`). |
 | `/attempts/[id]/result` | Kết quả: điểm, đạt/không đạt, lưới câu đúng/sai, xem lại, và nút luyện ngay các câu đang sai của đề (`WrongCallout`, dùng chung với trang đề). |
 | `/notes` | **My notes**, cấp 1: các exam người dùng có ghi chú (thẻ có dải màu hãng và logo như danh mục exam; số ghi chú, lần sửa gần nhất), mới sửa nhất trước. Dữ liệu từ `my_notes_summary`. |
