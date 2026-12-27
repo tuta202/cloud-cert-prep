@@ -217,6 +217,25 @@ try {
     await at(8);
   });
 
+  await step("the text can be made smaller than 90%", async () => {
+    const smaller = button("Smaller text").filter({ visible: true }).first();
+    await smaller.click();
+    await smaller.click();
+    await page.getByText("Text size 80 percent").first().waitFor({ state: "attached" });
+    if (!(await smaller.isDisabled())) throw new Error("can still go smaller");
+    const larger = button("Larger text").filter({ visible: true }).first();
+    await larger.click();
+    await larger.click();
+  });
+  await step("the dashboard shows the session count and the total", async () => {
+    await page.goto(`${BASE}/dashboard`);
+    const total = sql(`select count(*) from user_question_progress where user_id='${me.uid}'`);
+    await page.getByText(`/${TOTAL} this session`).filter({ visible: true }).first().waitFor();
+    await page.getByText(`${total} answered in total`).filter({ visible: true }).first().waitFor();
+    await page.goto(`${BASE}/attempts/${practice}`);
+    await article.getByText(`of ${TOTAL}`).waitFor();
+  });
+
   // ---- finishing and review ----
   await step("finishing asks first and then shows the result", async () => {
     await button("Finish session").first().click();

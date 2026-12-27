@@ -5,6 +5,11 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Added (Session and total counts, a smaller text size)
+- **In progress** on the dashboard shows a practice session as `109/1019 this session` with `119 answered in total` (every session of that exam) below it.
+- The exam screen has one smaller text size (80%).
+- **Migration `20261227000100_dashboard_open_exam.sql` only adds a key to `get_dashboard`: apply it to the cloud before or after deploying.** Until then the total is not shown.
+
 ### Changed (Answers)
 - Clicking the picked answer again (or pressing its key) takes it back, also on single-answer and row questions.
 

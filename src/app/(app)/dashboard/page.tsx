@@ -95,13 +95,24 @@ type Row = {
   kind: "practice" | "timed";
 };
 
+function SessionCount({ answered, total, inTotal }: { answered: number; total: number; inTotal: number | null }) {
+  return (
+    <span className="block whitespace-nowrap text-meta text-fg-muted tabular-nums">
+      {answered}/{total} {inTotal === null ? "answered" : "this session"}
+      {inTotal !== null && <span className="block text-label">{inTotal} answered in total</span>}
+    </span>
+  );
+}
+
 /**
  * Shown twice, one of them hidden by the screen width: on top while the page is one column (only when something is open), and
  * beside the statistics on a wide screen.
  */
 async function Sessions({ top = false }: { top?: boolean }) {
   await connection();
-  const { open } = await getDashboard();
+  const { open, progress } = await getDashboard();
+  // Different questions answered in that exam over every session. Practice only: a timed exam is added when it is submitted.
+  const inTotal = (a: (typeof open)[number]) => (a.mode === "practice" && a.exam_id ? (progress.find((p) => p.exam_id === a.exam_id)?.answered ?? 0) : null);
 
   const rows: Row[] = [
     ...open.map((a): Row => ({
@@ -110,11 +121,7 @@ async function Sessions({ top = false }: { top?: boolean }) {
       sub: `${a.mode === "practice" ? "Practice" : "Timed exam"} · question ${a.current_index + 1} of ${a.total}`,
       date: a.started_at,
       // Progress = questions answered, not where you are: jumping to question 40 must not read as 80% done.
-      result: (
-        <span className="text-meta text-fg-muted tabular-nums" title={`${a.answered} of ${a.total} questions answered`}>
-          {a.answered}/{a.total} answered
-        </span>
-      ),
+      result: <SessionCount answered={a.answered} total={a.total} inTotal={inTotal(a)} />,
     })),
   ];
 
@@ -131,12 +138,12 @@ async function Sessions({ top = false }: { top?: boolean }) {
         </div>
       ) : (
         <>
-          <div className="mt-4 hidden grid-cols-[minmax(0,2fr)_7rem_8rem_6.5rem] xl:max-2xl:grid-cols-[minmax(0,1fr)_7.5rem_6.5rem] gap-3 px-4 text-label font-medium text-fg-muted sm:grid">
-            <span>Session</span><span className="xl:max-2xl:hidden">Date</span><span>Progress</span><span className="sr-only">Action</span>
+          <div className="mt-4 hidden grid-cols-[minmax(0,2fr)_10rem_6.5rem] md:grid-cols-[minmax(0,2fr)_7rem_10rem_6.5rem] xl:max-2xl:grid-cols-[minmax(0,1fr)_10rem_6.5rem] gap-3 px-4 text-label font-medium text-fg-muted sm:grid">
+            <span>Session</span><span className="hidden md:block xl:max-2xl:hidden">Date</span><span>Progress</span><span className="sr-only">Action</span>
           </div>
           <ul className="mt-2 space-y-2">
             {rows.map((r) => (
-              <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-surface-2 p-3 sm:grid-cols-[minmax(0,2fr)_7rem_8rem_6.5rem] xl:max-2xl:grid-cols-[minmax(0,1fr)_7.5rem_6.5rem] sm:px-4">
+              <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-surface-2 p-3 sm:grid-cols-[minmax(0,2fr)_10rem_6.5rem] md:grid-cols-[minmax(0,2fr)_7rem_10rem_6.5rem] xl:max-2xl:grid-cols-[minmax(0,1fr)_10rem_6.5rem] sm:px-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl text-fg max-sm:hidden", r.kind === "practice" ? "bg-tint-blue" : "bg-tint-yellow")} aria-hidden>
                     {r.kind === "practice" ? <IconPlay className="size-4" /> : <IconClock className="size-4" />}
@@ -146,7 +153,7 @@ async function Sessions({ top = false }: { top?: boolean }) {
                     <p className="line-clamp-2 text-label text-fg-muted">{r.sub}</p>
                   </div>
                 </div>
-                <span className="hidden text-meta text-fg-muted sm:block xl:max-2xl:hidden">{r.date ? fmtDate(r.date) : ""}</span>
+                <span className="hidden text-meta text-fg-muted md:block xl:max-2xl:hidden">{r.date ? fmtDate(r.date) : ""}</span>
                 <span className="hidden sm:block">{r.result}</span>
                 <Link href={r.href} className={buttonClass({ size: "sm", className: "justify-self-end sm:w-full" })}>
                   {r.action}

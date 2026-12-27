@@ -134,7 +134,7 @@ tests/                         Vitest (10 tệp): validate import và đề, câ
   Khi thi bấm giờ còn đang chạy chỉ hiện các loại không cần đáp án (đề, lựa chọn, lỗi chính tả, ảnh). Lúc mở bài, 1 request `my_reported_question_ids` cho biết câu nào đã báo (nút đổi thành "Reported").
   Danh mục loại lỗi và thông báo lỗi ở `src/lib/reports.ts`.
 - **Tiện ích:** phím tắt (A–F chọn, Enter kiểm tra/tiếp, ←/→), nút "I don't know · show the answer", gạch đáp án (lưu `localStorage` theo từng bài),
-  phóng to ảnh trong câu hỏi, cỡ chữ A−/A+ (0,9 / 1 / 1,15 / 1,3; `localStorage`), giải thích gập gọn khi dài, bố cục riêng cho điện thoại.
+  phóng to ảnh trong câu hỏi, cỡ chữ A−/A+ (0,8 / 0,9 / 1 / 1,15 / 1,3; `localStorage`), giải thích gập gọn khi dài, bố cục riêng cho điện thoại.
 
 ## 7. Giao diện Sáng / Tối / Hệ thống
 

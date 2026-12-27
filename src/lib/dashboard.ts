@@ -8,7 +8,7 @@ export type Dashboard = {
   mocks: number;
   activity: { day: string; n: number }[];
   goals: Goal[];
-  open: { id: string; mode: "practice" | "timed"; current_index: number; total: number; answered: number; started_at: string; exam_title: string }[];
+  open: { id: string; exam_id?: string; mode: "practice" | "timed"; current_index: number; total: number; answered: number; started_at: string; exam_title: string }[];
 };
 
 /** Everything the dashboard shows, in one database call. `cache` shares the result between the page's sections. */

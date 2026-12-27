@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /** Reading size for questions, options and explanations (not the whole app). Remembered in this browser. */
-export const SCALES = [0.9, 1, 1.15, 1.3] as const;
+export const SCALES = [0.8, 0.9, 1, 1.15, 1.3] as const;
 const KEY = "examTextScale";
 
 const listeners = new Set<() => void>();
