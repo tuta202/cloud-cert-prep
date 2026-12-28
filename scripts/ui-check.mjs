@@ -246,6 +246,34 @@ try {
     await page.getByRole("link", { name: "Open in your session" }).click();
     await at(7);
   });
+  await step("the map's number field goes past a question that is held back", async () => {
+    const id10 = question(10, "q.id");
+    const hold = (on) => sql(`update questions set needs_review=${on} where id='${id10}'`);
+    hold(true);
+    try {
+      await page.goto(`${BASE}/exams/${EXAM}/map`);
+      await page.locator('[data-ready="flat"]').waitFor();
+      const field = page.getByRole("spinbutton", { name: "Question number to select" });
+      const shows = (n) => until(() => field.inputValue(), n);
+      await field.fill("9");
+      await button("Increase").click();
+      await shows("11");
+      await button("Decrease").click();
+      await shows("9");
+      await field.press("ArrowUp");
+      await shows("11");
+      await field.fill("10");
+      await field.blur();
+      await shows("11"); // there is no 10: the next one there is
+      await field.fill("");
+      await field.pressSequentially("23");
+      await page.getByRole("status").filter({ hasText: "Question 23" }).waitFor();
+    } finally {
+      hold(false);
+      await page.goto(`${BASE}/attempts/${practice}`); // the next steps go on from the session
+      await article.getByText(`of ${TOTAL}`).waitFor();
+    }
+  });
   await step("with a graphics card the map is drawn in 3D", async () => {
     const other = await page.context().newPage();
     // this browser has none: say it has one, and let WebGL be drawn by the processor

@@ -285,6 +285,7 @@ export function ProgressMap({ examId, code, numbers, states, positions, open }: 
                   aria-label="Question number to select"
                   min={numbers[0]}
                   max={last}
+                  values={numbers}
                   value={picked.number}
                   onValueChange={(n) => {
                     const i = numbers.indexOf(n);

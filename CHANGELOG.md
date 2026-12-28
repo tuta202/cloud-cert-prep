@@ -5,6 +5,9 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Fixed (Question numbers with gaps)
+- On the progress map of an exam with questions held back for review, **+** and **−** step over the missing numbers and typing a number selects that question (**+** stuck at a gap, and typing could select another one).
+
 ### Changed (3D progress map)
 - The floor is **islands of 100 questions** with their range and share of right answers; question 1 is front left. Clicking an island flies to it, and **Most wrong** lists islands.
 - Selecting a block shows the first two lines of its question; a beam of light marks it, and unanswered blocks are quieter.
