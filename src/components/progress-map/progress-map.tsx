@@ -1,16 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { startPractice } from "@/app/(app)/exams/[code]/actions";
 import { replaceSessionText } from "@/components/exam-runner/wrong-callout";
 import { Button, buttonClass } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { NumberField } from "@/components/ui/number-field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { cn } from "@/lib/cn";
-import { COLORS, countStates, isSoftwareRenderer, nextInState, STATE_LABELS, STATES, weakStretches, type BlockState } from "@/lib/progress-map";
+import { createClient } from "@/lib/supabase/client";
+import { COLORS, countStates, islandRange, isSoftwareRenderer, nextInState, previewText, STATE_LABELS, STATES, weakStretches, type BlockState } from "@/lib/progress-map";
 import { FlatMap } from "./flat-map";
 import type { createMapScene, MapView } from "./scene";
 
@@ -44,9 +44,34 @@ type Props = {
 
 const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
 
+/** The first lines of the selected question, fetched when the selection rests on it. Row level security decides what may be read. */
+function useQuestionText(examId: string, number: number) {
+  const [texts, setTexts] = useState<Record<number, string>>({});
+  const [missing, setMissing] = useState<number | null>(null);
+  const asked = useRef(new Set<number>());
+
+  useEffect(() => {
+    if (asked.current.has(number)) return;
+    const timer = setTimeout(async () => {
+      asked.current.add(number);
+      const { data } = await createClient().from("questions").select("question_text").eq("exam_id", examId).eq("number", number).eq("needs_review", false).limit(1).maybeSingle();
+      if (data) setTexts((prev) => ({ ...prev, [number]: previewText(data.question_text) }));
+      else {
+        asked.current.delete(number); // ask again next time
+        setMissing(number);
+      }
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [examId, number]);
+
+  return texts[number] ?? (missing === number ? "Could not load the text of this question." : "Loading the question…");
+}
+
 export function ProgressMap({ examId, code, numbers, states, positions, open }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
+  const stats = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<ReturnType<typeof createMapScene> | null>(null);
   const [flat, setFlat] = useState(false); // no 3D here: a grid instead
   const [canFill, setCanFill] = useState(false);
@@ -60,6 +85,16 @@ export function ProgressMap({ examId, code, numbers, states, positions, open }: 
   const weak = useMemo(() => weakStretches(states), [states]);
   const shown = STATES.filter((s) => s !== "answered" || counts.answered > 0);
   const answered = states.length - counts.new;
+  const columns = flat ? "sm:grid-cols-3" : "sm:max-lg:grid-cols-3"; // side by side wherever the figures span the page
+
+  // a selection outside the island being looked at takes the view with it
+  const select = useCallback(
+    (i: number) => {
+      setSelected(i);
+      setFocus((f) => (f && (i < f.start || i > f.end) ? islandRange(i, numbers.length) : f));
+    },
+    [numbers.length],
+  );
 
   useEffect(() => {
     const el = host.current;
@@ -71,7 +106,30 @@ export function ProgressMap({ examId, code, numbers, states, positions, open }: 
         if (!hasGraphicsCard()) throw new Error("no graphics card");
         const { createMapScene } = await import("./scene");
         if (gone) return;
-        made = createMapScene(el, numbers, { hover: (i, x, y) => setHover(i === null ? null : { i, x, y, flip: x > el.clientWidth / 2 }), pick: setSelected });
+        // on a wide screen the figures and the panel float over the canvas: the map is framed beside and above them
+        const inset = () => {
+          const floating = window.matchMedia("(min-width: 1024px)").matches;
+          return {
+            left: floating ? (stats.current?.offsetWidth ?? 0) + 40 : 8,
+            right: floating ? 16 : 8,
+            top: 56,
+            bottom: floating ? (panel.current?.offsetHeight ?? 0) + 24 : 8,
+          };
+        };
+        made = createMapScene(
+          el,
+          numbers,
+          {
+            hover: (i, x, y) => setHover(i === null ? null : { i, x, y, flip: x > el.clientWidth / 2 }),
+            pick: select,
+            pickIsland: (start, end) => {
+              setFocus({ start, end });
+              const wrong = states.slice(start, end + 1).indexOf("wrong");
+              setSelected(start + Math.max(0, wrong));
+            },
+          },
+          inset,
+        );
         setScene(made);
         setCanFill(document.fullscreenEnabled);
       })
@@ -81,11 +139,16 @@ export function ProgressMap({ examId, code, numbers, states, positions, open }: 
       made?.dispose();
       setScene(null);
     };
-  }, [numbers]);
+  }, [numbers, states, select]);
 
   useEffect(() => {
     scene?.paint({ states, hidden, selected, focus });
   }, [scene, states, hidden, selected, focus]);
+
+  // the camera follows the view and the run in focus, also in a scene that has just been made again (a return to the page)
+  useEffect(() => {
+    scene?.look(view, focus);
+  }, [scene, view, focus]);
 
   const toggle = (s: BlockState) =>
     setHidden((prev) => {
@@ -96,175 +159,180 @@ export function ProgressMap({ examId, code, numbers, states, positions, open }: 
   const look = (next: MapView) => {
     setView(next);
     setFocus(null);
-    scene?.setView(next);
+    scene?.look(next, null); // also when nothing changed: the camera may have been turned by hand
   };
   const zoomTo = (stretch: { start: number; end: number }) => {
     setFocus(stretch);
     setSelected(nextInState(states, stretch.start - 1 < 0 ? states.length - 1 : stretch.start - 1, "wrong") ?? stretch.start);
-    scene?.focus(stretch.start, stretch.end);
+    host.current?.scrollIntoView({ block: "nearest" }); // on a narrow screen the list is below the map
   };
   const reset = () => {
     setFocus(null);
-    scene?.reset();
+    scene?.look(view, null);
   };
   const fill = () => void (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen());
 
   const last = numbers[numbers.length - 1];
   const picked = { number: numbers[selected], state: states[selected], position: positions[selected] };
+  const text = useQuestionText(examId, picked.number);
   const tool = "h-8 rounded-md px-2.5 text-label font-medium transition-colors";
 
   return (
-    <div className="space-y-4">
-      <Card className="space-y-4 p-4 sm:p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <p className="text-meta text-fg-muted">
-            <span className="mr-1.5 text-3xl font-semibold tracking-tight text-fg tabular-nums">{answered}</span>
-            of {states.length} answered · {percent(answered, states.length)}%
-          </p>
-          {counts.correct + counts.wrong > 0 && (
+    <div className="space-y-3">
+      {/* the stage is also what fills the screen, so everything that floats over the map is inside it */}
+      <div ref={stage} className="group/stage relative flex flex-col overflow-hidden rounded-2xl border border-border [background:radial-gradient(ellipse_at_50%_30%,var(--surface),var(--surface-2))] [&:fullscreen]:overflow-auto [&:fullscreen]:rounded-none [&:fullscreen]:border-0">
+        <aside
+          ref={stats}
+          aria-label="Progress"
+          className={cn("space-y-3 border-border bg-surface p-4", flat ? "border-b" : "max-lg:order-last max-lg:border-t lg:absolute lg:left-3 lg:top-3 lg:z-10 lg:max-h-[calc(100%-1.5rem)] lg:w-56 lg:overflow-y-auto lg:rounded-2xl lg:border lg:bg-surface/95 lg:shadow-lg xl:w-64")}
+        >
+          <div>
             <p className="text-meta text-fg-muted">
-              <span className="font-semibold text-fg tabular-nums">{percent(counts.correct, counts.correct + counts.wrong)}%</span> right of those checked
+              <span className="mr-1.5 text-3xl font-semibold tracking-tight text-fg tabular-nums">{answered}</span>
+              of {states.length} answered
             </p>
-          )}
-        </div>
-        <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden>
-          {shown.map((s) => counts[s] > 0 && <span key={s} style={{ flexGrow: counts[s], background: SWATCH[s] }} />)}
-        </div>
-        <div className="grid gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Show or hide blocks">
-          {shown.map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={!hidden.has(s)}
-              aria-label={`${STATE_LABELS[s]} ${counts[s]}`}
-              title={hidden.has(s) ? "Show on the map" : "Hide on the map"}
-              onClick={() => toggle(s)}
-              className={cn("flex min-h-10 items-center gap-2 rounded-xl bg-surface-2 px-3 text-left text-label transition-opacity hover:opacity-80", hidden.has(s) && "opacity-45 line-through")}
-            >
-              <Swatch state={s} />
-              <span className="min-w-0 flex-1">{STATE_LABELS[s]}</span>
-              <span className="text-meta font-semibold tabular-nums">{counts[s]}</span>
-            </button>
-          ))}
-        </div>
-      </Card>
-
-      {weak.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-meta text-fg-muted">Most wrong:</span>
-          {weak.map((w) => (
-            <button
-              key={w.start}
-              type="button"
-              aria-pressed={focus?.start === w.start}
-              onClick={() => (focus?.start === w.start ? reset() : zoomTo(w))}
-              className={cn("flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-label transition-colors", focus?.start === w.start ? "border-brand bg-brand-subtle text-brand-fg" : "border-border bg-surface hover:bg-surface-2")}
-            >
-              Questions {numbers[w.start]}–{numbers[w.end]}
-              <span className="flex items-center gap-1 font-semibold tabular-nums">
-                <Swatch state="wrong" />
-                {w.wrong}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* the stage is also what fills the screen, so its panel is inside it */}
-      <div ref={stage} className="group/stage relative overflow-hidden rounded-2xl border border-border [background:radial-gradient(ellipse_at_50%_30%,var(--surface),var(--surface-2))] [&:fullscreen]:overflow-auto [&:fullscreen]:rounded-none [&:fullscreen]:border-0">
-        {flat ? (
-          <>
-            <p className="px-3 pt-3 text-label text-fg-muted">Shown flat: this browser has no graphics card to draw the 3D map with.</p>
-            <FlatMap numbers={numbers} states={states} colors={SWATCH} hidden={hidden} focus={focus} selected={selected} onPick={setSelected} />
-          </>
-        ) : (
-          <div ref={host} data-ready={scene ? "3d" : undefined} role="img" aria-label={`3D map of ${numbers.length} questions: ${counts.correct} right, ${counts.wrong} wrong, ${counts.new} not answered`} className="h-[62dvh] min-h-96 w-full md:h-[70dvh] md:group-[:fullscreen]/stage:h-dvh" />
-        )}
-        {!flat && !scene && <p className="absolute inset-x-0 top-1/3 animate-pulse text-center text-meta text-fg-muted">Building the map…</p>}
-
-        {scene && (
-          <div className="absolute right-3 top-3 flex gap-1 rounded-xl border border-border bg-surface/85 p-1 shadow-sm backdrop-blur">
-            {(["3d", "top"] as const).map((v) => (
-              <button key={v} type="button" aria-pressed={view === v} onClick={() => look(v)} className={cn(tool, view === v ? "bg-brand text-on-brand" : "text-fg-muted hover:bg-surface-2")}>
-                {v === "3d" ? "3D" : "Top"}
+            <p className="text-label text-fg-muted">
+              {percent(answered, states.length)}% done{counts.correct + counts.wrong > 0 && ` · ${percent(counts.correct, counts.correct + counts.wrong)}% right of those checked`}
+            </p>
+          </div>
+          <div className="flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+            {shown.map((s) => counts[s] > 0 && <span key={s} style={{ flexGrow: counts[s], background: SWATCH[s] }} />)}
+          </div>
+          <div className={cn("grid gap-1.5", columns)} role="group" aria-label="Show or hide blocks">
+            {shown.map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={!hidden.has(s)}
+                aria-label={`${STATE_LABELS[s]} ${counts[s]}`}
+                title={hidden.has(s) ? "Show on the map" : "Hide on the map"}
+                onClick={() => toggle(s)}
+                className={cn("flex min-h-9 items-center gap-2 rounded-lg bg-surface-2 px-2.5 text-left text-label transition-opacity hover:opacity-80", hidden.has(s) && "opacity-45 line-through")}
+              >
+                <Swatch state={s} />
+                <span className="min-w-0 flex-1">{STATE_LABELS[s]}</span>
+                <span className="text-meta font-semibold tabular-nums">{counts[s]}</span>
               </button>
             ))}
-            <button type="button" onClick={reset} className={cn(tool, "text-fg-muted hover:bg-surface-2")}>Reset</button>
-            {canFill && <button type="button" onClick={fill} className={cn(tool, "text-fg-muted hover:bg-surface-2")}>Full screen</button>}
           </div>
-        )}
-
-        {hover && (
-          <p
-            className="pointer-events-none absolute z-10 flex items-center gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-3 py-2 text-label shadow-xl"
-            style={{ left: hover.x + (hover.flip ? -16 : 16), top: hover.y + 16, transform: hover.flip ? "translateX(-100%)" : undefined }}
-          >
-            <Swatch state={states[hover.i]} />
-            <span className="font-semibold">Question {numbers[hover.i]}</span>
-            <span className="text-fg-muted">{STATE_LABELS[states[hover.i]]}</span>
-          </p>
-        )}
-
-        <div className={cn("flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface p-3", !flat && "md:absolute md:inset-x-3 md:bottom-3 md:rounded-2xl md:border md:bg-surface/90 md:shadow-lg md:backdrop-blur")}>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="w-36 max-md:w-full">
-              <NumberField
-                aria-label="Question number to select"
-                min={numbers[0]}
-                max={last}
-                value={picked.number}
-                onValueChange={(n) => {
-                  const i = numbers.indexOf(n);
-                  if (i >= 0) {
-                    setFocus(null);
-                    setSelected(i);
-                  }
-                }}
-              />
+          {weak.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-label font-medium text-fg-muted">Most wrong</p>
+              <div className={cn("grid gap-1.5", columns)}>
+                {weak.map((w) => (
+                  <button
+                    key={w.start}
+                    type="button"
+                    aria-pressed={focus?.start === w.start}
+                    onClick={() => (focus?.start === w.start ? reset() : zoomTo(w))}
+                    className={cn("flex min-h-9 items-center justify-between gap-2 rounded-lg border px-2.5 text-label transition-colors", focus?.start === w.start ? "border-brand bg-brand-subtle text-brand-fg" : "border-border hover:bg-surface-2")}
+                  >
+                    Questions {numbers[w.start]}–{numbers[w.end]}
+                    <span className="flex items-center gap-1 font-semibold tabular-nums">
+                      <Swatch state="wrong" />
+                      {w.wrong}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <p className="flex items-center gap-2 text-meta" role="status">
-              <Swatch state={picked.state} />
-              <span className="font-semibold">Question {picked.number}</span>
-              <span className="text-fg-muted">{STATE_LABELS[picked.state]}</span>
+          )}
+        </aside>
+
+        <div className="relative">
+          {flat ? (
+            <>
+              <p className="px-3 pt-3 text-label text-fg-muted">Shown flat: this browser has no graphics card to draw the 3D map with.</p>
+              <FlatMap numbers={numbers} states={states} colors={SWATCH} hidden={hidden} focus={focus} selected={selected} onPick={select} />
+            </>
+          ) : (
+            <div ref={host} data-ready={scene ? "3d" : undefined} role="img" aria-label={`3D map of ${numbers.length} questions: ${counts.correct} right, ${counts.wrong} wrong, ${counts.new} not answered`} className="h-[62dvh] min-h-96 w-full scroll-mt-20 lg:h-[max(30rem,calc(100dvh-11rem))] lg:group-[:fullscreen]/stage:h-dvh" />
+          )}
+          {!flat && !scene && <p className="absolute inset-x-0 top-1/3 animate-pulse text-center text-meta text-fg-muted">Building the map…</p>}
+
+          {scene && (
+            <div className="absolute right-3 top-3 flex gap-1 rounded-xl border border-border bg-surface/95 p-1 shadow-sm">
+              {(["3d", "top"] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={view === v} onClick={() => look(v)} className={cn(tool, view === v ? "bg-brand text-on-brand" : "text-fg-muted hover:bg-surface-2")}>
+                  {v === "3d" ? "3D" : "Top"}
+                </button>
+              ))}
+              <button type="button" onClick={reset} className={cn(tool, "text-fg-muted hover:bg-surface-2")}>Reset</button>
+              {canFill && <button type="button" onClick={fill} className={cn(tool, "text-fg-muted hover:bg-surface-2")}>Full screen</button>}
+            </div>
+          )}
+
+          {hover && (
+            <p
+              className="pointer-events-none absolute z-10 flex items-center gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-3 py-2 text-label shadow-xl"
+              style={{ left: hover.x + (hover.flip ? -16 : 16), top: hover.y + 16, transform: hover.flip ? "translateX(-100%)" : undefined }}
+            >
+              <Swatch state={states[hover.i]} />
+              <span className="font-semibold">Question {numbers[hover.i]}</span>
+              <span className="text-fg-muted">{STATE_LABELS[states[hover.i]]}</span>
             </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {counts.wrong > 0 && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  setFocus(null);
-                  setSelected(nextInState(states, selected, "wrong") ?? selected);
-                }}
-              >
-                Next wrong
-              </Button>
-            )}
-            {open && picked.position !== null ? (
-              <Link href={`/attempts/${open.id}?q=${picked.position}`} className={buttonClass({})}>
-                Open in your session
-              </Link>
-            ) : (
-              <form action={startPractice}>
-                <input type="hidden" name="examId" value={examId} />
-                <input type="hidden" name="code" value={code} />
-                <input type="hidden" name="source" value="range" />
-                <input type="hidden" name="from" value={picked.number} />
-                <input type="hidden" name="to" value={last} />
-                {open ? (
-                  <ConfirmSubmit title="Replace your session in progress?" description={replaceSessionText(open)} confirmLabel="Start new session">
-                    Practice from here
-                  </ConfirmSubmit>
-                ) : (
-                  <SubmitButton pendingLabel="Starting…">Practice from here</SubmitButton>
-                )}
-              </form>
-            )}
+          )}
+
+        </div>
+
+        <div ref={panel} className={cn("space-y-2 border-t border-border bg-surface p-3", !flat && "lg:absolute lg:bottom-3 lg:left-[15.5rem] lg:right-3 lg:z-10 lg:rounded-2xl lg:border lg:bg-surface/95 lg:shadow-lg xl:left-[17.5rem]")}>
+          {/* a fixed room for two lines: the map does not move when the text arrives */}
+          <p className="line-clamp-2 min-h-[2lh] text-meta">{text}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="w-36 max-md:w-full">
+                <NumberField
+                  aria-label="Question number to select"
+                  min={numbers[0]}
+                  max={last}
+                  value={picked.number}
+                  onValueChange={(n) => {
+                    const i = numbers.indexOf(n);
+                    if (i >= 0) select(i);
+                  }}
+                />
+              </div>
+              <p className="flex items-center gap-2 text-meta" role="status">
+                <Swatch state={picked.state} />
+                <span className="font-semibold">Question {picked.number}</span>
+                <span className="text-fg-muted">{STATE_LABELS[picked.state]}</span>
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {counts.wrong > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => select(nextInState(states, selected, "wrong") ?? selected)}
+                >
+                  Next wrong
+                </Button>
+              )}
+              {open && picked.position !== null ? (
+                <Link href={`/attempts/${open.id}?q=${picked.position}`} className={buttonClass({})}>
+                  Open in your session
+                </Link>
+              ) : (
+                <form action={startPractice}>
+                  <input type="hidden" name="examId" value={examId} />
+                  <input type="hidden" name="code" value={code} />
+                  <input type="hidden" name="source" value="range" />
+                  <input type="hidden" name="from" value={picked.number} />
+                  <input type="hidden" name="to" value={last} />
+                  {open ? (
+                    <ConfirmSubmit title="Replace your session in progress?" description={replaceSessionText(open)} confirmLabel="Start new session">
+                      Practice from here
+                    </ConfirmSubmit>
+                  ) : (
+                    <SubmitButton pendingLabel="Starting…">Practice from here</SubmitButton>
+                  )}
+                </form>
+              )}
+            </div>
           </div>
         </div>
       </div>
-      {!flat && <p className="text-label text-fg-muted">Drag to turn, scroll or pinch to zoom, right-drag or two fingers to move. The first row is at the back; wrong answers stand tallest.</p>}
+      {!flat && <p className="text-label text-fg-muted">An island holds 100 questions: question 1 is front left, numbers go right, then back. Drag to turn, scroll or pinch to zoom, click an island to fly to it.</p>}
     </div>
   );
 }

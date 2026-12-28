@@ -1,14 +1,18 @@
 // The WebGL part of the progress map. Loaded only by that page (see progress-map.tsx), so three.js is in no other bundle.
 import {
-  CanvasTexture, Color, ConeGeometry, DirectionalLight, Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
-  PCFShadowMap, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Sphere, SRGBColorSpace, TorusGeometry, Vector2, Vector3, WebGLRenderer,
+  CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Sphere, SRGBColorSpace, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { blockPosition, COLORS, columnsFor, HEIGHTS, type BlockState } from "@/lib/progress-map";
+import { COLORS, HEIGHTS, islandLayout, islandsPerRow, islandSummary, LABEL_DEPTH, type BlockState, type Island } from "@/lib/progress-map";
 
-export type MapPaint = { states: BlockState[]; hidden: ReadonlySet<BlockState>; selected: number; focus: { start: number; end: number } | null };
+export type MapPaint = { states: BlockState[]; hidden: ReadonlySet<BlockState>; selected: number; focus: MapRun };
 export type MapView = "3d" | "top";
+/** A run of blocks to look at closely, both ends included; null: the whole map. */
+export type MapRun = { start: number; end: number } | null;
+/** How much of each edge of the canvas something else covers, in pixels. */
+export type Inset = { left: number; right: number; top: number; bottom: number };
 
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
@@ -16,7 +20,12 @@ const ease = (t: number) => 1 - (1 - t) ** 3;
  * Draws only while something moves (no endless animation loop). Throws when the browser cannot give a WebGL context.
  * `numbers` are the question numbers, one block each.
  */
-export function createMapScene(host: HTMLElement, numbers: number[], on: { hover: (i: number | null, x: number, y: number) => void; pick: (i: number) => void }) {
+export function createMapScene(
+  host: HTMLElement,
+  numbers: number[],
+  on: { hover: (i: number | null, x: number, y: number) => void; pick: (i: number) => void; pickIsland: (first: number, last: number) => void },
+  inset: () => Inset,
+) {
   const count = numbers.length;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -28,10 +37,11 @@ export function createMapScene(host: HTMLElement, numbers: number[], on: { hover
   canvas.className = "block size-full touch-none cursor-grab active:cursor-grabbing";
   host.appendChild(canvas);
 
-  const columns = columnsFor(count, host.clientWidth < 600 ? 20 : 40); // a phone held upright: narrower rows, bigger blocks
-  const rows = Math.ceil(count / columns);
-  const place = (i: number) => blockPosition(i, count, columns);
-  const reach = Math.max(columns, rows) / 2 + 3;
+  const covered = inset();
+  const aspect = (host.clientWidth - covered.left - covered.right) / Math.max(1, host.clientHeight - covered.top - covered.bottom);
+  const layout = islandLayout(count, islandsPerRow(count, aspect));
+  const place = (i: number) => layout.blocks[i];
+  const reach = Math.max(layout.width, layout.depth) / 2 + 4;
 
   const scene = new Scene();
   scene.add(new HemisphereLight(0xffffff, 0x9aa0c4, 2.1));
@@ -51,16 +61,21 @@ export function createMapScene(host: HTMLElement, numbers: number[], on: { hover
   blocks.boundingSphere = new Sphere(new Vector3(), reach * 2); // for the ray test; heights change, the floor area does not
   scene.add(blocks);
 
-  // the floor the blocks stand on, with a margin on the left for the row numbers
+  // one plate under each island, its name and score painted on the near edge
   const floorMaterial = new MeshStandardMaterial({ roughness: 0.95 });
-  const floor = new Mesh(new RoundedBoxGeometry(columns + 4, 0.6, rows + 1.6, 3, 0.3), floorMaterial);
-  floor.position.set(-1.1, -0.31, 0);
-  floor.receiveShadow = true;
-  scene.add(floor);
+  const deep = layout.islands[0].depth + LABEL_DEPTH;
+  const plateGeometry = new RoundedBoxGeometry(10.9, 0.6, deep + 0.7, 3, 0.3);
+  const plates = layout.islands.map((island) => {
+    const plate = new Mesh(plateGeometry, floorMaterial);
+    plate.position.set(island.x, -0.31, island.front - deep / 2);
+    plate.receiveShadow = true;
+    scene.add(plate);
+    return plate;
+  });
 
   const labels = new Group();
   scene.add(labels);
-  const plane = new PlaneGeometry(2.4, 1.2).rotateX(-Math.PI / 2);
+  const plane = new PlaneGeometry(10, 1.9).rotateX(-Math.PI / 2);
   const clearLabels = () => {
     for (const label of labels.children as Mesh<PlaneGeometry, MeshBasicMaterial>[]) {
       label.material.map?.dispose();
@@ -68,36 +83,52 @@ export function createMapScene(host: HTMLElement, numbers: number[], on: { hover
     }
     labels.clear();
   };
-  /** The first number of every fifth row, painted on the floor. */
-  let labelColor = "";
-  const writeLabels = (color: string) => {
-    if (color === labelColor) return;
-    labelColor = color;
+  let labelColors = "";
+  const writeLabels = (states: BlockState[], strong: string, muted: string) => {
+    if (labelColors === strong + muted) return;
+    labelColors = strong + muted;
     clearLabels();
-    for (let row = 0; row < rows; row += 5) {
+    const font = getComputedStyle(document.body).fontFamily || "system-ui, sans-serif";
+    for (const island of layout.islands) {
       const sheet = document.createElement("canvas");
-      sheet.width = 192;
-      sheet.height = 96;
+      sheet.width = 1024;
+      sheet.height = 196;
       const pen = sheet.getContext("2d")!;
-      pen.font = "600 56px system-ui, sans-serif";
-      pen.textAlign = "right";
       pen.textBaseline = "middle";
-      pen.fillStyle = color;
-      pen.fillText(String(numbers[row * columns]), 184, 50);
+      pen.font = `700 100px ${font}`;
+      pen.fillStyle = strong;
+      pen.fillText(island.first === island.last ? `${numbers[island.first]}` : `${numbers[island.first]}–${numbers[island.last]}`, 12, 100);
+      pen.font = `600 76px ${font}`;
+      pen.fillStyle = muted;
+      pen.textAlign = "right";
+      pen.fillText(islandSummary(states, island.first, island.last), 1012, 104);
       const map = new CanvasTexture(sheet);
       map.colorSpace = SRGBColorSpace;
       map.anisotropy = renderer.capabilities.getMaxAnisotropy();
       const label = new Mesh(plane, new MeshBasicMaterial({ map, transparent: true }));
-      label.position.set(-columns / 2 - 1.55, 0.02, place(row * columns).z);
+      label.position.set(island.x, 0.02, island.front - LABEL_DEPTH / 2 + 0.1);
       labels.add(label);
     }
   };
 
-  const markerMaterial = new MeshStandardMaterial({ roughness: 0.4 });
+  // the selected question: a ring round its block and a beam of light above it
+  const fade = document.createElement("canvas");
+  fade.width = 4;
+  fade.height = 128;
+  const brush = fade.getContext("2d")!;
+  const gradient = brush.createLinearGradient(0, 0, 0, 128);
+  gradient.addColorStop(0, "#000");
+  gradient.addColorStop(0.82, "#fff");
+  gradient.addColorStop(1, "#000");
+  brush.fillStyle = gradient;
+  brush.fillRect(0, 0, 4, 128);
+  const fadeMap = new CanvasTexture(fade);
+  const beamMaterial = new MeshBasicMaterial({ alphaMap: fadeMap, transparent: true, opacity: 0.8, depthWrite: false, side: DoubleSide });
+  const ringMaterial = new MeshBasicMaterial();
   const marker = new Group();
-  const ring = new Mesh(new TorusGeometry(0.72, 0.09, 8, 32).rotateX(Math.PI / 2), markerMaterial);
-  const pin = new Mesh(new ConeGeometry(0.42, 1, 24).rotateX(Math.PI), markerMaterial);
-  marker.add(ring, pin);
+  const ring = new Mesh(new TorusGeometry(0.74, 0.1, 8, 40).rotateX(Math.PI / 2), ringMaterial);
+  const beam = new Mesh(new CylinderGeometry(0.34, 0.34, 8, 24, 1, true).translate(0, 4, 0), beamMaterial);
+  marker.add(ring, beam);
   scene.add(marker);
 
   const camera = new PerspectiveCamera(38, 1, 0.1, 2000);
@@ -177,7 +208,7 @@ export function createMapScene(host: HTMLElement, numbers: number[], on: { hover
 
   // ---- camera ----
   let view: MapView = "3d";
-  const direction = () => (view === "top" ? new Vector3(0, 1, 0.001) : new Vector3(0, 0.74, 0.67)).normalize();
+  const direction = () => (view === "top" ? new Vector3(0, 1, 0.001) : new Vector3(0, 0.78, 0.63)).normalize();
   const offset = new Vector2(); // how far the picture is shifted to sit between the toolbar and the panel
   const shift = () => camera.setViewOffset(host.clientWidth, host.clientHeight, offset.x, offset.y, host.clientWidth, host.clientHeight);
 
@@ -188,7 +219,8 @@ export function createMapScene(host: HTMLElement, numbers: number[], on: { hover
   /** The nearest distance from which all the points are inside the part of the window that nothing covers. */
   const frameOn = (points: Vector3[], target: Vector3) => {
     const { clientWidth: w, clientHeight: h } = host;
-    const free = { left: 10, right: w - 10, top: 56, bottom: h - (window.innerWidth >= 768 ? 96 : 10) }; // toolbar above, panel below
+    const edge = inset();
+    const free = { left: edge.left, right: w - edge.right, top: edge.top, bottom: h - edge.bottom };
     const probe = camera.clone();
     probe.clearViewOffset();
     const bounds = (distance: number) => {
@@ -225,26 +257,46 @@ export function createMapScene(host: HTMLElement, numbers: number[], on: { hover
     kick();
   };
 
-  const overview = (animate = true) => {
-    const target = new Vector3(-1.1, 0, 0);
-    const floorArea = corners(-1.1 - (columns + 4) / 2, -1.1 + (columns + 4) / 2, -(rows + 1.6) / 2, (rows + 1.6) / 2, 0);
-    const blockTops = corners(-columns / 2, columns / 2, -rows / 2, rows / 2, HEIGHTS.wrong);
-    const found = frameOn([...floorArea, ...blockTops], target);
-    controls.maxDistance = found.distance * 2;
+  /** The corners of an island: its plate on the floor, and the tallest its blocks can be. */
+  const around = (island: Island) => [
+    ...corners(island.x - 5.45, island.x + 5.45, island.front - deep - 0.35, island.front + 0.35, 0),
+    ...corners(island.x - 5, island.x + 5, island.z - island.depth / 2, island.z + island.depth / 2, HEIGHTS.wrong),
+  ];
+  const middle = (points: Vector3[]) => {
+    const xs = points.map((p) => p.x);
+    const zs = points.map((p) => p.z);
+    return new Vector3((Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...zs) + Math.max(...zs)) / 2);
+  };
+
+  // what the camera is framing: a run of blocks, or (null) everything
+  let held: MapRun = null;
+  let byHand = false; // turned, moved or zoomed by the person since the last framing
+  const inFocus = (island: Island) => held !== null && held.start === island.first && held.end === island.last;
+  const show = (animate: boolean) => {
+    byHand = false;
+    const all = layout.islands.flatMap(around);
+    controls.maxDistance = frameOn(all, middle(all)).distance * 2; // how far out the wheel may go
+    const run = held;
+    const points = run ? layout.islands.filter((island) => island.first <= run.end && island.last >= run.start).flatMap(around) : all;
+    const target = middle(points);
+    const found = frameOn(points, target);
     fly(target, found.distance, found.offset, animate);
   };
 
   let width = 0;
+  let height0 = 0;
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    // a new width frames the map again; a change of height alone (a phone's address bar) keeps the view
-    if (w !== width) overview(false);
-    else kick();
-    width = w;
+    // a new size frames the map again; a small change of height alone (a phone's address bar) keeps a view set by hand
+    if (w !== width || !byHand || Math.abs(h - height0) > height0 * 0.2) {
+      show(false);
+      width = w;
+      height0 = h;
+    } else kick();
   };
   resize();
   const observer = new ResizeObserver(resize);
@@ -257,16 +309,17 @@ export function createMapScene(host: HTMLElement, numbers: number[], on: { hover
     const css = getComputedStyle(document.documentElement);
     const token = (name: string) => new Color(css.getPropertyValue(name).trim());
     const surface = token("--surface");
-    const faded = surface.clone().lerp(token("--fg-subtle"), 0.12);
+    const faded = surface.clone().lerp(token("--fg-subtle"), 0.08);
     const colors: Record<BlockState, Color> = {
       correct: new Color(COLORS.correct),
       wrong: new Color(COLORS.wrong),
       answered: new Color(COLORS.answered),
-      new: surface.clone().lerp(token("--fg-subtle"), 0.3),
+      new: surface.clone().lerp(token("--fg-subtle"), 0.16), // quiet: what was done stands out
     };
     floorMaterial.color.copy(token("--surface-2"));
-    markerMaterial.color.copy(token("--fg"));
-    writeLabels(css.getPropertyValue("--fg-muted").trim());
+    ringMaterial.color.copy(token("--brand"));
+    beamMaterial.color.copy(token("--brand"));
+    writeLabels(next.states, css.getPropertyValue("--fg").trim(), css.getPropertyValue("--fg-muted").trim());
 
     next.states.forEach((state, i) => {
       const hidden = next.hidden.has(state);
@@ -274,20 +327,19 @@ export function createMapScene(host: HTMLElement, numbers: number[], on: { hover
       from.height[i] = height[i];
       from.lift[i] = lift[i];
       from.color[i].copy(first ? faded : color[i]);
-      to.height[i] = hidden ? 0.1 : outside ? 0.18 : HEIGHTS[state]; // outside a run in focus the blocks lie flat, not in the way
+      to.height[i] = hidden ? 0.03 : outside ? 0.18 : HEIGHTS[state]; // outside a run in focus the blocks lie flat, not in the way
       to.lift[i] = i === next.selected ? 0.45 : 0;
-      to.color[i].copy(hidden ? faded : colors[state]);
-      if (outside) to.color[i].lerp(surface, 0.6);
-      delay[i] = first && !still ? ((i % columns) + Math.floor(i / columns)) * 14 : 0; // a wave from the first question
+      to.color[i].copy(hidden ? floorMaterial.color : colors[state]); // hidden: flush with the plate
+      if (outside && !hidden) to.color[i].lerp(surface, 0.6);
+      delay[i] = first && !still ? (place(i).x + layout.width / 2 + layout.depth / 2 - place(i).z) * 12 : 0; // a wave from question 1
     });
     tween = { start: performance.now(), length: still ? 0 : first ? 650 : 320 };
     first = false;
 
     const { x, z } = place(next.selected);
-    const top = (next.hidden.has(next.states[next.selected]) ? 0.1 : HEIGHTS[next.states[next.selected]]) + 0.45;
     marker.position.set(x, 0, z);
-    ring.position.y = 0.5;
-    pin.position.y = top + 1.1;
+    ring.position.y = 0.55;
+    beam.position.y = to.height[next.selected] + to.lift[next.selected] + 0.5; // clear of the block: its colour stays true
     kick();
   };
 
@@ -301,11 +353,19 @@ export function createMapScene(host: HTMLElement, numbers: number[], on: { hover
   // ---- pointer ----
   const ray = new Raycaster();
   const pointer = new Vector2();
-  const blockAt = (e: PointerEvent): number | null => {
+  const aim = (e: PointerEvent) => {
     const r = canvas.getBoundingClientRect();
     pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(pointer, camera);
+  };
+  const blockAt = (e: PointerEvent): number | null => {
+    aim(e);
     return ray.intersectObject(blocks)[0]?.instanceId ?? null;
+  };
+  const islandAt = (e: PointerEvent): Island | null => {
+    aim(e);
+    const hit = ray.intersectObjects(plates)[0];
+    return hit ? layout.islands[plates.indexOf(hit.object as (typeof plates)[number])] : null;
   };
   const light = (i: number | null) => {
     if (i === hovered) return;
@@ -319,11 +379,16 @@ export function createMapScene(host: HTMLElement, numbers: number[], on: { hover
   let pressed: { x: number; y: number } | null = null;
   const onDown = (e: PointerEvent) => {
     pressed = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; // a second finger: a pinch, not a tap
+    if (!e.isPrimary) byHand = true;
   };
   const onUp = (e: PointerEvent) => {
     if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 6) {
       const i = blockAt(e);
       if (i !== null) on.pick(i);
+      else {
+        const island = islandAt(e);
+        if (island && !inFocus(island)) on.pickIsland(island.first, island.last); // a miss beside a block moves nothing
+      }
     }
     pressed = null;
   };
@@ -332,10 +397,12 @@ export function createMapScene(host: HTMLElement, numbers: number[], on: { hover
     on.hover(null, 0, 0);
   };
   const onMove = (e: PointerEvent) => {
+    if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) >= 6) byHand = true; // a drag
     if (e.pointerType !== "mouse" || e.buttons) return leave();
     const r = canvas.getBoundingClientRect();
     const i = blockAt(e);
-    canvas.style.cursor = i === null ? "" : "pointer";
+    const under = i === null ? islandAt(e) : null;
+    canvas.style.cursor = i !== null || (under && !inFocus(under)) ? "pointer" : "";
     light(i);
     on.hover(i, e.clientX - r.left, e.clientY - r.top);
   };
@@ -343,25 +410,20 @@ export function createMapScene(host: HTMLElement, numbers: number[], on: { hover
   canvas.addEventListener("pointerup", onUp);
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerleave", leave);
+  canvas.addEventListener("wheel", () => (byHand = true), { passive: true });
 
   return {
     paint,
-    setView(next: MapView) {
+    /** Point the camera: at a run of blocks or at everything, from the side or from above. */
+    look(next: MapView, run: MapRun) {
+      const turned = next !== view;
       view = next;
-      camera.fov = next === "top" ? 14 : 38; // from above with a long lens: the rows stay straight
-      camera.updateProjectionMatrix();
-      overview(false);
-    },
-    reset: () => overview(),
-    /** Fly close to a run of blocks. */
-    focus(start: number, end: number) {
-      const spots = Array.from({ length: end - start + 1 }, (_, i) => place(start + i));
-      const xs = spots.map((s) => s.x);
-      const zs = spots.map((s) => s.z);
-      const [x0, x1, z0, z1] = [Math.min(...xs) - 1, Math.max(...xs) + 1, Math.min(...zs) - 3, Math.max(...zs) + 3];
-      const target = new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
-      const found = frameOn(corners(x0, x1, z0, z1, HEIGHTS.wrong), target);
-      fly(target, found.distance, found.offset);
+      held = run;
+      if (turned) {
+        camera.fov = next === "top" ? 14 : 38; // from above with a long lens: the rows stay straight
+        camera.updateProjectionMatrix();
+      }
+      show(!turned);
     },
     dispose() {
       cancelAnimationFrame(frame);
@@ -371,8 +433,9 @@ export function createMapScene(host: HTMLElement, numbers: number[], on: { hover
       controls.dispose();
       clearLabels();
       plane.dispose();
-      for (const mesh of [floor, ring, pin]) mesh.geometry.dispose();
-      for (const m of [material, floorMaterial, markerMaterial]) m.dispose();
+      for (const geometry of [plateGeometry, ring.geometry, beam.geometry]) geometry.dispose();
+      for (const m of [material, floorMaterial, ringMaterial, beamMaterial]) m.dispose();
+      fadeMap.dispose();
       box.dispose();
       blocks.dispose();
       renderer.dispose();

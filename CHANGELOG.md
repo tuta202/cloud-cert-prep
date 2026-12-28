@@ -5,8 +5,14 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Changed (3D progress map)
+- The floor is **islands of 100 questions** with their range and share of right answers; question 1 is front left. Clicking an island flies to it, and **Most wrong** lists islands.
+- Selecting a block shows the first two lines of its question; a beam of light marks it, and unanswered blocks are quieter.
+- On a wide screen the map fills the window, with the figures and the panel floating over it; on a narrow one the map comes first.
+- Zoomed on an island, choosing a question of another one flies there; the view is kept when the window changes size and when you come back to the page.
+
 ### Added (3D progress map)
-- **3D progress map** on the exam page: one block per question (right, wrong, not answered; wrong ones stand tallest), with the counts above it and the runs of 50 questions with the most wrong answers, one press to fly to each. Turn, zoom, look from the top, fill the screen, hide a kind, pick a block or go to the next wrong one, and open that question in the session in progress. Starting a new session from the map asks first.
+- **3D progress map** on the exam page: one block per question (right, wrong, not answered; wrong ones stand tallest), with the counts and the stretches with the most wrong answers, one press to fly to each. Turn, zoom, look from the top, fill the screen, hide a kind, pick a block or go to the next wrong one, and open that question in the session in progress. Starting a new session from the map asks first.
 - Its colours (teal for right, red for wrong) can be told apart by colour-blind readers; a browser with no graphics card gets the map as a flat grid and does not download three.js.
 - three.js is loaded by that page only. No migration needed.
 
