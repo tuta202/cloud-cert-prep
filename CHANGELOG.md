@@ -5,6 +5,12 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Added (Flashcards)
+- **Flashcards** that turn over in 3D: from the questions you got wrong, the ones you bookmarked or a range of numbers (also from an island of the progress map). Say **Got it** or **Again** and go over the ones you missed; nothing is recorded.
+- **Export** for Anki and Quizlet: of an exam, the wrong and bookmarked questions with their answers; of your own deck, everything.
+- **Import a deck** from Quizlet, Anki (plain text) or your own notes. Only you see it.
+- **Migration `20261228000100_flashcards.sql` adds two tables and two functions: apply it to the cloud BEFORE deploying.**
+
 ### Fixed (Question numbers with gaps)
 - On the progress map of an exam with questions held back for review, **+** and **−** step over the missing numbers and typing a number selects that question (**+** stuck at a gap, and typing could select another one).
 

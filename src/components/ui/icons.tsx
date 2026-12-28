@@ -9,6 +9,7 @@ const svg = (path: React.ReactNode, { className }: P) => (
 );
 
 export const IconDashboard = (p: P) => svg(<><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>, p);
+export const IconCards = (p: P) => svg(<><rect x="3" y="7" width="14" height="13" rx="2" /><path d="M7 4h12a2 2 0 0 1 2 2v11" /></>, p);
 export const IconNote = (p: P) => svg(<><path d="M5 3h10l4 4v14H5z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></>, p);
 export const IconMenu = (p: P) => svg(<path d="M4 7h16M4 12h16M4 17h16" />, p);
 export const IconClose = (p: P) => svg(<path d="M6 6l12 12M18 6L6 18" />, p);

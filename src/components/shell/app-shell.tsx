@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, ViewTransition } from "react"
 import { OpenNavContext } from "@/components/shell/nav-context";
 import { Dialog } from "@/components/ui/dialog";
 import { ToastProvider } from "@/components/ui/toast";
-import { IconAlert, IconCap, IconChevronRight, IconClose, IconDashboard, IconGrid, IconInbox, IconMenu, IconNote, IconSignOut, IconUsers } from "@/components/ui/icons";
+import { IconAlert, IconCap, IconCards, IconChevronRight, IconClose, IconDashboard, IconGrid, IconInbox, IconMenu, IconNote, IconSignOut, IconUsers } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { ThemeMenu } from "@/components/theme-menu";
 import { providerLabel, type Vendor } from "@/lib/providers";
@@ -92,6 +92,7 @@ function NavList({ vendors, isAdmin, openReports, newAnswers, onNavigate }: { ve
     <nav aria-label="Main" className="flex flex-col gap-1">
       <NavItem href="/dashboard" label="Dashboard" active={pathname === "/dashboard"} icon={<IconDashboard className="size-5" />} onNavigate={onNavigate} />
       <NavItem href="/exams" label="All exams" active={pathname === "/exams"} icon={<IconGrid className="size-5" />} onNavigate={onNavigate} />
+      <NavItem href="/flashcards" label="Flashcards" active={pathname.startsWith("/flashcards")} icon={<IconCards className="size-5" />} onNavigate={onNavigate} />
       <NavItem href="/notes" label="My notes" active={pathname.startsWith("/notes") || pathname.startsWith("/questions")} icon={<IconNote className="size-5" />} onNavigate={onNavigate} />
       <NavItem href="/reports" label="My reports" active={pathname === "/reports"} icon={<IconInbox className="size-5" />} onNavigate={onNavigate} badge={newAnswers} badgeWord="new" />
 
@@ -161,6 +162,8 @@ function Breadcrumbs({ className }: { className?: string }) {
   }
   else if (seg[0] === "admin" && seg[1] === "review") crumbs.push({ label: "Reports", href: "/admin/reports" }, { label: "Needs review" });
   else if (seg[0] === "reports") crumbs.push({ label: "My reports" });
+  else if (seg[0] === "flashcards" && seg[1]) crumbs.push({ label: "Flashcards", href: "/flashcards" }, { label: seg[1] === "import" ? "Import a deck" : seg[1] === "exam" ? decodeURIComponent(seg[2]) : "Deck" });
+  else if (seg[0] === "flashcards") crumbs.push({ label: "Flashcards" });
   else if (seg[0] === "admin" && seg[1] === "reports") {
     if (seg[2]) crumbs.push({ label: "Reports", href: "/admin/reports" }, { label: "Question" });
     else crumbs.push({ label: "Reports" });

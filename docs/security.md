@@ -143,6 +143,12 @@ Mọi action nằm ở `src/app/(app)/admin/users/**/actions.ts` và đi qua `sr
 - Highlight **không mở khoá đáp án**: `reveal_question` vẫn chỉ xét `question_notes`. `check:security` thử cả hai điều.
 - `my_terms_summary` và `list_my_terms` là security invoker như hai hàm ghi chú: chỉ dòng của người gọi, chỉ exam còn được cấp. Ghi chú hiển thị qua `NoteText` (không HTML).
 
+### 2.12 Thẻ ghi nhớ và bộ thẻ tự import (`study_cards`, `decks`)
+
+- `study_cards` là hàm security definer trả đáp án cho tối đa 50 câu mỗi lần, sau khi kiểm `my_exam_ids()`. Nó **không mở thêm quyền**: người được cấp exam vốn xem được mọi đáp án của exam đó qua phiên luyện tập (`check_answer` / `reveal_answer`). Thu hồi quyền có hiệu lực ngay.
+- Giới hạn "chỉ xuất câu làm sai và đã đánh dấu" là **của giao diện**, để không ai tải cả ngân hàng đề bằng một nút bấm. Nó không phải ranh giới bảo mật: người có quyền exam và biết gọi API vẫn lấy được từng lô 50 câu. Ranh giới thật vẫn là `exam_access`.
+- `decks` / `deck_cards`: RLS chỉ cho đọc và xoá bộ của mình; không có quyền insert / update, tạo qua `import_deck` (kiểm số thẻ, độ dài, dung lượng, tối đa 50 bộ). Nội dung là chữ thuần do người dùng đưa vào, được hiển thị bằng React như văn bản (không Markdown, không HTML) nên không chạy được mã.
+
 ### 4.1 Test tấn công tự động: `npm run check:security`
 
 `scripts/security-check.mjs` chạy trên **Supabase local** (từ chối chạy nếu URL không phải localhost). Nó tạo tài khoản tạm bằng Admin API (khoá service local, vì đăng ký công khai đã tắt), đóng vai: chưa đăng nhập; tài khoản không quyền;

@@ -115,10 +115,17 @@ async function ExamDetail({ params, searchParams }: { params: Promise<{ code: st
         ))}
       </dl>
 
-      <Link href={`/exams/${encodeURIComponent(exam.code)}/map`} className={buttonClass({ variant: "secondary" })}>
-        3D progress map
-        <IconArrowRight className="size-4" />
-      </Link>
+      <div className="flex flex-wrap gap-2">
+        <Link href={`/exams/${encodeURIComponent(exam.code)}/map`} className={buttonClass({ variant: "secondary" })}>
+          3D progress map
+          <IconArrowRight className="size-4" />
+        </Link>
+        {/* the wrong ones first when there are any, else the first hundred */}
+        <Link href={`/flashcards/exam/${encodeURIComponent(exam.code)}?${wrong > 0 ? "source=wrong" : "source=range&from=1&to=100"}`} className={buttonClass({ variant: "secondary" })}>
+          Flashcards
+          <IconArrowRight className="size-4" />
+        </Link>
+      </div>
 
       <WrongCallout examId={exam.id} code={exam.code} wrong={wrong} open={open} hint="Answer one right and it leaves this list." />
 

@@ -11,6 +11,8 @@ const TABLES: { name: string; order: string[] }[] = [
   { name: "question_notes", order: ["user_id", "question_id"] },
   { name: "question_bookmarks", order: ["user_id", "question_id"] },
   { name: "question_highlights", order: ["user_id", "question_id"] },
+  { name: "decks", order: ["id"] },
+  { name: "deck_cards", order: ["deck_id", "position"] },
   { name: "exam_access", order: ["user_id", "exam_id"] },
   { name: "exam_goals", order: ["user_id", "exam_id"] },
   { name: "admins", order: ["user_id"] },

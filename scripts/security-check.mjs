@@ -46,6 +46,8 @@ try {
     ["add_question_highlights", { p_question_id: qY, p_items: [] }],
     ["remove_question_highlights", { p_question_id: qY, p_ids: [] }],
     ["set_question_highlight_note", { p_question_id: qY, p_id: "x", p_note: "x" }],
+    ["study_cards", { p_exam_id: X, p_question_ids: [qY] }],
+    ["import_deck", { p_name: "x", p_cards: [{ front: "a", back: "b" }] }],
   ]) {
     r = await call("POST", `/rest/v1/rpc/${fn}`, { body });
     check(`rpc ${fn}: refused`, denied(r), r);
@@ -88,6 +90,7 @@ try {
     ["check_answer", { p_attempt_id: NIL, p_question_id: qY, p_selected: ["A"] }],
     ["admin_list_users", {}],
     ["admin_get_user", { p_user_id: A.uid }],
+    ["study_cards", { p_exam_id: Y, p_question_ids: [qY] }],
     ["admin_set_user_access", { p_user_id: A.uid, p_exam_ids: [X] }],
     ["can_reveal", {}],
   ]) {
@@ -686,6 +689,51 @@ try {
     check("I can remove mine", r.status < 300, r);
   }
 
+  console.log("\n== Flashcards and decks ==");
+  {
+    const cards = (p_exam_id, p_question_ids) => b("POST", "/rest/v1/rpc/study_cards", { body: { p_exam_id, p_question_ids } });
+    r = await cards(X, ids.slice(0, 2));
+    check("study_cards: the answers of an exam I may use", r.status === 200 && r.json.length === Math.min(2, ids.length) && Array.isArray(r.json[0].correct_answers), r);
+    r = await cards(Y, [qY]);
+    check("study_cards: another exam is refused", denied(r), r);
+    r = await cards(X, [qY]);
+    check("study_cards: a question of another exam does not come through mine", r.status === 200 && r.json.length === 0, r);
+    r = await cards(X, Array(51).fill(ids[0]));
+    check("study_cards: more than 50 at once is refused", r.status >= 400, r);
+
+    const deck = (who, p_cards, p_name = "mine") => who("POST", "/rest/v1/rpc/import_deck", { body: { p_name, p_cards } });
+    r = await deck(b, [{ front: "term", back: "meaning" }]);
+    check("import_deck: my deck is made", r.status === 200 && typeof r.json === "string", r);
+    const mine = r.json;
+    for (const [name, p_cards, p_name] of [
+      ["no card", []],
+      ["a card without a back", [{ front: "a", back: "  " }]],
+      ["a side that is too long", [{ front: "a".repeat(4001), back: "b" }]],
+      ["2,001 cards", Array(2001).fill({ front: "a", back: "b" })],
+      ["no name", [{ front: "a", back: "b" }], " "],
+    ]) {
+      r = await deck(b, p_cards, p_name);
+      check(`import_deck: ${name} is refused`, r.status >= 400, r);
+    }
+    r = await b("GET", "/rest/v1/decks?select=id");
+    check("a refused import leaves nothing behind", r.status === 200 && r.json.length === 1, r);
+    r = await b("POST", "/rest/v1/decks", { body: { user_id: B.uid, name: "x", card_count: 1 } });
+    check("decks cannot be written directly", denied(r), r);
+    r = await b("POST", "/rest/v1/deck_cards", { body: { deck_id: mine, position: 9, front: "a", back: "b" } });
+    check("deck cards cannot be written directly", denied(r), r);
+    r = await b("PATCH", `/rest/v1/decks?id=eq.${mine}`, { body: { name: "renamed" } });
+    check("decks cannot be changed directly", denied(r), r);
+    r = await a("GET", "/rest/v1/decks?select=id");
+    check("somebody else sees none of my decks", r.status === 200 && r.json.length === 0, r);
+    r = await a("GET", `/rest/v1/deck_cards?deck_id=eq.${mine}&select=front`);
+    check("nor my cards, even by the deck's id", r.status === 200 && r.json.length === 0, r);
+    await a("DELETE", `/rest/v1/decks?id=eq.${mine}`);
+    r = await b("GET", `/rest/v1/deck_cards?deck_id=eq.${mine}&select=front,back`);
+    check("somebody else cannot delete my deck", r.status === 200 && r.json.length === 1, r);
+    await b("DELETE", `/rest/v1/decks?id=eq.${mine}`);
+    check("I can delete it, and its cards go with it", sql(`select count(*) from public.deck_cards where deck_id='${mine}'`) === "0", "cards left");
+  }
+
   console.log("\n== Access revoked ==");
   sql(`delete from public.exam_access where user_id='${B.uid}'`);
   r = await b("GET", "/rest/v1/questions?select=id&limit=5");
@@ -696,6 +744,8 @@ try {
   check("check_answer on an old attempt refused", denied(r), r);
   r = await b("POST", "/rest/v1/rpc/reveal_question", { body: { p_question_id: ids[0] } });
   check("reveal_question refused", emptyOrDenied(r), r);
+  r = await b("POST", "/rest/v1/rpc/study_cards", { body: { p_exam_id: X, p_question_ids: ids.slice(0, 1) } });
+  check("study_cards refused", denied(r), r);
   r = await b("POST", "/rest/v1/rpc/create_attempt", { body: { p_exam_id: X, p_mode: "practice", p_config: {} } });
   check("create_attempt refused", denied(r), r);
   sql(`insert into public.exam_access(user_id, exam_id) values ('${B.uid}','${X}')`);

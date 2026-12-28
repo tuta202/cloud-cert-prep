@@ -294,6 +294,72 @@ try {
     await other.close();
   });
 
+  // ---- flashcards ----
+  const answerSide = page.getByRole("region", { name: "Answer side" });
+  const onCard = (n, of) => page.getByRole("status").filter({ hasText: `Card ${n} of ${of}` }).waitFor();
+  // the text of the file a button saves, read in the page: a snap Chromium keeps its downloads in a /tmp of its own
+  const saved = async (name) => {
+    await page.evaluate(() => {
+      window.savedText = null;
+      const make = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = (blob) => {
+        blob.text().then((text) => (window.savedText = text));
+        URL.createObjectURL = make;
+        return make(blob);
+      };
+    });
+    await button(name).click();
+    await page.waitForFunction(() => window.savedText !== null);
+    return page.evaluate(() => window.savedText);
+  };
+  await step("flashcards turn over, and a round ends with the ones to see again", async () => {
+    await page.goto(`${BASE}/flashcards/exam/${EXAM}?source=range&from=1&to=3`);
+    await onCard(1, 3);
+    await button("Show answer").click();
+    await answerSide.getByText("Question 1 · answer").waitFor();
+    await until(() => answerSide.getByText("Correct answer", { exact: true }).count(), right1.split(",").length);
+    await button("Got it").click();
+    await onCard(2, 3);
+    await page.keyboard.press(" ");
+    await button("Again").waitFor();
+    await page.keyboard.press("1");
+    await onCard(3, 3);
+    await button("Show answer").click();
+    await answerSide.getByText("→ Yes").waitFor(); // the grouped question: each row with its answer
+    await page.keyboard.press("2");
+    await page.getByText("2 got it · 1 to see again").waitFor();
+    await button("Study the 1 again").click();
+    await onCard(1, 1);
+  });
+  await step("an export of an exam holds the wrong and bookmarked questions only", async () => {
+    await page.goto(`${BASE}/flashcards`);
+    const expected = Number(sql(`select count(*) from (select question_id from user_question_progress where user_id='${me.uid}' and last_correct is false union select question_id from question_bookmarks where user_id='${me.uid}') t`));
+    const file = await saved("Export for Anki");
+    const notes = file.split("\n").filter((l) => l.startsWith('"')).length;
+    if (!expected || notes !== expected) throw new Error(`${notes} cards in the file, ${expected} expected`);
+    return file.startsWith("#separator:tab\n#html:true\n");
+  });
+  await step("a deck is imported, studied, exported and deleted", async () => {
+    await page.goto(`${BASE}/flashcards/import`);
+    await page.getByRole("textbox", { name: /^Deck name/ }).fill("ui check deck");
+    await page.getByRole("textbox", { name: /^Or paste the text/ }).fill("S3\tObject <storage>\nEC2\tVirtual servers\nno back\t");
+    await page.getByText("2 cards found, 1 skipped").waitFor();
+    await button("Import 2 cards").click();
+    await page.waitForURL(/flashcards\/deck\//, { waitUntil: "commit" });
+    await onCard(1, 2);
+    await button("Show answer").click();
+    await answerSide.getByText("Object <storage>").waitFor();
+    const file = await saved("Export for Quizlet");
+    if (file !== "S3\tObject <storage>\nEC2\tVirtual servers\n") throw new Error(JSON.stringify(file));
+    await button("Delete deck").click();
+    await button("Delete deck", page.getByRole("dialog")).click();
+    await page.waitForURL(/\/flashcards$/, { waitUntil: "commit" });
+    await page.getByText("No deck yet").waitFor();
+    await db(`select count(*) from decks where user_id='${me.uid}'`, "0");
+  });
+  await page.goto(`${BASE}/attempts/${practice}`);
+  await article.getByText(`of ${TOTAL}`).waitFor();
+
   // ---- finishing and review ----
   await step("finishing asks first and then shows the result", async () => {
     await button("Finish session").first().click();

@@ -72,6 +72,7 @@ mức đạt, logo.
 | `/exams/[code]/map` | **Bản đồ tiến độ 3D**: mỗi câu một khối (đúng, sai, chưa làm; khối sai cao nhất), xoay và phóng to, bấm một khối để mở câu đó trong phiên đang làm. three.js chỉ được tải ở trang này (`src/components/progress-map/`). |
 | `/attempts/[id]` | Màn làm bài (`ExamRunner`). |
 | `/attempts/[id]/result` | Kết quả: điểm, đạt/không đạt, lưới câu đúng/sai, xem lại, và nút luyện ngay các câu đang sai của đề (`WrongCallout`, dùng chung với trang đề). |
+| `/flashcards`, `/flashcards/exam/[code]`, `/flashcards/deck/[id]`, `/flashcards/import` | **Thẻ ghi nhớ** lật 3D (CSS, không dùng three.js): từ câu làm sai, câu đã đánh dấu, hoặc một khoảng số câu; và bộ thẻ tự import. Xuất file cho Anki / Quizlet (`src/lib/flashcards.ts`): với exam chỉ xuất câu **làm sai và đã đánh dấu**, với bộ tự import thì xuất hết. "Nhớ / Chưa nhớ" chỉ tính trong lượt đang học, không ghi vào tiến độ. |
 | `/notes` | **My notes**, cấp 1: các exam người dùng có ghi chú (thẻ có dải màu hãng và logo như danh mục exam; số ghi chú, lần sửa gần nhất), mới sửa nhất trước. Dữ liệu từ `my_notes_summary`. |
 | `/notes/[code]` | My notes, cấp 2: ghi chú của một exam theo thứ tự câu hỏi (khi exam cũng có thuật ngữ thì có hai tab **Notes** và **Terms**, `?tab=terms`), 20 ghi chú mỗi trang (`?page=N`, trang quá cuối về trang cuối), nút **Open exam**. Dữ liệu từ `list_my_notes`. Exam không có ghi chú, không tồn tại hoặc không được cấp thì 404. |
 | `/questions/[id]` | Xem một câu cùng đáp án (chỉ khi người gọi có ghi chú trên câu đó). |

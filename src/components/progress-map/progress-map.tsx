@@ -237,6 +237,11 @@ export function ProgressMap({ examId, code, numbers, states, positions, open }: 
               </div>
             </div>
           )}
+          {focus && (
+            <Link href={`/flashcards/exam/${encodeURIComponent(code)}?source=range&from=${numbers[focus.start]}&to=${numbers[focus.end]}`} className={buttonClass({ variant: "secondary", size: "sm", className: "w-full" })}>
+              Flashcards {numbers[focus.start]}–{numbers[focus.end]}
+            </Link>
+          )}
         </aside>
 
         <div className="relative">
