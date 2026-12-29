@@ -338,7 +338,7 @@ export function ProgressMap({ examId, code, numbers, states, positions, open }: 
           </div>
         </div>
       </div>
-      {!flat && <p className="text-label text-fg-muted">An island holds 100 questions: question 1 is front left, numbers go right, then back. Drag to turn, scroll or pinch to zoom, click an island to fly to it.</p>}
+      {!flat && <p className="text-label text-fg-muted">An island holds 100 questions: question 1 is front left, numbers go right, then back. Drag to turn, scroll or pinch to zoom, click an island to fly to it. Gold: all right.</p>}
     </div>
   );
 }

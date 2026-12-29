@@ -5,6 +5,11 @@ The project is deployed continuously from `main` and has no numbered releases ye
 
 ## [Unreleased]
 
+### Changed (3D progress map: looks)
+- Softer light, blocks darker at the foot with a soft shadow round them; in the dark theme the wrong and the selected ones glow.
+- The camera swings in when the map opens, blocks land with a bounce and an island rises under the pointer (none of this with reduced motion).
+- An island whose questions are all right gets a gold floor and a flag. No migration needed.
+
 ### Added (Flashcards)
 - **Flashcards** that turn over in 3D: from the questions you got wrong, the ones you bookmarked or a range of numbers (also from an island of the progress map). Say **Got it** or **Again** and go over the ones you missed; nothing is recorded.
 - **Export** for Anki and Quizlet: of an exam, the wrong and bookmarked questions with their answers; of your own deck, everything.

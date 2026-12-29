@@ -114,6 +114,11 @@ export function islandSummary(states: BlockState[], first: number, last: number)
   return counts.answered > 0 ? "answered" : "not started";
 }
 
+/** Every question of the run was right the last time: its island gets a gold floor and a flag. */
+export function allRight(states: BlockState[], first: number, last: number): boolean {
+  return last >= first && states.slice(first, last + 1).every((s) => s === "correct");
+}
+
 /** A WebGL renderer that is the processor pretending to be a graphics card: far too slow for a thousand blocks. */
 export const isSoftwareRenderer = (name: string) => /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 

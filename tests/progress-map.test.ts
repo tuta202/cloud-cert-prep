@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockState, countStates, isSoftwareRenderer, islandLayout, islandRange, islandsPerRow, islandSummary, nextInState, previewText, weakStretches } from "../src/lib/progress-map";
+import { allRight, blockState, countStates, isSoftwareRenderer, islandLayout, islandRange, islandsPerRow, islandSummary, nextInState, previewText, weakStretches } from "../src/lib/progress-map";
 
 describe("progress map", () => {
   it("reads the state of a question from its progress row", () => {
@@ -36,6 +36,14 @@ describe("progress map", () => {
     expect(islandSummary(["correct", "wrong", "correct", "new"], 0, 3)).toBe("67% right");
     expect(islandSummary(["answered", "new"], 0, 1)).toBe("answered");
     expect(islandSummary(["new", "correct"], 0, 0)).toBe("not started");
+  });
+
+  it("rewards an island only when every question of it is right", () => {
+    expect(allRight(["correct", "correct"], 0, 1)).toBe(true);
+    expect(allRight(["correct", "new"], 0, 1)).toBe(false);
+    expect(allRight(["correct", "answered"], 0, 1)).toBe(false);
+    expect(allRight(["wrong", "correct"], 1, 1)).toBe(true);
+    expect(allRight([], 0, -1)).toBe(false);
   });
 
   it("finds the runs with the most wrong answers", () => {
